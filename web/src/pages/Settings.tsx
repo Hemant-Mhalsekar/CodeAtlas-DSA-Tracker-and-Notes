@@ -1,11 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { LogOut, Unlink } from "lucide-react";
-import { useNavigate } from "react-router";
+import { useEffect } from "react";
+import { useNavigate, useSearchParams } from "react-router";
 import { api } from "../lib/api";
 import { formatDate, timeAgo } from "../lib/format";
 import { keys, useInvalidateProgress, useLeetCodeStatus, useMe } from "../hooks/queries";
 import { Avatar, Spinner } from "../components/ui";
 import { ConnectPage } from "./Connect";
+import { ExtensionCard } from "../components/ExtensionCard";
 
 export function SettingsPage() {
   const { data: user } = useMe();
@@ -13,6 +15,12 @@ export function SettingsPage() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const invalidate = useInvalidateProgress();
+  const [params] = useSearchParams();
+
+  // Arriving from a fresh extension install: jump to the extension section.
+  useEffect(() => {
+    if (params.get("extension")) document.getElementById("extension")?.scrollIntoView({ behavior: "smooth" });
+  }, [params]);
 
   const unlink = useMutation({
     mutationFn: async () => api.delete("/leetcode/link"),
@@ -58,6 +66,10 @@ export function SettingsPage() {
             {unlink.isPending ? <Spinner /> : <Unlink className="size-4" />} Disconnect LeetCode
           </button>
         )}
+      </section>
+
+      <section id="extension">
+        <ExtensionCard showConnections />
       </section>
     </div>
   );
