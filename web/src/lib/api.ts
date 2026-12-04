@@ -42,7 +42,8 @@ export interface User {
 
 export interface ProblemItem {
   id: string;
-  solvedAt: string;
+  /** null for imported problems LeetCode gave no date for */
+  solvedAt: string | null;
   status: ProblemStatus;
   favorite: boolean;
   notes: string | null;

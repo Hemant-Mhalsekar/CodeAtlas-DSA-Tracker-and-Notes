@@ -60,11 +60,13 @@ problemsRouter.get("/", async (req, res) => {
   if (q.favorite) filters.push(eq(userProblems.favorite, q.favorite === "true"));
   const where = and(...filters);
 
+  // Problems with an unknown solve date (from imported history) go last.
+  const recentFirst = sql`${userProblems.solvedAt} desc nulls last`;
   const order = {
-    recent: [desc(userProblems.solvedAt)],
-    oldest: [asc(userProblems.solvedAt)],
+    recent: [recentFirst, asc(problems.title)],
+    oldest: [sql`${userProblems.solvedAt} asc nulls last`, asc(problems.title)],
     title: [asc(problems.title)],
-    difficulty: [desc(problems.difficulty), desc(userProblems.solvedAt)],
+    difficulty: [desc(problems.difficulty), recentFirst],
   }[q.sort];
 
   const [items, [{ total }], tagRows] = await Promise.all([
@@ -157,7 +159,7 @@ const patchSchema = z.object({
   status: status.optional(),
   favorite: z.boolean().optional(),
   patterns: z.array(z.string().trim().min(1).max(60)).max(15).optional(),
-  solvedAt: z.coerce.date().optional(),
+  solvedAt: z.coerce.date().nullable().optional(),
 });
 
 problemsRouter.patch("/:id", async (req, res) => {

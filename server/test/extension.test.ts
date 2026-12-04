@@ -1,0 +1,157 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import request from "supertest";
+import { app, installFakeLeetCode, profile, resetDb, signedInAgent } from "./helpers.js";
+
+beforeEach(async () => {
+  await resetDb();
+  installFakeLeetCode();
+});
+
+async function connected(username = "hemant") {
+  const agent = await signedInAgent(username);
+  const { body } = await agent.post("/api/extension/token").send({ label: "Chrome on Mac" }).expect(201);
+  const ext = (req: request.Test) => req.set("Authorization", `Bearer ${body.token}`);
+  return { agent, token: body.token as string, ext };
+}
+
+const P = (slug: string, title: string, difficulty: "EASY" | "MEDIUM" | "HARD", solvedAt?: string | number | null, tags: string[] = []) =>
+  ({ slug, title, difficulty, solvedAt, tags });
+
+describe("extension tokens", () => {
+  it("issues a token that works as a bearer credential, and can be revoked", async () => {
+    const { agent, token, ext } = await connected();
+    expect(token).toMatch(/^cae_[A-Za-z0-9_-]{43}$/);
+    const me = await ext(request(app).get("/api/extension/me")).expect(200);
+    expect(me.body.user.username).toBe("hemant");
+
+    const list = await agent.get("/api/extension/tokens").expect(200);
+    expect(list.body.tokens).toHaveLength(1);
+    expect(list.body.tokens[0].lastUsedAt).not.toBeNull();
+
+    await agent.delete(`/api/extension/tokens/${list.body.tokens[0].id}`).expect(204);
+    const gone = await ext(request(app).get("/api/extension/me")).expect(401);
+    expect(gone.body.error).toMatch(/Reconnect/);
+  });
+
+  it("does not let the extension mint or list tokens", async () => {
+    const { ext } = await connected();
+    await ext(request(app).post("/api/extension/token")).expect(401);
+    await ext(request(app).get("/api/extension/tokens")).expect(401);
+  });
+
+  it("keeps at most five active connections", async () => {
+    const { agent } = await connected();
+    for (let i = 0; i < 6; i++) await agent.post("/api/extension/token").send({}).expect(201);
+    expect((await agent.get("/api/extension/tokens")).body.tokens).toHaveLength(5);
+  });
+
+  it("can disconnect itself", async () => {
+    const { ext } = await connected();
+    await ext(request(app).post("/api/extension/disconnect")).expect(204);
+    await ext(request(app).get("/api/extension/me")).expect(401);
+  });
+
+  it("rejects garbage tokens", async () => {
+    await request(app).get("/api/extension/me").set("Authorization", "Bearer cae_nope").expect(401);
+  });
+});
+
+describe("history import", () => {
+  it("links + verifies the LeetCode account and imports problems idempotently", async () => {
+    const { agent, ext } = await connected();
+    const first = await ext(request(app).post("/api/extension/import")).send({
+      leetcodeUsername: "Hemant_M",
+      problems: [
+        P("two-sum", "Two Sum", "EASY", 1700000000, ["Array", "Hash Table"]),
+        P("lru-cache", "LRU Cache", "MEDIUM", null),
+        P("trapping-rain-water", "Trapping Rain Water", "HARD"),
+      ],
+    }).expect(200);
+    expect(first.body).toEqual({ received: 3, added: 3, updated: 0 });
+
+    const me = await agent.get("/api/auth/me").expect(200);
+    expect(me.body.user).toMatchObject({ leetcodeUsername: "Hemant_M", leetcodeVerified: true });
+
+    // Second run: a date for LRU Cache shows up, an earlier date for Two Sum wins, tags get filled.
+    const second = await ext(request(app).post("/api/extension/import")).send({
+      leetcodeUsername: "hemant_m",
+      problems: [
+        P("two-sum", "Two Sum", "EASY", "2023-01-02T00:00:00Z"),
+        P("lru-cache", "LRU Cache", "MEDIUM", "2024-03-04T05:06:07Z", ["Design"]),
+      ],
+    }).expect(200);
+    expect(second.body).toEqual({ received: 2, added: 0, updated: 2 });
+
+    const list = (await agent.get("/api/problems?sort=title").expect(200)).body.items;
+    const bySlug = Object.fromEntries(list.map((i: { problem: { slug: string } }) => [i.problem.slug, i]));
+    expect(bySlug["two-sum"].solvedAt).toBe("2023-01-02T00:00:00.000Z");
+    expect(bySlug["lru-cache"].solvedAt).toBe("2024-03-04T05:06:07.000Z");
+    expect(bySlug["lru-cache"].problem.tags).toEqual(["Design"]);
+    expect(bySlug["trapping-rain-water"].solvedAt).toBeNull();
+
+    // Unknown dates sort last and stay out of "recent activity".
+    const recent = (await agent.get("/api/problems").expect(200)).body.items;
+    expect(recent.at(-1).problem.slug).toBe("trapping-rain-water");
+    const dash = (await agent.get("/api/stats/dashboard").expect(200)).body;
+    expect(dash.recent.map((r: { title: string }) => r.title)).not.toContain("Trapping Rain Water");
+  });
+
+  it("refuses a different LeetCode account unless asked to relink", async () => {
+    const { ext } = await connected();
+    await ext(request(app).post("/api/extension/import")).send({ leetcodeUsername: "first_acct", problems: [] }).expect(200);
+    const res = await ext(request(app).post("/api/extension/import")).send({ leetcodeUsername: "other_acct", problems: [] });
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe("leetcode_mismatch");
+    await ext(request(app).post("/api/extension/import")).send({ leetcodeUsername: "other_acct", relink: true, problems: [] }).expect(200);
+  });
+
+  it("refuses an account another user already verified", async () => {
+    const a = await connected("alice");
+    await a.ext(request(app).post("/api/extension/import")).send({ leetcodeUsername: "shared", problems: [] }).expect(200);
+    const b = await connected("bob");
+    const res = await b.ext(request(app).post("/api/extension/import")).send({ leetcodeUsername: "SHARED", problems: [] });
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe("leetcode_taken");
+  });
+
+  it("validates input", async () => {
+    const { ext } = await connected();
+    const res = await ext(request(app).post("/api/extension/import")).send({
+      leetcodeUsername: "x", problems: [{ slug: "Bad Slug!", title: "", difficulty: "WEIRD" }],
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it("is compatible with the public sync filling in dates later", async () => {
+    const lc = installFakeLeetCode();
+    lc.profiles.x = profile("syncer");
+    lc.questions["lru-cache"] = { frontendId: "146", title: "LRU Cache", slug: "lru-cache", difficulty: "MEDIUM", tags: ["Design"] };
+    lc.recent.syncer = [{ title: "LRU Cache", slug: "lru-cache", timestamp: 1730000000 }];
+    const { agent, ext } = await connected();
+    await ext(request(app).post("/api/extension/import")).send({ leetcodeUsername: "syncer", problems: [P("lru-cache", "LRU Cache", "MEDIUM", null)] }).expect(200);
+    const sync = await agent.post("/api/leetcode/sync").expect(200);
+    expect(sync.body.added).toBe(0);
+    const item = (await agent.get("/api/problems").expect(200)).body.items[0];
+    expect(item.solvedAt).toBe(new Date(1730000000 * 1000).toISOString());
+  });
+});
+
+describe("live capture", () => {
+  it("logs an Accepted submission and lets the overlay save a quick note", async () => {
+    const { agent, ext } = await connected();
+    const cap = await ext(request(app).post("/api/extension/submission")).send({
+      leetcodeUsername: "hemant_m", slug: "two-sum", title: "Two Sum", frontendId: "1", difficulty: "EASY", tags: ["Array"],
+    }).expect(201);
+    expect(cap.body).toMatchObject({ isNew: true, status: "SOLVED", notes: null });
+
+    await ext(request(app).patch(`/api/problems/${cap.body.id}`)).send({ notes: "HashMap of complements", status: "NEED_REVISION" }).expect(200);
+
+    const again = await ext(request(app).post("/api/extension/submission")).send({
+      leetcodeUsername: "hemant_m", slug: "two-sum", title: "Two Sum", difficulty: "EASY",
+    }).expect(200);
+    expect(again.body).toMatchObject({ id: cap.body.id, isNew: false, status: "NEED_REVISION", notes: "HashMap of complements" });
+
+    const dash = (await agent.get("/api/stats/dashboard").expect(200)).body;
+    expect(dash.recent[0].title).toBe("Two Sum");
+  });
+});

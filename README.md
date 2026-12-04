@@ -34,11 +34,12 @@ It connects to your **public** LeetCode profile. It never asks for your LeetCode
 - **Problem tracker:** search by title, number or notes; filter by difficulty, status, topic or favorites; sort; mark *Needs Revision* or *Hard Concept*
 - **Log anything:** add a LeetCode problem by link, or a problem from another platform or a book
 - **Responsive:** works on phones as well as desktops
+- **Chrome extension:** imports every problem you've ever solved (with first-accepted dates), and saves each new **Accepted** solve automatically with a quick note and status
 
 ### Roadmap
 
 - [x] **Phase 1: Core** (accounts, LeetCode sync, dashboard, tracker)
-- [ ] **Phase 2: Chrome extension** (import your full LeetCode history, capture each new "Accepted")
+- [x] **Phase 2: Chrome extension** (import your full LeetCode history, capture each new "Accepted" with a quick note)
 - [ ] **Phase 3: Notes and revision** (structured notes, voice notes, mistake log, spaced-repetition queue)
 - [ ] **Phase 4: Social and discovery** (friends, leaderboards, skill map, problem sheets like Blind 75, suggestions)
 - [ ] **Phase 5: Planning and focus** (planner calendar, monthly goals, interview countdown, Pomodoro timer, reminders)
@@ -62,6 +63,7 @@ It connects to your **public** LeetCode profile. It never asks for your LeetCode
 | Database | PostgreSQL with Drizzle ORM and SQL migrations |
 | Auth | JWT in an httpOnly cookie, bcrypt, Google OAuth (Passport), rate limiting |
 | Jobs | node-cron in the server, plus a scheduled GitHub Action that wakes the server and runs the sync |
+| Extension | Chrome Manifest V3, TypeScript, esbuild, Shadow DOM overlay |
 | Testing and CI | Vitest + Supertest against a real Postgres database, GitHub Actions |
 | Hosting | Vercel (website), Render (API), Neon (Postgres) |
 
@@ -86,7 +88,7 @@ flowchart LR
 
 - **Totals:** your LeetCode profile's counts, which include everything solved before you joined, plus problems you logged from other sources.
 - **Heatmap and streaks:** LeetCode's daily submission calendar, plus your own logged solves, counted in UTC days like LeetCode does. Your current streak isn't shown as broken until a full day passes with no submission.
-- **Individual problems:** LeetCode shares only the ~20 most recent accepted problems publicly, so the list grows from the day you connect. The Chrome extension (phase 2) will import the full history.
+- **Individual problems:** LeetCode shares only the ~20 most recent accepted problems publicly. The Chrome extension imports the full list using your own logged-in LeetCode session in your browser; a problem it can't find a date for shows as "Date unknown".
 
 ## Run it locally
 
@@ -115,6 +117,27 @@ npm run lc:check -w server -- <leetcode-username>   # check LeetCode's API still
 
 Google login is optional locally: add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to `server/.env`, with the redirect URI `http://localhost:5173/api/auth/google/callback`.
 
+## Chrome extension
+
+The extension lives in [`extension/`](extension/) (Manifest V3, TypeScript, built with esbuild).
+
+**Install:**
+
+1. Download `codeatlas-extension.zip` from the [latest release](https://github.com/Hemant-Mhalsekar/CodeAtlas-DSA-Tracker-and-Notes/releases/latest) and unzip it.
+2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, and pick the folder.
+3. In CodeAtlas go to **Settings → Connect extension**.
+4. Click the CodeAtlas icon in Chrome's toolbar and press **Import history**.
+
+**How it works:**
+
+- The website hands the extension a revocable token (only a hash is stored on the server).
+- On leetcode.com, the extension reads your solved list and submission dates with your own session. Read-only: nothing is sent to LeetCode, and your LeetCode cookies never leave your browser.
+- LeetCode's internal API changes from time to time, so the importer tries several methods in order.
+
+**Develop:** run `npm run watch -w extension`, load `extension/dist` unpacked, and reload it after changes. Build against a local site with `CODEATLAS_URL=http://localhost:5173 npm run build -w extension` (localhost is always allowed too).
+
+**Release:** bump `extension/package.json` version, then push a tag like `extension-v0.1.0`. The workflow builds the zip and attaches it to a GitHub release.
+
 ## Deployment
 
 Free tiers of Neon, Render and Vercel. The full walkthrough is in **[DEPLOY.md](DEPLOY.md)**. Render is configured by [`render.yaml`](render.yaml), and pushes to `main` deploy automatically.
@@ -130,7 +153,12 @@ server/
   test/                API and unit tests
 web/
   src/pages/           Login, Signup, Connect, Dashboard, Problems, Settings
-  src/components/      layout, charts, shared UI
+  src/components/      layout, charts, shared UI, extension card
+extension/
+  src/background.ts    connection, API calls, import orchestration
+  src/leetcode/        LeetCode reader (with fallbacks), importer, Accepted capture + note overlay
+  src/bridge.ts        lets the CodeAtlas site detect and connect the extension
+  src/popup.ts         toolbar popup
 .github/workflows/     CI and scheduled sync
 ```
 

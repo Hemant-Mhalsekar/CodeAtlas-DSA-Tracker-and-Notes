@@ -148,7 +148,7 @@ export function ProblemsPage() {
                     </td>
                     <td className="px-3 py-3.5"><DifficultyBadge value={it.problem.difficulty} /></td>
                     <td className="max-w-[220px] truncate px-3 py-3.5 text-ink-2" title={it.problem.tags.join(", ")}>{it.problem.tags.slice(0, 2).join(" / ") || "—"}</td>
-                    <td className="whitespace-nowrap px-3 py-3.5 text-ink-2">{formatDate(it.solvedAt)}</td>
+                    <td className={clsx("whitespace-nowrap px-3 py-3.5", it.solvedAt ? "text-ink-2" : "text-muted")}>{formatDate(it.solvedAt)}</td>
                     <td className="px-3 py-3.5"><StatusBadge value={it.status} /></td>
                     <td className="px-3 py-3.5"><div className="flex justify-end"><FavButton item={it} /><RowMenu item={it} /></div></td>
                   </tr>

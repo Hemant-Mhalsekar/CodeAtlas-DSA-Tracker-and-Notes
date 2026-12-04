@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { leetcodeSnapshots, userProblems, users } from "../db/schema.js";
 import { leetcode, LeetCodeError } from "./leetcode.js";
@@ -68,9 +68,13 @@ export async function syncUser(userId: string): Promise<SyncResult> {
       const rows = await db
         .insert(userProblems)
         .values({ userId, problemId: problem.id, solvedAt: new Date(s.timestamp * 1000) })
-        .onConflictDoNothing()
-        .returning({ id: userProblems.id });
-      added += rows.length;
+        // An imported problem may have no date yet; LEAST keeps the earliest known one.
+        .onConflictDoUpdate({
+          target: [userProblems.userId, userProblems.problemId],
+          set: { solvedAt: sql`least(${userProblems.solvedAt}, excluded.solved_at)` },
+        })
+        .returning({ inserted: sql<boolean>`(xmax = 0)` });
+      if (rows[0]?.inserted) added++;
     }
 
     if (!user.avatarUrl && profile.avatarUrl) {
