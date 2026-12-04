@@ -167,17 +167,52 @@ interface SubmissionPage {
   lastKey: string | null;
 }
 
-async function submissionsPage(offset: number, lastKey: string | null): Promise<SubmissionPage> {
+async function submissionsPageRest(offset: number, lastKey: string | null): Promise<SubmissionPage> {
   const params = new URLSearchParams({ offset: String(offset), limit: "20" });
   if (lastKey) params.set("lastkey", lastKey);
-  const res = await request(`/api/submissions/?${params}`);
-  if (!res.ok) throw new LeetCodeApiError(`/api/submissions returned ${res.status}`);
-  const body = (await res.json()) as { submissions_dump: { title_slug: string; status_display: string; timestamp: string | number }[]; has_next: boolean; last_key: string };
+  // LeetCode sometimes answers fast back-to-back calls with an empty body; retry a few times.
+  for (let attempt = 0; ; attempt++) {
+    const res = await request(`/api/submissions/?${params}`);
+    const body = (await res.json().catch(() => null)) as {
+      submissions_dump?: { title_slug: string; status_display: string; timestamp: string | number }[];
+      has_next?: boolean;
+      last_key?: string;
+    } | null;
+    if (res.ok && Array.isArray(body?.submissions_dump)) {
+      return {
+        submissions: body.submissions_dump.map((s) => ({ slug: s.title_slug, accepted: s.status_display === "Accepted", timestamp: toMillis(s.timestamp) })),
+        hasNext: Boolean(body.has_next),
+        lastKey: body.last_key || null,
+      };
+    }
+    if (attempt >= 3) throw new LeetCodeApiError(`/api/submissions returned ${res.status}`);
+    await sleep(1500 * (attempt + 1));
+  }
+}
+
+async function submissionsPageGql(offset: number, lastKey: string | null): Promise<SubmissionPage> {
+  const data = await gql<{ submissionList: { hasNext: boolean; lastKey: string | null; submissions: { titleSlug: string; statusDisplay: string; timestamp: string }[] } }>(
+    `query codeatlasSubmissions($offset: Int!, $limit: Int!, $lastKey: String) {
+      submissionList(offset: $offset, limit: $limit, lastKey: $lastKey) { hasNext lastKey submissions { titleSlug statusDisplay timestamp } }
+    }`,
+    { offset, limit: 20, lastKey },
+  );
+  const l = data.submissionList;
   return {
-    submissions: body.submissions_dump.map((s) => ({ slug: s.title_slug, accepted: s.status_display === "Accepted", timestamp: toMillis(s.timestamp) })),
-    hasNext: body.has_next,
-    lastKey: body.last_key || null,
+    submissions: l.submissions.map((s) => ({ slug: s.titleSlug, accepted: s.statusDisplay === "Accepted", timestamp: toMillis(s.timestamp) })),
+    hasNext: l.hasNext,
+    lastKey: l.lastKey || null,
   };
+}
+
+/** Your own submissions, newest first. Tries the REST endpoint, then GraphQL. */
+async function submissionsPage(offset: number, lastKey: string | null): Promise<SubmissionPage> {
+  try {
+    return await submissionsPageRest(offset, lastKey);
+  } catch (e) {
+    if (e instanceof LeetCodeApiError && e.code === "rate_limited") throw e;
+    return submissionsPageGql(offset, lastKey);
+  }
 }
 
 /**
@@ -206,12 +241,12 @@ export async function findFirstAcceptedDates(
   return earliest;
 }
 
-/** Most recent accepted submission for the signed-in user (used to confirm a live "Accepted"). */
-export async function getLatestAccepted(username: string): Promise<{ slug: string; timestamp: number } | null> {
-  const data = await gql<{ recentAcSubmissionList: { titleSlug: string; timestamp: string }[] }>(
-    `query codeatlasRecentAc($username: String!) { recentAcSubmissionList(username: $username, limit: 3) { titleSlug timestamp } }`,
-    { username },
-  );
-  const s = data.recentAcSubmissionList?.[0];
-  return s ? { slug: s.titleSlug, timestamp: toMillis(s.timestamp) ?? Date.now() } : null;
+/**
+ * Your latest accepted submission of a given problem (used to confirm a live "Accepted").
+ * Reads your own submission list; LeetCode's public "recent AC" list is empty for some accounts.
+ */
+export async function getLatestAccepted(slug: string): Promise<{ slug: string; timestamp: number } | null> {
+  const page = await submissionsPage(0, null);
+  const hit = page.submissions.find((s) => s.accepted && s.slug === slug && s.timestamp);
+  return hit ? { slug: hit.slug, timestamp: hit.timestamp! } : null;
 }
