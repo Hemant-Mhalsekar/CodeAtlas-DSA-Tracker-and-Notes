@@ -7,7 +7,8 @@ export const statusLabel: Record<ProblemStatus, string> = {
   HARD_CONCEPT: "Hard Concept",
 };
 
-export function formatDate(iso: string) {
+export function formatDate(iso: string | null) {
+  if (!iso) return "Date unknown";
   return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" });
 }
 

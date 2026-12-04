@@ -1,0 +1,35 @@
+name: Release Chrome extension
+
+# Push a tag like "extension-v0.1.0" to build the extension and attach
+# codeatlas-extension.zip to a GitHub release. The website's download button
+# always points at the latest release's zip.
+on:
+  push:
+    tags: ["extension-v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Check the tag matches extension/package.json
+        run: |
+          VERSION=$(node -p "require('./extension/package.json').version")
+          if [ "extension-v$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME doesn't match extension version $VERSION"; exit 1
+          fi
+      - run: npm run zip -w extension
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: CodeAtlas extension ${{ github.ref_name }}
+          files: extension/codeatlas-extension.zip
+          body: |
+            **Install:** download `codeatlas-extension.zip`, unzip it, open `chrome://extensions`, turn on Developer mode, click **Load unpacked** and choose the unzipped folder. Then open CodeAtlas → Settings → **Connect extension**.

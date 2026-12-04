@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, ne, sql } from "drizzle-orm";
+import { and, eq, gte, isNotNull, ne, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { leetcodeSnapshots, problems, userProblems, type Difficulty } from "../db/schema.js";
 import { addDays, calendarToDays, computeStreaks, dayKey, mergeDays, startOfWeek, type DayCounts } from "./streaks.js";
@@ -75,8 +75,8 @@ export async function getDashboard(userId: string, now = new Date()) {
     })
     .from(userProblems)
     .innerJoin(problems, eq(problems.id, userProblems.problemId))
-    .where(eq(userProblems.userId, userId))
-    .orderBy(desc(userProblems.solvedAt))
+    .where(and(eq(userProblems.userId, userId), isNotNull(userProblems.solvedAt)))
+    .orderBy(sql`${userProblems.solvedAt} desc`)
     .limit(6);
 
   return {

@@ -53,7 +53,8 @@ export const userProblems = pgTable("user_problems", {
   id: id(),
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   problemId: text("problem_id").notNull().references(() => problems.id),
-  solvedAt: timestamp("solved_at", { withTimezone: true }).notNull(),
+  // Null when we know it was solved but not when (e.g. imported history LeetCode has no date for).
+  solvedAt: timestamp("solved_at", { withTimezone: true }),
   notes: text("notes"),
   patterns: text("patterns").array().notNull().default([]),
   status: problemStatusEnum("status").notNull().default("SOLVED"),
@@ -88,6 +89,17 @@ export const leetcodeSnapshots = pgTable("leetcode_snapshots", {
   lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
   lastError: text("last_error"),
 });
+
+// Long-lived tokens for the Chrome extension. Only a SHA-256 hash is stored.
+export const extensionTokens = pgTable("extension_tokens", {
+  id: id(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull().unique(),
+  label: text("label").notNull().default("Chrome extension"),
+  createdAt: createdAt(),
+  lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+}, (t) => [index("extension_tokens_user_idx").on(t.userId)]);
 
 export type User = typeof users.$inferSelect;
 export type Problem = typeof problems.$inferSelect;

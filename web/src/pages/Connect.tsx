@@ -1,10 +1,11 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, CheckCircle2, Copy, ExternalLink, Puzzle, ShieldCheck } from "lucide-react";
+import { Check, CheckCircle2, Copy, ExternalLink, ShieldCheck } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { api, errorMessage, type User } from "../lib/api";
 import { keys, useInvalidateProgress, useLeetCodeStatus, useMe } from "../hooks/queries";
 import { Alert, Field, Spinner } from "../components/ui";
+import { ExtensionCard } from "../components/ExtensionCard";
 
 function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
@@ -133,13 +134,7 @@ export function ConnectPage({ embedded = false }: { embedded?: boolean }) {
         <div className="mt-4"><Alert tone="success"><span className="inline-flex items-center gap-1.5"><CheckCircle2 className="size-4" /> Verified. You can remove the code from your LeetCode summary now.</span></Alert></div>
       )}
 
-      <section className="card mt-4 flex items-start gap-4 p-6 opacity-80">
-        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-canvas text-muted"><Puzzle className="size-4" /></span>
-        <div>
-          <h2 className="text-base font-semibold">Import your full history <span className="ml-1 rounded-full bg-canvas px-2 py-0.5 align-middle text-[11px] font-medium text-muted">Coming soon</span></h2>
-          <p className="mt-1 text-ink-2">LeetCode only shares your last ~20 solved problems publicly. The CodeAtlas Chrome extension will import everything you've ever solved.</p>
-        </div>
-      </section>
+      {!embedded && <div className="mt-4"><ExtensionCard /></div>}
 
       {!embedded && (
         <div className="mt-7 flex justify-end">
