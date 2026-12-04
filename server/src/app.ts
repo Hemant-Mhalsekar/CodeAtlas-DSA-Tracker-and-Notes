@@ -8,6 +8,7 @@ import { authRouter } from "./routes/auth.js";
 import { leetcodeRouter } from "./routes/leetcode.js";
 import { problemsRouter } from "./routes/problems.js";
 import { statsRouter } from "./routes/stats.js";
+import { internalRouter } from "./routes/internal.js";
 
 export function createApp() {
   const app = express();
@@ -25,6 +26,7 @@ export function createApp() {
   app.use("/api/leetcode", leetcodeRouter);
   app.use("/api/problems", problemsRouter);
   app.use("/api/stats", statsRouter);
+  app.use("/api/internal", internalRouter);
 
   app.use("/api", notFoundHandler);
   app.use(errorHandler);

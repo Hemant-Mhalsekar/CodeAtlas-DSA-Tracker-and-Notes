@@ -10,6 +10,8 @@ const schema = z.object({
   GOOGLE_CLIENT_ID: z.string().optional().default(""),
   GOOGLE_CLIENT_SECRET: z.string().optional().default(""),
   SYNC_CRON: z.string().default("0 */6 * * *"),
+  // Shared secret for the scheduled GitHub Action that wakes the server and runs the sync.
+  CRON_SECRET: z.string().optional().default(""),
 });
 
 const parsed = schema.safeParse(process.env);
