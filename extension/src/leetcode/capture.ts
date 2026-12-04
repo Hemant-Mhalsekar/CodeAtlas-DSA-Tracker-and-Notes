@@ -42,8 +42,13 @@ async function check() {
   checking = true;
   try {
     username ??= await getSignedInUser();
-    const latest = await getLatestAccepted(username);
-    if (!latest || latest.slug !== slug || Date.now() - latest.timestamp > RECENT_MS) return; // an old submission
+    // LeetCode can take a moment to list a brand-new submission; check twice.
+    let latest = await getLatestAccepted(slug);
+    if (!latest || Date.now() - latest.timestamp > RECENT_MS) {
+      await new Promise((r) => setTimeout(r, 2500));
+      latest = await getLatestAccepted(slug);
+    }
+    if (!latest || Date.now() - latest.timestamp > RECENT_MS) return; // an old submission, not a new solve
 
     const q = await getQuestion(slug);
     if (!q) return;
