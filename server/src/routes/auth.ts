@@ -2,7 +2,7 @@ import { Router } from "express";
 import bcrypt from "bcryptjs";
 import passport from "passport";
 import { Strategy as GoogleStrategy } from "passport-google-oauth20";
-import rateLimit from "express-rate-limit";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db/index.js";
@@ -21,6 +21,12 @@ const limiter = rateLimit({
   standardHeaders: "draft-8",
   legacyHeaders: false,
   skip: () => env.NODE_ENV === "test",
+  // In production every request reaches us through Vercel's proxy, so IPs aren't reliable.
+  // Limit per email address instead (falls back to IP when there's no email).
+  keyGenerator: (req) => {
+    const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
+    return email ? `email:${email}` : ipKeyGenerator(req.ip ?? "unknown");
+  },
   message: { error: "Too many attempts. Try again in a few minutes.", code: "rate_limited" },
 });
 
