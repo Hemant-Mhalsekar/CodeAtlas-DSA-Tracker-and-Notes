@@ -1,0 +1,97 @@
+import {
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
+import { createId } from "../lib/id.js";
+
+export const difficultyEnum = pgEnum("difficulty", ["EASY", "MEDIUM", "HARD"]);
+export const sourceEnum = pgEnum("problem_source", ["LEETCODE", "MANUAL", "OTHER"]);
+export const problemStatusEnum = pgEnum("problem_status", ["SOLVED", "NEED_REVISION", "HARD_CONCEPT"]);
+export const friendStatusEnum = pgEnum("friend_status", ["PENDING", "ACCEPTED", "REJECTED"]);
+
+const id = () => text("id").primaryKey().$defaultFn(createId);
+const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+
+export const users = pgTable("users", {
+  id: id(),
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash"),
+  googleId: text("google_id").unique(),
+  username: text("username").notNull().unique(),
+  displayName: text("display_name"),
+  avatarUrl: text("avatar_url"),
+  // Not unique: an unverified claim must not block the real owner. Verified ownership is checked in code.
+  leetcodeUsername: text("leetcode_username"),
+  leetcodeVerified: boolean("leetcode_verified").notNull().default(false),
+  verifyToken: text("verify_token"),
+  verifyExpiresAt: timestamp("verify_expires_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [index("users_leetcode_username_idx").on(t.leetcodeUsername)]);
+
+// Shared catalog: one row per problem, whoever solved it.
+export const problems = pgTable("problems", {
+  id: id(),
+  slug: text("slug").notNull().unique(),
+  frontendId: text("frontend_id"),
+  title: text("title").notNull(),
+  difficulty: difficultyEnum("difficulty").notNull(),
+  tags: text("tags").array().notNull().default([]),
+  url: text("url"),
+  source: sourceEnum("source").notNull().default("LEETCODE"),
+  createdAt: createdAt(),
+});
+
+// One user's relationship with one problem: notes, status, revision schedule.
+export const userProblems = pgTable("user_problems", {
+  id: id(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  problemId: text("problem_id").notNull().references(() => problems.id),
+  solvedAt: timestamp("solved_at", { withTimezone: true }).notNull(),
+  notes: text("notes"),
+  patterns: text("patterns").array().notNull().default([]),
+  status: problemStatusEnum("status").notNull().default("SOLVED"),
+  favorite: boolean("favorite").notNull().default(false),
+  confidence: integer("confidence").notNull().default(0),
+  nextReviewAt: timestamp("next_review_at", { withTimezone: true }),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
+}, (t) => [
+  uniqueIndex("user_problems_user_problem_idx").on(t.userId, t.problemId),
+  index("user_problems_user_solved_idx").on(t.userId, t.solvedAt),
+]);
+
+export const friendships = pgTable("friendships", {
+  id: id(),
+  senderId: text("sender_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  receiverId: text("receiver_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  status: friendStatusEnum("status").notNull().default("PENDING"),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("friendships_pair_idx").on(t.senderId, t.receiverId)]);
+
+// Cached numbers from the last LeetCode sync. Not the source of truth for anything we can compute ourselves.
+export const leetcodeSnapshots = pgTable("leetcode_snapshots", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  totalSolved: integer("total_solved").notNull().default(0),
+  easy: integer("easy").notNull().default(0),
+  medium: integer("medium").notNull().default(0),
+  hard: integer("hard").notNull().default(0),
+  ranking: integer("ranking"),
+  // LeetCode submissionCalendar: { "<unix seconds at UTC midnight>": submissions that day }
+  calendar: jsonb("calendar").$type<Record<string, number>>().notNull().default({}),
+  lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
+  lastError: text("last_error"),
+});
+
+export type User = typeof users.$inferSelect;
+export type Problem = typeof problems.$inferSelect;
+export type UserProblem = typeof userProblems.$inferSelect;
+export type Difficulty = (typeof difficultyEnum.enumValues)[number];
+export type ProblemStatus = (typeof problemStatusEnum.enumValues)[number];
+

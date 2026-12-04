@@ -1,0 +1,54 @@
+import { lazy, StrictMode, Suspense } from "react";
+import { createRoot } from "react-dom/client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createBrowserRouter, Link, Navigate, RouterProvider } from "react-router";
+import "./index.css";
+import { AppLayout } from "./components/Layout";
+import { LoginPage, SignupPage } from "./pages/Auth";
+import { ConnectPage } from "./pages/Connect";
+import { ProblemsPage } from "./pages/Problems";
+import { SettingsPage } from "./pages/Settings";
+import { Spinner } from "./components/ui";
+
+// Charts are heavy; load the dashboard bundle separately.
+const DashboardPage = lazy(() => import("./pages/Dashboard").then((m) => ({ default: m.DashboardPage })));
+
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
+});
+
+function NotFound() {
+  return (
+    <div className="grid min-h-[60vh] place-items-center text-center">
+      <div>
+        <p className="font-display text-5xl font-bold text-brand-soft">404</p>
+        <p className="mt-2 text-ink-2">This page doesn't exist.</p>
+        <Link to="/dashboard" className="btn-primary mt-5">Back to dashboard</Link>
+      </div>
+    </div>
+  );
+}
+
+const router = createBrowserRouter([
+  { path: "/login", element: <LoginPage /> },
+  { path: "/signup", element: <SignupPage /> },
+  {
+    element: <AppLayout />,
+    children: [
+      { index: true, element: <Navigate to="/dashboard" replace /> },
+      { path: "/dashboard", element: <Suspense fallback={<div className="grid min-h-[50vh] place-items-center text-primary"><Spinner className="size-6" /></div>}><DashboardPage /></Suspense> },
+      { path: "/problems", element: <ProblemsPage /> },
+      { path: "/connect", element: <ConnectPage /> },
+      { path: "/settings", element: <SettingsPage /> },
+      { path: "*", element: <NotFound /> },
+    ],
+  },
+]);
+
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  </StrictMode>,
+);
