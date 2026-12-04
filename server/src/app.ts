@@ -1,0 +1,32 @@
+import express from "express";
+import cors from "cors";
+import cookieParser from "cookie-parser";
+import passport from "passport";
+import { env } from "./env.js";
+import { errorHandler, notFoundHandler } from "./middleware/error.js";
+import { authRouter } from "./routes/auth.js";
+import { leetcodeRouter } from "./routes/leetcode.js";
+import { problemsRouter } from "./routes/problems.js";
+import { statsRouter } from "./routes/stats.js";
+
+export function createApp() {
+  const app = express();
+  app.set("trust proxy", 1);
+  app.disable("x-powered-by");
+  app.use(cors({ origin: env.CLIENT_URL, credentials: true }));
+  app.use(express.json({ limit: "1mb" }));
+  app.use(cookieParser());
+  app.use(passport.initialize());
+
+  app.get("/api/health", (_req, res) => {
+    res.json({ ok: true });
+  });
+  app.use("/api/auth", authRouter);
+  app.use("/api/leetcode", leetcodeRouter);
+  app.use("/api/problems", problemsRouter);
+  app.use("/api/stats", statsRouter);
+
+  app.use("/api", notFoundHandler);
+  app.use(errorHandler);
+  return app;
+}

@@ -1,0 +1,100 @@
+import axios, { AxiosError } from "axios";
+
+export const api = axios.create({ baseURL: "/api", withCredentials: true });
+
+export interface ApiErrorBody {
+  error: string;
+  code?: string;
+  fields?: Record<string, string[]>;
+}
+
+export function errorMessage(err: unknown, fallback = "Something went wrong. Please try again."): string {
+  if (err instanceof AxiosError) {
+    const body = err.response?.data as ApiErrorBody | undefined;
+    if (body?.error) return body.error;
+    if (!err.response) return "Can't reach the server. Check your connection.";
+  }
+  return fallback;
+}
+
+export function fieldErrors(err: unknown): Record<string, string> {
+  if (err instanceof AxiosError) {
+    const fields = (err.response?.data as ApiErrorBody | undefined)?.fields ?? {};
+    return Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, v[0]]));
+  }
+  return {};
+}
+
+export type Difficulty = "EASY" | "MEDIUM" | "HARD";
+export type ProblemStatus = "SOLVED" | "NEED_REVISION" | "HARD_CONCEPT";
+
+export interface User {
+  id: string;
+  email: string;
+  username: string;
+  displayName: string | null;
+  avatarUrl: string | null;
+  leetcodeUsername: string | null;
+  leetcodeVerified: boolean;
+  hasPassword: boolean;
+  createdAt: string;
+}
+
+export interface ProblemItem {
+  id: string;
+  solvedAt: string;
+  status: ProblemStatus;
+  favorite: boolean;
+  notes: string | null;
+  patterns: string[];
+  nextReviewAt: string | null;
+  updatedAt: string;
+  problem: {
+    id: string;
+    slug: string;
+    frontendId: string | null;
+    title: string;
+    difficulty: Difficulty;
+    tags: string[];
+    url: string | null;
+    source: "LEETCODE" | "MANUAL" | "OTHER";
+  };
+}
+
+export interface ProblemList {
+  items: ProblemItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  tags: string[];
+}
+
+export interface Dashboard {
+  totals: { total: number; easy: number; medium: number; hard: number };
+  thisWeek: number;
+  lastWeek: number;
+  streaks: { current: number; longest: number; activeDays: number };
+  heatmap: { date: string; count: number }[];
+  week: { date: string; count: number }[];
+  recent: {
+    id: string;
+    solvedAt: string;
+    status: ProblemStatus;
+    hasNotes: boolean;
+    title: string;
+    frontendId: string | null;
+    difficulty: Difficulty;
+    tags: string[];
+    source: string;
+  }[];
+  leetcode: { lastSyncedAt: string | null; lastError: string | null; ranking: number | null } | null;
+}
+
+export interface LeetCodeStatus {
+  username: string | null;
+  verified: boolean;
+  token: string | null;
+  tokenExpiresAt: string | null;
+  lastSyncedAt: string | null;
+  lastError: string | null;
+}

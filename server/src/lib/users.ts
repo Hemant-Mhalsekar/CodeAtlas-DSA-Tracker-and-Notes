@@ -1,0 +1,24 @@
+import type { User } from "../db/schema.js";
+
+/** The shape of a user the API is allowed to send to the browser. */
+export function publicUser(u: User) {
+  return {
+    id: u.id,
+    email: u.email,
+    username: u.username,
+    displayName: u.displayName,
+    avatarUrl: u.avatarUrl,
+    leetcodeUsername: u.leetcodeUsername,
+    leetcodeVerified: u.leetcodeVerified,
+    hasPassword: Boolean(u.passwordHash),
+    createdAt: u.createdAt,
+  };
+}
+
+export function slugifyUsername(input: string): string {
+  return input
+    .toLowerCase()
+    .replace(/[^a-z0-9_]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 24) || "coder";
+}

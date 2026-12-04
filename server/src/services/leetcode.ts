@@ -1,0 +1,170 @@
+/**
+ * The ONLY place that talks to LeetCode.
+ *
+ * LeetCode has no official API. This uses the same public GraphQL endpoint its website uses,
+ * which can change without notice — keep every query here so a change means editing one file.
+ * Only public profile data is read; we never handle LeetCode passwords or session cookies.
+ */
+import type { Difficulty } from "../db/schema.js";
+
+const ENDPOINT = "https://leetcode.com/graphql";
+const TIMEOUT_MS = 10_000;
+
+export class LeetCodeError extends Error {
+  constructor(message: string, public code: "not_found" | "unavailable" | "bad_response") {
+    super(message);
+  }
+}
+
+export interface LeetCodeProfile {
+  username: string;
+  realName: string | null;
+  aboutMe: string;
+  avatarUrl: string | null;
+  ranking: number | null;
+  solved: { total: number; easy: number; medium: number; hard: number };
+  /** unix seconds (UTC midnight) -> submissions that day */
+  calendar: Record<string, number>;
+}
+
+export interface LeetCodeAcSubmission {
+  title: string;
+  slug: string;
+  /** unix seconds */
+  timestamp: number;
+}
+
+export interface LeetCodeQuestion {
+  frontendId: string;
+  title: string;
+  slug: string;
+  difficulty: Difficulty;
+  tags: string[];
+}
+
+export interface LeetCodeClient {
+  getProfile(username: string): Promise<LeetCodeProfile>;
+  getRecentAccepted(username: string, limit?: number): Promise<LeetCodeAcSubmission[]>;
+  getQuestion(slug: string): Promise<LeetCodeQuestion | null>;
+}
+
+async function gql<T>(query: string, variables: Record<string, unknown>): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(ENDPOINT, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Referer: "https://leetcode.com",
+        "User-Agent": "Mozilla/5.0 (compatible; CodeAtlas/0.1)",
+      },
+      body: JSON.stringify({ query, variables }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch {
+    throw new LeetCodeError("Couldn't reach LeetCode. Try again in a few minutes.", "unavailable");
+  }
+  if (!res.ok) {
+    throw new LeetCodeError(`LeetCode responded with ${res.status}. Try again later.`, "unavailable");
+  }
+  const body = (await res.json().catch(() => null)) as { data?: T; errors?: { message: string }[] } | null;
+  if (!body?.data) {
+    const msg = body?.errors?.[0]?.message ?? "Unexpected response from LeetCode.";
+    if (/does not exist|not found/i.test(msg)) throw new LeetCodeError("No LeetCode user with that username.", "not_found");
+    throw new LeetCodeError(msg, "bad_response");
+  }
+  return body.data;
+}
+
+const toDifficulty = (d: string): Difficulty =>
+  d?.toUpperCase() === "HARD" ? "HARD" : d?.toUpperCase() === "MEDIUM" ? "MEDIUM" : "EASY";
+
+function parseCalendar(raw: unknown): Record<string, number> {
+  if (!raw) return {};
+  try {
+    const obj = typeof raw === "string" ? JSON.parse(raw) : raw;
+    const out: Record<string, number> = {};
+    for (const [k, v] of Object.entries(obj as Record<string, unknown>)) {
+      const n = Number(v);
+      if (Number.isFinite(Number(k)) && Number.isFinite(n) && n > 0) out[k] = n;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+const PROFILE_QUERY = `
+  query codeatlasProfile($username: String!) {
+    matchedUser(username: $username) {
+      username
+      profile { realName aboutMe userAvatar ranking }
+      submitStatsGlobal { acSubmissionNum { difficulty count } }
+      submissionCalendar
+    }
+  }`;
+
+const RECENT_AC_QUERY = `
+  query codeatlasRecentAc($username: String!, $limit: Int!) {
+    recentAcSubmissionList(username: $username, limit: $limit) { title titleSlug timestamp }
+  }`;
+
+const QUESTION_QUERY = `
+  query codeatlasQuestion($slug: String!) {
+    question(titleSlug: $slug) { questionFrontendId title titleSlug difficulty topicTags { name } }
+  }`;
+
+export const httpLeetCodeClient: LeetCodeClient = {
+  async getProfile(username) {
+    type Data = {
+      matchedUser: null | {
+        username: string;
+        profile: { realName: string | null; aboutMe: string | null; userAvatar: string | null; ranking: number | null } | null;
+        submitStatsGlobal: { acSubmissionNum: { difficulty: string; count: number }[] } | null;
+        submissionCalendar: string | null;
+      };
+    };
+    const data = await gql<Data>(PROFILE_QUERY, { username });
+    const u = data.matchedUser;
+    if (!u) throw new LeetCodeError("No LeetCode user with that username.", "not_found");
+    const counts = Object.fromEntries((u.submitStatsGlobal?.acSubmissionNum ?? []).map((r) => [r.difficulty.toLowerCase(), r.count]));
+    return {
+      username: u.username,
+      realName: u.profile?.realName || null,
+      aboutMe: u.profile?.aboutMe ?? "",
+      avatarUrl: u.profile?.userAvatar || null,
+      ranking: u.profile?.ranking ?? null,
+      solved: { total: counts.all ?? 0, easy: counts.easy ?? 0, medium: counts.medium ?? 0, hard: counts.hard ?? 0 },
+      calendar: parseCalendar(u.submissionCalendar),
+    };
+  },
+
+  async getRecentAccepted(username, limit = 20) {
+    type Data = { recentAcSubmissionList: { title: string; titleSlug: string; timestamp: string }[] | null };
+    const data = await gql<Data>(RECENT_AC_QUERY, { username, limit });
+    return (data.recentAcSubmissionList ?? []).map((s) => ({ title: s.title, slug: s.titleSlug, timestamp: Number(s.timestamp) }));
+  },
+
+  async getQuestion(slug) {
+    type Data = { question: null | { questionFrontendId: string; title: string; titleSlug: string; difficulty: string; topicTags: { name: string }[] } };
+    const data = await gql<Data>(QUESTION_QUERY, { slug });
+    const q = data.question;
+    if (!q) return null;
+    return {
+      frontendId: q.questionFrontendId,
+      title: q.title,
+      slug: q.titleSlug,
+      difficulty: toDifficulty(q.difficulty),
+      tags: q.topicTags.map((t) => t.name),
+    };
+  },
+};
+
+let active: LeetCodeClient = httpLeetCodeClient;
+export const leetcode = (): LeetCodeClient => active;
+/** Tests swap in a fake client. */
+export const setLeetCodeClient = (c: LeetCodeClient) => {
+  active = c;
+};
+
+export const _internal = { parseCalendar, toDifficulty };
