@@ -1,0 +1,56 @@
+@import "tailwindcss";
+@import "@fontsource/plus-jakarta-sans/500.css";
+@import "@fontsource/plus-jakarta-sans/600.css";
+@import "@fontsource/plus-jakarta-sans/700.css";
+@import "@fontsource/be-vietnam-pro/400.css";
+@import "@fontsource/be-vietnam-pro/500.css";
+@import "@fontsource/be-vietnam-pro/600.css";
+
+/* Design tokens from the Stitch designs */
+@theme {
+  --color-primary: #6440d6;
+  --color-primary-hover: #5533c4;
+  --color-brand: #7655e9;
+  --color-brand-soft: #a78bfa;
+  --color-primary-container: #f1edff;
+  --color-on-primary-container: #340098;
+  --color-ink: #17171d;
+  --color-ink-2: #5d5e67;
+  --color-muted: #85858f;
+  --color-line: #ececf1;
+  --color-line-strong: #c6c5d0;
+  --color-canvas: #f7f7fa;
+  --color-surface-2: #f1effb;
+  --color-easy: #008a3b;
+  --color-easy-soft: #e6f7ed;
+  --color-medium: #b56100;
+  --color-medium-soft: #fff3e0;
+  --color-hard: #ba1a1a;
+  --color-hard-soft: #ffedea;
+  --color-heat-0: #ececf1;
+  --color-heat-1: #e7deff;
+  --color-heat-2: #cbbeff;
+  --color-heat-3: #a78bfa;
+  --color-heat-4: #7655e9;
+
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
+
+  --radius-card: 16px;
+  --shadow-card: 0 1px 2px rgb(23 23 29 / 0.04), 0 1px 3px rgb(23 23 29 / 0.03);
+}
+
+@layer base {
+  html { -webkit-font-smoothing: antialiased; }
+  body { @apply bg-canvas text-ink font-sans text-sm; }
+  h1, h2, h3 { @apply font-display; }
+  :focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+}
+
+@utility card { @apply bg-white border border-line rounded-[var(--radius-card)] shadow-[var(--shadow-card)]; }
+@utility btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 h-10 text-sm font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed; }
+@utility btn-primary { @apply btn bg-primary text-white hover:bg-primary-hover; }
+@utility btn-secondary { @apply btn bg-white border border-line text-ink hover:bg-canvas; }
+@utility btn-ghost { @apply btn text-ink-2 hover:bg-canvas; }
+@utility input { @apply w-full h-10 rounded-xl border border-line bg-white px-3 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15; }
+@utility label { @apply block text-[13px] font-medium text-ink-2 mb-1.5; }
