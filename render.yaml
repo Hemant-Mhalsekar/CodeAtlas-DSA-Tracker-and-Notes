@@ -1,0 +1,34 @@
+# Render Blueprint: creates the CodeAtlas API as a free web service.
+# Render dashboard → New → Blueprint → pick this repo. See DEPLOY.md.
+services:
+  - type: web
+    name: codeatlas-api
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    # --include=dev: TypeScript is a dev dependency and is needed to build.
+    buildCommand: npm ci --include=dev && npm run build -w server
+    # Migrations are safe to run on every start (already-applied ones are skipped).
+    startCommand: npm run db:migrate:prod -w server && npm start -w server
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CRON_SECRET
+        generateValue: true
+      - key: CLIENT_URL
+        sync: false
+      - key: SERVER_URL
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false

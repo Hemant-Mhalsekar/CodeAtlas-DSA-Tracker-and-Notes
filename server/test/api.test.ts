@@ -158,3 +158,12 @@ describe("dashboard", () => {
     expect(body.leetcode).toBeNull();
   });
 });
+
+describe("internal sync endpoint", () => {
+  it("needs the shared secret", async () => {
+    await request(app).post("/api/internal/sync-all").expect(401);
+    await request(app).post("/api/internal/sync-all").set("Authorization", "Bearer wrong-secret").expect(401);
+    const ok = await request(app).post("/api/internal/sync-all").set("Authorization", "Bearer test-cron-secret").expect(202);
+    expect(ok.body.started).toBe(true);
+  });
+});

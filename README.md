@@ -90,8 +90,6 @@ web/
 - **Individual problems**: LeetCode only shares the last ~20 accepted problems publicly, so the list grows from the day you connect. The Chrome extension (phase 2) will import your full history.
 - **Days** are UTC calendar days, the same as LeetCode's own calendar.
 
-## Deploying (planned)
+## Deploying
 
-- Database: Neon (set `DATABASE_URL`, run `npm run db:migrate:prod -w server` after building)
-- API: Render web service — build `npm ci && npm run build -w server`, start `npm start -w server`
-- Website: Vercel, root `web/`. Edit `web/vercel.json` to point `/api` at your Render URL so the login cookie stays first-party.
+Neon (database) + Render (API) + Vercel (website), all on free plans. Follow **[DEPLOY.md](DEPLOY.md)** step by step.
