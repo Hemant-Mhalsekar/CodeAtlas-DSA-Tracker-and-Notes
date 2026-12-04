@@ -1,95 +1,141 @@
-# CodeAtlas — DSA Tracker and Notes
+<div align="center">
 
-Track every coding problem you solve, see your streaks and progress, and (soon) keep notes and revise them before interviews. CodeAtlas connects to your public LeetCode profile — it never asks for your LeetCode password.
+# CodeAtlas
 
-**Status:** Phase 1 (core) — accounts, LeetCode sync, dashboard, problem tracker.
+**Track every DSA problem you solve, keep your streak alive, and (soon) turn each one into a note you'll actually revise before interviews.**
 
-## What works now
+[![Live site](https://img.shields.io/badge/live-codeatlas--dsa--tracker--and--notes.vercel.app-6440D6?style=flat-square)](https://codeatlas-dsa-tracker-and-notes.vercel.app)
+[![CI](https://github.com/Hemant-Mhalsekar/CodeAtlas-DSA-Tracker-and-Notes/actions/workflows/ci.yml/badge.svg)](https://github.com/Hemant-Mhalsekar/CodeAtlas-DSA-Tracker-and-Notes/actions/workflows/ci.yml)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![React](https://img.shields.io/badge/React_19-20232A?style=flat-square&logo=react&logoColor=61DAFB)
+![Node.js](https://img.shields.io/badge/Express_5-339933?style=flat-square&logo=nodedotjs&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white)
 
-- Sign up / log in with email and password, or Google (optional)
-- Connect a LeetCode username, verify you own it (one-time code in your profile summary)
-- Automatic sync every 6 hours: solved counts, daily submission calendar, ~20 most recent accepted problems
-- Dashboard: totals by difficulty, current / longest streak, 12-month heatmap, weekly chart, difficulty split, recent activity
-- Problem list: search, filter (difficulty, status, topic, favorites), sort, mark status, favorite, remove
-- Log problems by hand: a LeetCode link, or any problem from another platform or a book
+**[Try it live →](https://codeatlas-dsa-tracker-and-notes.vercel.app)**
 
-Coming next: Chrome extension (full history import), notes + voice notes, spaced-repetition revision, friends and leaderboards, planner. See the product summary for the full plan.
+![CodeAtlas dashboard](docs/screenshots/dashboard.webp)
+
+</div>
+
+## Why CodeAtlas?
+
+LeetCode tells you *how many* problems you've solved. It doesn't help you remember *how* you solved them, or when to look at them again. CodeAtlas pulls in your LeetCode progress automatically and is growing into a place for notes, spaced-repetition revision, study plans and friendly competition, all aimed at interview prep.
+
+It connects to your **public** LeetCode profile. It never asks for your LeetCode password or session.
+
+## Features
+
+### Available now
+
+- **Accounts:** sign up with email and password, or continue with Google
+- **LeetCode connection:** link your username and prove you own it with a one-time code in your LeetCode profile summary
+- **Automatic sync:** solved counts, your daily submission calendar and recent accepted problems, refreshed every 6 hours
+- **Dashboard:** totals by difficulty, current and longest streak, a 12-month activity heatmap, weekly chart, difficulty split and recent activity
+- **Problem tracker:** search by title, number or notes; filter by difficulty, status, topic or favorites; sort; mark *Needs Revision* or *Hard Concept*
+- **Log anything:** add a LeetCode problem by link, or a problem from another platform or a book
+- **Responsive:** works on phones as well as desktops
+
+### Roadmap
+
+- [x] **Phase 1: Core** (accounts, LeetCode sync, dashboard, tracker)
+- [ ] **Phase 2: Chrome extension** (import your full LeetCode history, capture each new "Accepted")
+- [ ] **Phase 3: Notes and revision** (structured notes, voice notes, mistake log, spaced-repetition queue)
+- [ ] **Phase 4: Social and discovery** (friends, leaderboards, skill map, problem sheets like Blind 75, suggestions)
+- [ ] **Phase 5: Planning and focus** (planner calendar, monthly goals, interview countdown, Pomodoro timer, reminders)
+
+## Screenshots
+
+| Problem tracker | Connect LeetCode |
+| --- | --- |
+| ![Problems](docs/screenshots/problems.webp) | ![Connect LeetCode](docs/screenshots/connect.webp) |
+
+| Charts and recent activity | Login | Mobile |
+| --- | --- | --- |
+| ![Charts](docs/screenshots/dashboard-charts.webp) | ![Login](docs/screenshots/login.webp) | ![Mobile](docs/screenshots/mobile.webp) |
 
 ## Tech stack
 
-| Part | Stack |
+| Layer | Technology |
 | --- | --- |
-| `web/` | React 19, Vite, TypeScript, Tailwind CSS 4, TanStack Query, React Router, Recharts |
-| `server/` | Node 22, Express 5, TypeScript, Drizzle ORM, PostgreSQL, Zod, JWT (httpOnly cookie), Passport Google OAuth, node-cron |
-| Tests | Vitest + Supertest against a real Postgres database; GitHub Actions CI |
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS 4, TanStack Query, React Router 7, Recharts |
+| Backend | Node.js 22, Express 5, TypeScript, Zod validation |
+| Database | PostgreSQL with Drizzle ORM and SQL migrations |
+| Auth | JWT in an httpOnly cookie, bcrypt, Google OAuth (Passport), rate limiting |
+| Jobs | node-cron in the server, plus a scheduled GitHub Action that wakes the server and runs the sync |
+| Testing and CI | Vitest + Supertest against a real Postgres database, GitHub Actions |
+| Hosting | Vercel (website), Render (API), Neon (Postgres) |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  U[Browser] -->|pages| V[Vercel<br/>React app]
+  U -->|/api/*| V
+  V -->|rewrite /api| R[Render<br/>Express API]
+  R --> DB[(Neon<br/>PostgreSQL)]
+  R -->|public GraphQL| LC[LeetCode]
+  R -->|OAuth| G[Google]
+  GH[GitHub Actions<br/>every 6h] -->|POST /api/internal/sync-all| R
+```
+
+- The website forwards every `/api` request to the API through a Vercel rewrite. The browser sees a single origin, so the login cookie is first-party (`httpOnly`, `Secure`, `SameSite=Lax`) and there's no CORS setup to get wrong.
+- Every call to LeetCode lives in one file (`server/src/services/leetcode.ts`). LeetCode has no official API, so if its public GraphQL endpoint changes, the fix happens in one place.
+- **Data model:** a shared `problems` catalog, a per-user `user_problems` table (status, favorite, notes and revision fields), and a `leetcode_snapshots` table caching each user's LeetCode totals and calendar.
+
+### How the numbers are calculated
+
+- **Totals:** your LeetCode profile's counts, which include everything solved before you joined, plus problems you logged from other sources.
+- **Heatmap and streaks:** LeetCode's daily submission calendar, plus your own logged solves, counted in UTC days like LeetCode does. Your current streak isn't shown as broken until a full day passes with no submission.
+- **Individual problems:** LeetCode shares only the ~20 most recent accepted problems publicly, so the list grows from the day you connect. The Chrome extension (phase 2) will import the full history.
 
 ## Run it locally
 
-You need **Node 22** and **PostgreSQL** (e.g. `brew install postgresql@16 && brew services start postgresql@16`, or a free [Neon](https://neon.tech) database).
+Requirements: **Node 22** and **PostgreSQL** (`brew install postgresql@16 && brew services start postgresql@16`, or a free [Neon](https://neon.tech) database).
 
 ```bash
+git clone https://github.com/Hemant-Mhalsekar/CodeAtlas-DSA-Tracker-and-Notes.git
+cd CodeAtlas-DSA-Tracker-and-Notes
 npm install
 
-# 1. Configure the server
-cp server/.env.example server/.env
-#    then edit server/.env: set DATABASE_URL and JWT_SECRET
-
-# 2. Create the database and tables
-createdb codeatlas            # skip if using Neon
+cp server/.env.example server/.env     # then set DATABASE_URL and JWT_SECRET
+createdb codeatlas                     # skip if using Neon
 npm run db:migrate
 
-# 3. (Optional) demo account with sample data: demo@codeatlas.dev / password123
-npm run db:seed -w server
-
-# 4. Start the API (port 4000) and website (port 5173)
-npm run dev
+npm run db:seed -w server              # optional demo account: demo@codeatlas.dev / password123
+npm run dev                            # API on :4000, website on http://localhost:5173
 ```
 
-Open http://localhost:5173.
-
-### Check the LeetCode connection
-
-LeetCode has no official API; CodeAtlas uses the public GraphQL endpoint its website uses. To confirm it still answers the way we expect:
+Other useful commands:
 
 ```bash
-npm run lc:check -w server -- <your-leetcode-username>
+npm test                                         # server tests (needs a codeatlas_test database)
+npm run typecheck                                # both packages
+npm run lc:check -w server -- <leetcode-username>   # check LeetCode's API still answers as expected
 ```
 
-### Tests
+Google login is optional locally: add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to `server/.env`, with the redirect URI `http://localhost:5173/api/auth/google/callback`.
 
-```bash
-createdb codeatlas_test
-npm test          # server tests (uses codeatlas_test, or TEST_DATABASE_URL)
-npm run typecheck
-```
+## Deployment
 
-### Google login (optional)
-
-Create an OAuth client in Google Cloud → Credentials. Authorized redirect URI: `http://localhost:5173/api/auth/google/callback`. Put the ID and secret in `server/.env`. The button appears automatically once they're set.
+Free tiers of Neon, Render and Vercel. The full walkthrough is in **[DEPLOY.md](DEPLOY.md)**. Render is configured by [`render.yaml`](render.yaml), and pushes to `main` deploy automatically.
 
 ## Project structure
 
 ```
 server/
-  src/db/schema.ts        database tables (Drizzle)
-  src/routes/             auth, leetcode, problems, stats
-  src/services/leetcode.ts  the only code that talks to LeetCode
-  src/services/sync.ts    pulls public LeetCode data into the database
-  src/services/stats.ts   dashboard numbers, streaks, heatmap
-  drizzle/                SQL migrations (generate with `npm run db:generate`)
-  test/                   API + unit tests
+  src/routes/          auth, leetcode, problems, stats, internal
+  src/services/        leetcode (API client), sync, stats, streaks
+  src/db/schema.ts     database tables
+  drizzle/             SQL migrations
+  test/                API and unit tests
 web/
-  src/pages/              Login, Signup, Connect, Dashboard, Problems, Settings
-  src/components/         layout, charts, shared UI
+  src/pages/           Login, Signup, Connect, Dashboard, Problems, Settings
+  src/components/      layout, charts, shared UI
+.github/workflows/     CI and scheduled sync
 ```
 
-## How the data works
+## Author
 
-- **LeetCode totals** come from your LeetCode profile, so they include problems solved before you joined CodeAtlas.
-- **Problems logged by hand** from other platforms are added on top.
-- **Individual problems**: LeetCode only shares the last ~20 accepted problems publicly, so the list grows from the day you connect. The Chrome extension (phase 2) will import your full history.
-- **Days** are UTC calendar days, the same as LeetCode's own calendar.
+Built by **Hemant Mhalsekar**: [GitHub](https://github.com/Hemant-Mhalsekar)
 
-## Deploying
-
-Neon (database) + Render (API) + Vercel (website), all on free plans. Follow **[DEPLOY.md](DEPLOY.md)** step by step.
+If you find a bug or have an idea, [open an issue](https://github.com/Hemant-Mhalsekar/CodeAtlas-DSA-Tracker-and-Notes/issues).
