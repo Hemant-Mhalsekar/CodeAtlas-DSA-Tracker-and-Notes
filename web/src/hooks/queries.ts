@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type Contests, type WeeklyReport, type FocusStats, type Goal, type PlanItem, type PlanSuggestion, type Reminder, type Discover, type ProblemLearning, type SheetDetail, type SheetSummary, type SkillMap, type ActivityItem, type FriendsResponse, type Leaderboard, type PublicProfile, type Dashboard, type LeetCodeStatus, type ProblemDetail, type ProblemItem, type ProblemList, type ReviewRating, type RevisionQueue, type User } from "../lib/api";
+import { api, type ChallengesResponse, type Contests, type WeeklyReport, type FocusStats, type Goal, type PlanItem, type PlanSuggestion, type Reminder, type Discover, type ProblemLearning, type SheetDetail, type SheetSummary, type SkillMap, type ActivityItem, type FriendsResponse, type Leaderboard, type PublicProfile, type Dashboard, type LeetCodeStatus, type ProblemDetail, type ProblemItem, type ProblemList, type ReviewRating, type RevisionQueue, type User } from "../lib/api";
 
 export const keys = {
   me: ["me"] as const,
@@ -77,6 +77,7 @@ export function useInvalidateProgress() {
     qc.invalidateQueries({ queryKey: ["learn"] });
     qc.invalidateQueries({ queryKey: ["weekly-report"] });
     qc.invalidateQueries({ queryKey: ["contests"] });
+    qc.invalidateQueries({ queryKey: ["challenges"] });
     for (const k of ["plan", "goals", "reminders"]) qc.invalidateQueries({ queryKey: [k] });
   }, [qc]);
 }
@@ -200,3 +201,19 @@ export function useInvalidatePlanning() {
 export const useContests = () => useQuery({ queryKey: ["contests"], queryFn: async () => (await api.get<Contests>("/contests")).data });
 export const useWeeklyReport = (start: string, startAt: string, today: string) =>
   useQuery({ queryKey: ["weekly-report", start], queryFn: async () => (await api.get<WeeklyReport>("/report/weekly", { params: { start, startAt, today } })).data, placeholderData: (p) => p });
+
+// ---- Challenges ----
+
+export const useChallenges = () => useQuery({ queryKey: ["challenges"], queryFn: async () => (await api.get<ChallengesResponse>("/challenges")).data });
+export function useChallengeAction() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (a: { kind: "respond"; id: string; accept: boolean } | { kind: "leave" | "cancel"; id: string } | { kind: "invite"; id: string; usernames: string[] }) => {
+      if (a.kind === "respond") return (await api.post(`/challenges/${a.id}/respond`, { accept: a.accept })).data;
+      if (a.kind === "leave") return (await api.post(`/challenges/${a.id}/leave`)).data;
+      if (a.kind === "invite") return (await api.post(`/challenges/${a.id}/invite`, { usernames: a.usernames })).data;
+      return (await api.delete(`/challenges/${a.id}`)).data;
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["challenges"] }); qc.invalidateQueries({ queryKey: ["reminders"] }); },
+  });
+}

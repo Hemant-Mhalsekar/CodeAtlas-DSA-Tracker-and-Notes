@@ -50,6 +50,7 @@ It connects to your **public** LeetCode profile. It never asks for your LeetCode
 - **Reminders:** an in-app bell for revisions due, today's plan, a streak at risk, goals falling behind, the interview approaching and friend requests
 - **Weekly report:** Monday-to-Sunday summary of solves, active days, revisions, focus time, plan completion, topics, mistakes, contests and friends, with plain-language highlights you can copy and share; browse past weeks
 - **Contests:** your LeetCode contest rating, global rank, rating chart and past results (rank, solved, time, rating change), upcoming contests with a one-click "Add to planner", and friends ranked by rating
+- **Friend challenges:** race friends to a target (e.g. 5 Medium problems in 7 days, or 6 Graphs problems in 10 days); live progress bars, a feed of who solved what, and a winner: first to the target, or the most solved at the end
 - **Chrome extension:** imports every problem you've ever solved (with first-accepted dates), and saves each new **Accepted** solve automatically with a quick note and status
 
 ### Roadmap
@@ -59,7 +60,7 @@ It connects to your **public** LeetCode profile. It never asks for your LeetCode
 - [x] **Phase 3: Notes and revision** (structured notes, voice notes, mistake log, spaced-repetition queue)
 - [x] **Phase 4: Social and discovery** (friends, leaderboards, skill map, problem sheets like Blind 75, suggestions)
 - [x] **Phase 5: Planning and focus** (planner calendar, monthly goals, interview countdown, Pomodoro timer, reminders)
-- [ ] **Phase 6: Extras**: weekly report ✅, contest tracking ✅; next: friend challenges, shared notes, mock interviews, email/push reminders, AI helpers
+- [ ] **Phase 6: Extras**: weekly report ✅, contest tracking ✅, friend challenges ✅; next: shared notes, mock interviews, email/push reminders, AI helpers
 
 ## Screenshots
 

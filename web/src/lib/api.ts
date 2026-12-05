@@ -331,3 +331,25 @@ export interface WeeklyReport {
   friends: { username: string; displayName: string | null; avatarUrl: string | null; me: boolean; solved: number }[];
   highlights: string[];
 }
+
+// ---- Challenges ----
+
+export interface ChallengePerson { userId: string; username: string; displayName: string | null; avatarUrl: string | null; status: "INVITED" | "JOINED"; me: boolean; creator: boolean; count: number; completedAt: string | null; lastSolveAt: string | null }
+export interface Challenge {
+  id: string;
+  title: string;
+  kind: GoalKind;
+  topicId: string | null;
+  target: number;
+  label: string;
+  startsAt: string;
+  endsAt: string;
+  status: "upcoming" | "active" | "finished";
+  myStatus: "INVITED" | "JOINED";
+  isCreator: boolean;
+  creator: ChallengePerson | null;
+  members: (ChallengePerson & { rank: number; winner: boolean })[];
+  invited: ChallengePerson[];
+  recent: { username: string; displayName: string | null; me: boolean; title: string; frontendId: string | null; difficulty: Difficulty; solvedAt: string }[];
+}
+export interface ChallengesResponse { invites: Challenge[]; active: Challenge[]; finished: Challenge[] }
