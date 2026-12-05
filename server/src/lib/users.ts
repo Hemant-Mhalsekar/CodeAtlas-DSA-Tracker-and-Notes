@@ -11,6 +11,8 @@ export function publicUser(u: User) {
     leetcodeUsername: u.leetcodeUsername,
     leetcodeVerified: u.leetcodeVerified,
     hasPassword: Boolean(u.passwordHash),
+    profilePublic: u.profilePublic,
+    shareActivity: u.shareActivity,
     createdAt: u.createdAt,
   };
 }

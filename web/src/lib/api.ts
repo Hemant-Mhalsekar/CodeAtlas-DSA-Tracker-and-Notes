@@ -37,7 +37,69 @@ export interface User {
   leetcodeUsername: string | null;
   leetcodeVerified: boolean;
   hasPassword: boolean;
+  profilePublic: boolean;
+  shareActivity: boolean;
   createdAt: string;
+}
+
+export interface UserCard {
+  id: string;
+  username: string;
+  displayName: string | null;
+  avatarUrl: string | null;
+  leetcodeUsername: string | null;
+  leetcodeVerified: boolean;
+}
+
+export interface Summary {
+  totalSolved: number;
+  easy: number;
+  medium: number;
+  hard: number;
+  currentStreak: number;
+  longestStreak: number;
+  activeDays: number;
+  thisWeek: number;
+}
+
+export interface Relation { status: "self" | "friends" | "outgoing" | "incoming" | "none"; requestId?: string }
+
+export interface FriendsResponse {
+  friends: (UserCard & { friendshipId: string; since: string; summary: Summary })[];
+  incoming: { requestId: string; user: UserCard; sentAt: string }[];
+  outgoing: { requestId: string; user: UserCard; sentAt: string }[];
+}
+
+export interface ActivityItem {
+  id: string;
+  solvedAt: string;
+  slug: string;
+  title: string;
+  frontendId: string | null;
+  difficulty: Difficulty;
+  url: string | null;
+  youSolved: boolean;
+  user: { id: string; username: string; displayName: string | null; avatarUrl: string | null };
+}
+
+export interface LeaderboardRow { rank: number; user: UserCard; solved: number; streak: number; isMe: boolean }
+export interface Leaderboard {
+  scope: "global" | "friends";
+  period: "week" | "all";
+  weekStart: string;
+  rows: LeaderboardRow[];
+  me: LeaderboardRow | null;
+  eligible: boolean;
+  total: number;
+}
+
+export interface PublicProfile {
+  user: UserCard & { createdAt: string };
+  relation: Relation;
+  summary: Summary;
+  heatmap: { date: string; count: number }[];
+  topTags: { tag: string; count: number }[];
+  recent: { title: string; frontendId: string | null; difficulty: Difficulty; solvedAt: string }[] | null;
 }
 
 export type ReviewRating = "HARD" | "OK" | "EASY";

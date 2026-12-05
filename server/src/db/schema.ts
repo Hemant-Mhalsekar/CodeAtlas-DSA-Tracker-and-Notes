@@ -44,6 +44,9 @@ export const users = pgTable("users", {
   // Not unique: an unverified claim must not block the real owner. Verified ownership is checked in code.
   leetcodeUsername: text("leetcode_username"),
   leetcodeVerified: boolean("leetcode_verified").notNull().default(false),
+  // Privacy: public profile page + global leaderboard, and whether friends see your solves.
+  profilePublic: boolean("profile_public").notNull().default(true),
+  shareActivity: boolean("share_activity").notNull().default(true),
   verifyToken: text("verify_token"),
   verifyExpiresAt: timestamp("verify_expires_at", { withTimezone: true }),
   createdAt: createdAt(),
@@ -104,7 +107,8 @@ export const friendships = pgTable("friendships", {
   receiverId: text("receiver_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   status: friendStatusEnum("status").notNull().default("PENDING"),
   createdAt: createdAt(),
-}, (t) => [uniqueIndex("friendships_pair_idx").on(t.senderId, t.receiverId)]);
+  respondedAt: timestamp("responded_at", { withTimezone: true }),
+}, (t) => [uniqueIndex("friendships_pair_idx").on(t.senderId, t.receiverId), index("friendships_receiver_idx").on(t.receiverId, t.status)]);
 
 // Cached numbers from the last LeetCode sync. Not the source of truth for anything we can compute ourselves.
 export const leetcodeSnapshots = pgTable("leetcode_snapshots", {

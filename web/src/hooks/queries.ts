@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type Dashboard, type LeetCodeStatus, type ProblemDetail, type ProblemItem, type ProblemList, type ReviewRating, type RevisionQueue, type User } from "../lib/api";
+import { api, type ActivityItem, type FriendsResponse, type Leaderboard, type PublicProfile, type Dashboard, type LeetCodeStatus, type ProblemDetail, type ProblemItem, type ProblemList, type ReviewRating, type RevisionQueue, type User } from "../lib/api";
 
 export const keys = {
   me: ["me"] as const,
@@ -125,5 +125,38 @@ export function useSyncLeetCode() {
   return useMutation({
     mutationFn: async () => (await api.post<{ added: number }>("/leetcode/sync")).data,
     onSuccess: invalidate,
+  });
+}
+
+// ---- Social ----
+
+export function useFriends() {
+  return useQuery({ queryKey: ["friends"], queryFn: async () => (await api.get<FriendsResponse>("/friends")).data });
+}
+
+export function useActivity() {
+  return useQuery({ queryKey: ["friends-activity"], queryFn: async () => (await api.get<{ items: ActivityItem[] }>("/friends/activity")).data.items });
+}
+
+export function useLeaderboard(scope: "global" | "friends", period: "week" | "all") {
+  return useQuery({ queryKey: ["leaderboard", scope, period], queryFn: async () => (await api.get<Leaderboard>("/leaderboard", { params: { scope, period } })).data });
+}
+
+export function useProfile(username: string) {
+  return useQuery({ queryKey: ["profile", username.toLowerCase()], queryFn: async () => (await api.get<PublicProfile>(`/users/${encodeURIComponent(username)}`)).data, retry: false });
+}
+
+/** Every friendship action refreshes friends, activity, leaderboards and profiles. */
+export function useFriendAction() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (a: { kind: "request"; username: string } | { kind: "accept" | "decline"; requestId: string } | { kind: "remove"; id: string }) => {
+      if (a.kind === "request") return (await api.post("/friends/requests", { username: a.username })).data;
+      if (a.kind === "remove") return (await api.delete(`/friends/${a.id}`)).data;
+      return (await api.post(`/friends/requests/${a.requestId}/${a.kind}`)).data;
+    },
+    onSuccess: () => {
+      for (const k of ["friends", "friends-activity", "leaderboard", "profile", "user-search"]) qc.invalidateQueries({ queryKey: [k] });
+    },
   });
 }
