@@ -45,7 +45,26 @@ for (let i = 0; i < 365; i++) {
     calendar[String(ts)] = 1 + Math.floor(rand() * (i < 30 ? 6 : 4));
   }
 }
-await db.insert(leetcodeSnapshots).values({ userId: user.id, totalSolved: 248, easy: 92, medium: 118, hard: 38, ranking: 184220, calendar, lastSyncedAt: new Date() });
+// Contest history: weekly contests on Sundays 02:30 UTC, roughly every other week for a year.
+const contestHistory: { title: string; slug: string; startTime: number; rating: number; ranking: number; solved: number; total: number; finishSeconds: number }[] = [];
+{
+  const lastSunday = Math.floor(now / 1000) - (((new Date(now).getUTCDay() + 7) % 7) * 86400);
+  const sunday = Math.floor(lastSunday / 86400) * 86400 + 2.5 * 3600;
+  let rating = 1480;
+  for (let k = 24; k >= 0; k--) {
+    const solved = 1 + Math.floor(rand() * 3.4);
+    const change = Math.round((solved - 2) * 28 + (rand() - 0.4) * 30);
+    rating = Math.max(1350, rating + change);
+    const n = 480 - k * 2;
+    contestHistory.push({ title: `Weekly Contest ${n}`, slug: `weekly-contest-${n}`, startTime: sunday - k * 14 * 86400, rating, ranking: Math.max(300, Math.round(26000 - (rating - 1400) * 70 + (rand() - 0.5) * 4000)), solved, total: 4, finishSeconds: 1800 + Math.floor(rand() * 3600) });
+  }
+}
+const lastRating = contestHistory.at(-1)!.rating;
+await db.insert(leetcodeSnapshots).values({
+  userId: user.id, totalSolved: 248, easy: 92, medium: 118, hard: 38, ranking: 184220, calendar, lastSyncedAt: new Date(),
+  contest: { rating: lastRating, attended: contestHistory.length, globalRanking: 61240, totalParticipants: 712000, topPercentage: 14.2, badge: null },
+  contestHistory,
+});
 
 for (const [i, [frontendId, slug, title, difficulty, tags]] of SAMPLE.entries()) {
   const [p] = await db.insert(problems).values({ slug, frontendId, title, difficulty, tags, url: `https://leetcode.com/problems/${slug}/` })
@@ -115,7 +134,8 @@ for (const [i, [uname, display, total, weekSolves]] of FRIENDS.entries()) {
   }).returning();
   const cal: Record<string, number> = {};
   for (let d = 0; d < 200; d++) if (rand() > 0.5 || d < weekSolves) cal[String(Math.floor((now - d * day) / day) * 86400)] = 1 + Math.floor(rand() * 4);
-  await db.insert(leetcodeSnapshots).values({ userId: f.id, totalSolved: total, easy: Math.round(total * 0.4), medium: Math.round(total * 0.45), hard: total - Math.round(total * 0.4) - Math.round(total * 0.45), calendar: cal, lastSyncedAt: new Date() });
+  const fRating = [1712, 1904, 1540, 1455][i];
+  await db.insert(leetcodeSnapshots).values({ contest: { rating: fRating, attended: 8 + i * 5, globalRanking: 30000 + i * 20000, totalParticipants: 712000, topPercentage: 6 + i * 4, badge: fRating > 1850 ? "Knight" : null }, userId: f.id, totalSolved: total, easy: Math.round(total * 0.4), medium: Math.round(total * 0.45), hard: total - Math.round(total * 0.4) - Math.round(total * 0.45), calendar: cal, lastSyncedAt: new Date() });
   for (let k = 0; k < weekSolves && k < allProblems.length; k++) {
     const p = allProblems[(k * 3 + i * 5) % allProblems.length];
     await db.insert(userProblems).values({ userId: f.id, problemId: p.id, solvedAt: new Date(now - (k * 0.5 + i * 0.3) * day - 1800e3) }).onConflictDoNothing();

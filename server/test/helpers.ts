@@ -2,7 +2,7 @@ import request from "supertest";
 import { sql } from "drizzle-orm";
 import { createApp } from "../src/app.js";
 import { db } from "../src/db/index.js";
-import { setLeetCodeClient, type LeetCodeClient, type LeetCodeProfile, type LeetCodeQuestion } from "../src/services/leetcode.js";
+import { setLeetCodeClient, type LeetCodeClient, type LeetCodeContests, type LeetCodeProfile, type LeetCodeQuestion, type UpcomingContest } from "../src/services/leetcode.js";
 
 export const app = createApp();
 
@@ -26,6 +26,8 @@ export interface FakeLeetCode extends LeetCodeClient {
   profiles: Record<string, LeetCodeProfile>;
   recent: Record<string, { title: string; slug: string; timestamp: number }[]>;
   questions: Record<string, LeetCodeQuestion>;
+  contests: Record<string, LeetCodeContests>;
+  upcoming: UpcomingContest[] | Error;
   calls: string[];
 }
 
@@ -34,7 +36,20 @@ export function installFakeLeetCode(): FakeLeetCode {
     profiles: {},
     recent: {},
     questions: {},
+    contests: {},
+    upcoming: [],
     calls: [],
+    async getContests(username) {
+      fake.calls.push(`contests:${username}`);
+      const c = fake.contests[username.toLowerCase()];
+      if (!c) throw new Error("contest lookup failed");
+      return structuredClone(c);
+    },
+    async getUpcomingContests() {
+      fake.calls.push("upcoming");
+      if (fake.upcoming instanceof Error) throw fake.upcoming;
+      return fake.upcoming;
+    },
     async getProfile(username) {
       fake.calls.push(`profile:${username}`);
       const p = Object.values(fake.profiles).find((x) => x.username.toLowerCase() === username.toLowerCase());

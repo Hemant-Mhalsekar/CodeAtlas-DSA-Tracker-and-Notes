@@ -301,3 +301,33 @@ export interface FocusStats {
   topProblems: { title: string; minutes: number; userProblemId: string }[];
 }
 export interface Reminder { id: string; kind: string; title: string; body: string; href: string; tone: "info" | "warning" | "success" }
+
+// ---- Insights ----
+
+export interface ContestResult { title: string; slug: string | null; startTime: number; rating: number; ranking: number; solved: number; total: number; finishSeconds: number }
+export interface Contests {
+  linked: boolean;
+  summary: null | {
+    rating: number; attended: number; globalRanking: number | null; totalParticipants: number | null; topPercentage: number | null; badge: string | null;
+    peak: number; lastChange: number | null; bestRank: { ranking: number; title: string } | null;
+  };
+  /** newest first */
+  history: ContestResult[];
+  upcoming: { title: string; slug: string; startTime: number; duration: number; estimated?: boolean }[];
+  friends: { id: string; username: string; displayName: string | null; avatarUrl: string | null; me: boolean; rating: number | null; attended: number; lastContest: string | null }[];
+}
+export interface WeeklyReport {
+  week: { start: string; end: string; isCurrent: boolean };
+  solved: { total: number; prevTotal: number; easy: number; medium: number; hard: number; byDay: number[]; activeDays: number; problems: { id: string; title: string; frontendId: string | null; difficulty: Difficulty; solvedAt: string }[] };
+  topics: { name: string; count: number }[];
+  mistakes: { tag: string; count: number }[];
+  notesWritten: number;
+  revision: { total: number; hard: number; ok: number; easy: number; prevTotal: number };
+  focus: { minutes: number; sessions: number; prevMinutes: number; byDay: number[] };
+  plan: { total: number; done: number };
+  goals: { label: string; current: number; target: number; status: Goal["status"] }[];
+  streak: { current: number | null; longest: number };
+  contests: (ContestResult & { change: number | null })[];
+  friends: { username: string; displayName: string | null; avatarUrl: string | null; me: boolean; solved: number }[];
+  highlights: string[];
+}

@@ -1,7 +1,7 @@
 import { clsx } from "clsx";
 import { AlertTriangle, ArrowRight, Brain, Share2, CheckCircle2, Flame, Leaf, Link2, Play, Plus, ShieldAlert, TrendingUp, Zap } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { CalendarDays, Check, Timer } from "lucide-react";
+import { CalendarDays, Check, FileBarChart, Timer } from "lucide-react";
 import { Link } from "react-router";
 import { DifficultyDonut, HeatLegend, Heatmap, WeeklyChart } from "../components/charts";
 import { AddProblemModal } from "../components/AddProblemModal";
@@ -255,7 +255,8 @@ export function DashboardPage() {
           <h1 className="text-[28px] font-bold tracking-tight">Dashboard</h1>
           <p className="mt-1 text-ink-2"><span className="font-medium text-ink">{greeting()}, {name}!</span> Here's your DSA progress.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Link to="/report" className="btn-secondary"><FileBarChart className="size-4" /> Weekly report</Link>
           {d && user && <button className="btn-secondary" onClick={() => setSharing(true)}><Share2 className="size-4" /> Share progress</button>}
           <button className="btn-secondary" onClick={() => setAdding(true)}><Plus className="size-4" /> Log Problem</button>
         </div>

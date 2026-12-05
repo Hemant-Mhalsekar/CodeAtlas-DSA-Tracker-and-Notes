@@ -77,6 +77,16 @@ export async function syncUser(userId: string): Promise<SyncResult> {
       if (rows[0]?.inserted) added++;
     }
 
+    // Contest data is a bonus: a failure here never fails the sync.
+    if (client.getContests) {
+      try {
+        const c = await client.getContests(user.leetcodeUsername);
+        await db.update(leetcodeSnapshots).set({ contest: c.summary, contestHistory: c.history }).where(eq(leetcodeSnapshots.userId, userId));
+      } catch (err) {
+        console.warn(`contest sync failed for ${user.leetcodeUsername}:`, err instanceof Error ? err.message : err);
+      }
+    }
+
     if (!user.avatarUrl && profile.avatarUrl) {
       await db.update(users).set({ avatarUrl: profile.avatarUrl }).where(eq(users.id, userId));
     }

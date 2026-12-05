@@ -42,8 +42,47 @@ export interface LeetCodeQuestion {
   tags: string[];
 }
 
+export interface ContestSummary {
+  rating: number;
+  attended: number;
+  globalRanking: number | null;
+  totalParticipants: number | null;
+  topPercentage: number | null;
+  badge: string | null;
+}
+
+export interface ContestResult {
+  title: string;
+  slug: string | null;
+  /** unix seconds */
+  startTime: number;
+  rating: number;
+  ranking: number;
+  solved: number;
+  total: number;
+  finishSeconds: number;
+}
+
+export interface LeetCodeContests {
+  /** null when the user has never rated in a contest */
+  summary: ContestSummary | null;
+  /** attended contests only, oldest first */
+  history: ContestResult[];
+}
+
+export interface UpcomingContest {
+  title: string;
+  slug: string;
+  /** unix seconds */
+  startTime: number;
+  /** seconds */
+  duration: number;
+}
+
 export interface LeetCodeClient {
   getProfile(username: string): Promise<LeetCodeProfile>;
+  getContests?(username: string): Promise<LeetCodeContests>;
+  getUpcomingContests?(): Promise<UpcomingContest[]>;
   getRecentAccepted(username: string, limit?: number): Promise<LeetCodeAcSubmission[]>;
   getQuestion(slug: string): Promise<LeetCodeQuestion | null>;
 }
@@ -114,6 +153,18 @@ const QUESTION_QUERY = `
     question(titleSlug: $slug) { questionFrontendId title titleSlug difficulty topicTags { name } }
   }`;
 
+const CONTEST_QUERY = `
+  query codeatlasContest($username: String!) {
+    userContestRanking(username: $username) { attendedContestsCount rating globalRanking totalParticipants topPercentage badge { name } }
+    userContestRankingHistory(username: $username) {
+      attended rating ranking problemsSolved totalProblems finishTimeInSeconds
+      contest { title titleSlug startTime }
+    }
+  }`;
+
+const UPCOMING_QUERY = `
+  query codeatlasUpcoming { upcomingContests { title titleSlug startTime duration } }`;
+
 export const httpLeetCodeClient: LeetCodeClient = {
   async getProfile(username) {
     type Data = {
@@ -143,6 +194,39 @@ export const httpLeetCodeClient: LeetCodeClient = {
     type Data = { recentAcSubmissionList: { title: string; titleSlug: string; timestamp: string }[] | null };
     const data = await gql<Data>(RECENT_AC_QUERY, { username, limit });
     return (data.recentAcSubmissionList ?? []).map((s) => ({ title: s.title, slug: s.titleSlug, timestamp: Number(s.timestamp) }));
+  },
+
+  async getContests(username) {
+    type Data = {
+      userContestRanking: null | { attendedContestsCount: number; rating: number; globalRanking: number | null; totalParticipants: number | null; topPercentage: number | null; badge: { name: string } | null };
+      userContestRankingHistory: null | { attended: boolean; rating: number; ranking: number; problemsSolved: number; totalProblems: number; finishTimeInSeconds: number; contest: { title: string; titleSlug?: string | null; startTime: number | string } }[];
+    };
+    const data = await gql<Data>(CONTEST_QUERY, { username });
+    const r = data.userContestRanking;
+    return {
+      summary: r && r.attendedContestsCount > 0
+        ? { rating: Math.round(r.rating), attended: r.attendedContestsCount, globalRanking: r.globalRanking ?? null, totalParticipants: r.totalParticipants ?? null, topPercentage: r.topPercentage ?? null, badge: r.badge?.name ?? null }
+        : null,
+      history: (data.userContestRankingHistory ?? [])
+        .filter((h) => h.attended)
+        .map((h) => ({
+          title: h.contest.title,
+          slug: h.contest.titleSlug ?? null,
+          startTime: Number(h.contest.startTime),
+          rating: Math.round(h.rating),
+          ranking: h.ranking,
+          solved: h.problemsSolved,
+          total: h.totalProblems,
+          finishSeconds: h.finishTimeInSeconds,
+        }))
+        .sort((a, b) => a.startTime - b.startTime),
+    };
+  },
+
+  async getUpcomingContests() {
+    type Data = { upcomingContests: { title: string; titleSlug: string; startTime: number | string; duration: number }[] | null };
+    const data = await gql<Data>(UPCOMING_QUERY, {});
+    return (data.upcomingContests ?? []).map((c) => ({ title: c.title, slug: c.titleSlug, startTime: Number(c.startTime), duration: Number(c.duration) }));
   },
 
   async getQuestion(slug) {
