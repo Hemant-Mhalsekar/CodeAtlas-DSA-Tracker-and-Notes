@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type FocusStats, type Goal, type PlanItem, type PlanSuggestion, type Reminder, type Discover, type ProblemLearning, type SheetDetail, type SheetSummary, type SkillMap, type ActivityItem, type FriendsResponse, type Leaderboard, type PublicProfile, type Dashboard, type LeetCodeStatus, type ProblemDetail, type ProblemItem, type ProblemList, type ReviewRating, type RevisionQueue, type User } from "../lib/api";
+import { api, type Contests, type WeeklyReport, type FocusStats, type Goal, type PlanItem, type PlanSuggestion, type Reminder, type Discover, type ProblemLearning, type SheetDetail, type SheetSummary, type SkillMap, type ActivityItem, type FriendsResponse, type Leaderboard, type PublicProfile, type Dashboard, type LeetCodeStatus, type ProblemDetail, type ProblemItem, type ProblemList, type ReviewRating, type RevisionQueue, type User } from "../lib/api";
 
 export const keys = {
   me: ["me"] as const,
@@ -75,6 +75,8 @@ export function useInvalidateProgress() {
     qc.invalidateQueries({ queryKey: keys.leetcode });
     qc.invalidateQueries({ queryKey: keys.revision });
     qc.invalidateQueries({ queryKey: ["learn"] });
+    qc.invalidateQueries({ queryKey: ["weekly-report"] });
+    qc.invalidateQueries({ queryKey: ["contests"] });
     for (const k of ["plan", "goals", "reminders"]) qc.invalidateQueries({ queryKey: [k] });
   }, [qc]);
 }
@@ -188,7 +190,13 @@ export const useReminders = (today: string, hour: number, todayStart: string) =>
 export function useInvalidatePlanning() {
   const qc = useQueryClient();
   return useCallback(() => {
-    for (const k of ["plan", "plan-suggestions", "goals", "reminders", "focus-stats"]) qc.invalidateQueries({ queryKey: [k] });
+    for (const k of ["plan", "plan-suggestions", "goals", "reminders", "focus-stats", "weekly-report"]) qc.invalidateQueries({ queryKey: [k] });
     qc.invalidateQueries({ queryKey: keys.me });
   }, [qc]);
 }
+
+// ---- Insights ----
+
+export const useContests = () => useQuery({ queryKey: ["contests"], queryFn: async () => (await api.get<Contests>("/contests")).data });
+export const useWeeklyReport = (start: string, startAt: string, today: string) =>
+  useQuery({ queryKey: ["weekly-report", start], queryFn: async () => (await api.get<WeeklyReport>("/report/weekly", { params: { start, startAt, today } })).data, placeholderData: (p) => p });

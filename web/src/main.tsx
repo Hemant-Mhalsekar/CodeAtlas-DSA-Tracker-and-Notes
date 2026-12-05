@@ -22,8 +22,10 @@ import { Spinner } from "./components/ui";
 import { FocusProvider } from "./components/FocusTimer";
 import { PlannerPage } from "./pages/Planner";
 import { FocusPage } from "./pages/Focus";
+import { ReportPage } from "./pages/Report";
 
 // Charts are heavy; load the dashboard bundle separately.
+const ContestsPage = lazy(() => import("./pages/Contests").then((m) => ({ default: m.ContestsPage })));
 const DashboardPage = lazy(() => import("./pages/Dashboard").then((m) => ({ default: m.DashboardPage })));
 
 const queryClient = new QueryClient({
@@ -64,6 +66,8 @@ const router = createBrowserRouter([
       { path: "/discover", element: <DiscoverPage /> },
       { path: "/planner", element: <PlannerPage /> },
       { path: "/focus", element: <FocusPage /> },
+      { path: "/report", element: <ReportPage /> },
+      { path: "/contests", element: <Suspense fallback={<div className="grid min-h-[50vh] place-items-center text-primary"><Spinner className="size-6" /></div>}><ContestsPage /></Suspense> },
       { path: "/leaderboard", element: <LeaderboardPage /> },
       { path: "/connect", element: <ConnectPage /> },
       { path: "/settings", element: <SettingsPage /> },

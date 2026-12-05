@@ -1,3 +1,4 @@
+import type { ContestResult, ContestSummary } from "../services/leetcode.js";
 import {
   boolean,
   index,
@@ -128,6 +129,9 @@ export const leetcodeSnapshots = pgTable("leetcode_snapshots", {
   calendar: jsonb("calendar").$type<Record<string, number>>().notNull().default({}),
   lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
   lastError: text("last_error"),
+  // LeetCode contest rating and the contests the user took part in (oldest first).
+  contest: jsonb("contest").$type<ContestSummary | null>(),
+  contestHistory: jsonb("contest_history").$type<ContestResult[]>().notNull().default([]),
 });
 
 // Long-lived tokens for the Chrome extension. Only a SHA-256 hash is stored.
