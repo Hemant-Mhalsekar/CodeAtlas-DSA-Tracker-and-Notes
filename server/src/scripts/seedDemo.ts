@@ -6,7 +6,7 @@
 import bcrypt from "bcryptjs";
 import { and, eq } from "drizzle-orm";
 import { db, pool } from "../db/index.js";
-import { friendships, leetcodeSnapshots, problems, reviews, userProblems, users, type Difficulty, type StructuredNote } from "../db/schema.js";
+import { focusSessions, friendships, goals, leetcodeSnapshots, planItems, problems, reviews, userProblems, users, type Difficulty, type StructuredNote } from "../db/schema.js";
 
 const SAMPLE: [string, string, string, Difficulty, string[]][] = [
   ["1", "two-sum", "Two Sum", "EASY", ["Array", "Hash Table"]],
@@ -124,6 +124,41 @@ for (const [i, [uname, display, total, weekSolves]] of FRIENDS.entries()) {
   if (uname === "sanjay_m") await db.insert(friendships).values({ senderId: f.id, receiverId: user.id });
   else await db.insert(friendships).values({ senderId: user.id, receiverId: f.id, status: "ACCEPTED", respondedAt: new Date() });
 }
+
+// Planner, goals, interview countdown and focus sessions (Phase 5).
+const ymd = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const todayDate = new Date(now);
+const mondayOffset = (todayDate.getDay() + 6) % 7;
+const weekDay = (i: number) => ymd(now + (i - mondayOffset) * day);
+await db.update(users).set({ interviewDate: ymd(now + 45 * day), interviewTitle: "Technical Loop", interviewFocus: ["graphs", "dp-1d", "trees"] }).where(eq(users.id, user.id));
+const month = ymd(now).slice(0, 7);
+await db.insert(goals).values([
+  { userId: user.id, month, kind: "TOTAL", target: 60 },
+  { userId: user.id, month, kind: "MEDIUM", target: 25 },
+  { userId: user.id, month, kind: "TOPIC", topicId: "graphs", target: 8 },
+]);
+const PLAN: [number, "PROBLEM" | "REVISION" | "CUSTOM" | "TOPIC", string, string | null, Difficulty | null, string | null, boolean][] = [
+  [0, "PROBLEM", "Clone Graph", "clone-graph", "MEDIUM", "Graphs", true],
+  [0, "REVISION", "Revision queue", null, null, null, true],
+  [1, "PROBLEM", "Pacific Atlantic Water Flow", "pacific-atlantic-water-flow", "MEDIUM", "Graphs", true],
+  [1, "CUSTOM", "Watch: Dijkstra explained", null, null, null, false],
+  [2, "PROBLEM", "Climbing Stairs", "climbing-stairs", "EASY", "1-D Dynamic Programming", false],
+  [2, "PROBLEM", "House Robber", "house-robber", "MEDIUM", "1-D Dynamic Programming", false],
+  [3, "PROBLEM", "Rotting Oranges", "rotting-oranges", "MEDIUM", "Graphs", false],
+  [3, "REVISION", "Revision queue", null, null, null, false],
+  [4, "TOPIC", "Study Trees", null, null, "trees", false],
+  [4, "PROBLEM", "Coin Change", "coin-change", "MEDIUM", "1-D Dynamic Programming", false],
+  [5, "PROBLEM", "Word Ladder", "word-ladder", "HARD", "Graphs", false],
+  [6, "CUSTOM", "Mock interview with Priya", null, null, null, false],
+];
+await db.insert(planItems).values(PLAN.map(([d, kind, title, problemSlug, difficulty, topic, done], i) => ({ userId: user.id, date: weekDay(d), kind, title, problemSlug, difficulty, topic, done: done && weekDay(d) <= ymd(now), position: i })));
+const firstProblem = await db.query.userProblems.findFirst({ where: eq(userProblems.userId, user.id) });
+await db.insert(focusSessions).values([
+  { userId: user.id, userProblemId: firstProblem?.id ?? null, label: "Two Sum", minutes: 25, startedAt: new Date(now - 2 * 3600e3) },
+  { userId: user.id, label: "Graph theory reading", minutes: 25, startedAt: new Date(now - 3600e3) },
+  { userId: user.id, userProblemId: firstProblem?.id ?? null, label: "Two Sum", minutes: 25, startedAt: new Date(now - day) },
+  { userId: user.id, label: "DP patterns", minutes: 50, startedAt: new Date(now - 2 * day) },
+]);
 
 console.log(`Seeded ${email} / password123 (+ ${FRIENDS.length} demo friends)`);
 await pool.end();

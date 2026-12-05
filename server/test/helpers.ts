@@ -7,7 +7,7 @@ import { setLeetCodeClient, type LeetCodeClient, type LeetCodeProfile, type Leet
 export const app = createApp();
 
 export async function resetDb() {
-  await db.execute(sql`truncate users, problems, user_problems, friendships, leetcode_snapshots, reviews cascade`);
+  await db.execute(sql`truncate users, problems, user_problems, friendships, leetcode_snapshots, reviews, plan_items, goals, focus_sessions cascade`);
 }
 
 /** Signs up and returns a supertest agent that keeps the session cookie. */

@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type Discover, type ProblemLearning, type SheetDetail, type SheetSummary, type SkillMap, type ActivityItem, type FriendsResponse, type Leaderboard, type PublicProfile, type Dashboard, type LeetCodeStatus, type ProblemDetail, type ProblemItem, type ProblemList, type ReviewRating, type RevisionQueue, type User } from "../lib/api";
+import { api, type FocusStats, type Goal, type PlanItem, type PlanSuggestion, type Reminder, type Discover, type ProblemLearning, type SheetDetail, type SheetSummary, type SkillMap, type ActivityItem, type FriendsResponse, type Leaderboard, type PublicProfile, type Dashboard, type LeetCodeStatus, type ProblemDetail, type ProblemItem, type ProblemList, type ReviewRating, type RevisionQueue, type User } from "../lib/api";
 
 export const keys = {
   me: ["me"] as const,
@@ -75,6 +75,7 @@ export function useInvalidateProgress() {
     qc.invalidateQueries({ queryKey: keys.leetcode });
     qc.invalidateQueries({ queryKey: keys.revision });
     qc.invalidateQueries({ queryKey: ["learn"] });
+    for (const k of ["plan", "goals", "reminders"]) qc.invalidateQueries({ queryKey: [k] });
   }, [qc]);
 }
 
@@ -169,3 +170,25 @@ export const useSheets = () => useQuery({ queryKey: ["learn", "sheets"], queryFn
 export const useSheet = (id: string) => useQuery({ queryKey: ["learn", "sheet", id], queryFn: async () => (await api.get<SheetDetail>(`/learn/sheets/${id}`)).data, retry: false });
 export const useDiscover = () => useQuery({ queryKey: ["learn", "discover"], queryFn: async () => (await api.get<Discover>("/learn/discover")).data });
 export const useProblemLearning = (id: string) => useQuery({ queryKey: ["learn", "problem", id], queryFn: async () => (await api.get<ProblemLearning>(`/learn/problems/${id}`)).data });
+
+// ---- Planning ----
+
+export const usePlan = (from: string, to: string) =>
+  useQuery({ queryKey: ["plan", from, to], queryFn: async () => (await api.get<{ items: PlanItem[] }>("/plan", { params: { from, to } })).data.items, placeholderData: (p) => p });
+export const usePlanSuggestions = (today: string) =>
+  useQuery({ queryKey: ["plan-suggestions", today], queryFn: async () => (await api.get<{ items: PlanSuggestion[] }>("/plan/suggestions", { params: { today } })).data.items });
+export const useGoals = (month: string, today: string) =>
+  useQuery({ queryKey: ["goals", month], queryFn: async () => (await api.get<{ goals: Goal[] }>("/goals", { params: { month, today } })).data.goals });
+export const useFocusStats = (todayStart: string, weekStart: string) =>
+  useQuery({ queryKey: ["focus-stats", todayStart], queryFn: async () => (await api.get<FocusStats>("/focus/stats", { params: { todayStart, weekStart } })).data });
+export const useReminders = (today: string, hour: number, todayStart: string) =>
+  useQuery({ queryKey: ["reminders", today, hour], queryFn: async () => (await api.get<{ reminders: Reminder[] }>("/reminders", { params: { today, hour, todayStart } })).data.reminders, refetchInterval: 5 * 60 * 1000 });
+
+/** Planner changes ripple into reminders, goals, the dashboard and suggestions. */
+export function useInvalidatePlanning() {
+  const qc = useQueryClient();
+  return useCallback(() => {
+    for (const k of ["plan", "plan-suggestions", "goals", "reminders", "focus-stats"]) qc.invalidateQueries({ queryKey: [k] });
+    qc.invalidateQueries({ queryKey: keys.me });
+  }, [qc]);
+}
