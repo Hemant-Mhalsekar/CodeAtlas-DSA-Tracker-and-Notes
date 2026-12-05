@@ -1,12 +1,12 @@
 import { clsx } from "clsx";
-import { ChevronLeft, ChevronRight, ExternalLink, ListChecks, MoreHorizontal, Plus, Search, Star, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, FileText, ListChecks, MoreHorizontal, NotebookPen, Plus, Search, Star, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { AddProblemModal } from "../components/AddProblemModal";
 import { DifficultyBadge, EmptyState, Skeleton, StatusBadge } from "../components/ui";
 import { useDeleteProblem, useProblems, useUpdateProblem } from "../hooks/queries";
 import type { ProblemItem, ProblemStatus } from "../lib/api";
-import { formatDate, problemLabel, statusLabel } from "../lib/format";
+import { formatDate, hasAnyNote, problemLabel, statusLabel } from "../lib/format";
 
 function RowMenu({ item }: { item: ProblemItem }) {
   const [open, setOpen] = useState(false);
@@ -57,6 +57,7 @@ export function ProblemsPage() {
     difficulty: params.get("difficulty") ?? undefined,
     status: params.get("status") ?? undefined,
     tag: params.get("tag") ?? undefined,
+    mistake: params.get("mistake") ?? undefined,
     favorite: params.get("favorite") ?? undefined,
     sort: params.get("sort") ?? undefined,
     page: Number(params.get("page") ?? 1),
@@ -79,7 +80,7 @@ export function ProblemsPage() {
   useEffect(() => setQ(params.get("q") ?? ""), [params]);
 
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
-  const hasFilters = ["q", "difficulty", "status", "tag", "favorite"].some((k) => params.get(k));
+  const hasFilters = ["q", "difficulty", "status", "tag", "mistake", "favorite"].some((k) => params.get(k));
 
   return (
     <>
@@ -107,6 +108,12 @@ export function ProblemsPage() {
           <option value="">Topic: All</option>
           {data?.tags.map((t) => <option key={t} value={t}>{t}</option>)}
         </select>
+        {Boolean(data?.mistakes.length) && (
+          <select className={selectCls} value={filters.mistake ?? ""} onChange={(e) => setParam("mistake", e.target.value)} aria-label="Mistake">
+            <option value="">Mistake: All</option>
+            {data?.mistakes.map((t) => <option key={t} value={t}>{t}</option>)}
+          </select>
+        )}
         <button className={clsx("btn-secondary h-10 text-[13px]", filters.favorite && "border-brand-soft bg-primary-container text-primary")} onClick={() => setParam("favorite", filters.favorite ? undefined : "true")} aria-pressed={Boolean(filters.favorite)}>
           <Star className={clsx("size-4", filters.favorite && "fill-brand text-brand")} /> Favorites
         </button>
@@ -134,6 +141,7 @@ export function ProblemsPage() {
                   <th className="px-3 py-3.5 font-medium">Topics</th>
                   <th className="px-3 py-3.5 font-medium">Date Solved</th>
                   <th className="px-3 py-3.5 font-medium">Status</th>
+                  <th className="px-3 py-3.5 font-medium">Note</th>
                   <th className="px-3 py-3.5 text-right font-medium"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
@@ -141,15 +149,19 @@ export function ProblemsPage() {
                 {data.items.map((it) => (
                   <tr key={it.id} className="hover:bg-canvas/60">
                     <td className="px-5 py-3.5">
-                      {it.problem.url ? (
-                        <a href={it.problem.url} target="_blank" rel="noreferrer" className="font-semibold hover:text-primary">{problemLabel(it.problem)}</a>
-                      ) : <span className="font-semibold">{problemLabel(it.problem)}</span>}
+                      <Link to={`/problems/${it.id}`} className="font-semibold hover:text-primary">{problemLabel(it.problem)}</Link>
+                      {it.problem.url && <a href={it.problem.url} target="_blank" rel="noreferrer" className="ml-1.5 inline-block align-middle text-muted hover:text-primary" aria-label={`Open ${it.problem.title} on ${it.problem.source === "LEETCODE" ? "LeetCode" : "the web"}`}><ExternalLink className="size-3.5" /></a>}
                       {it.problem.source !== "LEETCODE" && <span className="ml-2 rounded-full bg-canvas px-2 py-0.5 text-[10px] font-medium text-muted">{it.problem.source === "OTHER" ? "Other" : "Manual"}</span>}
                     </td>
                     <td className="px-3 py-3.5"><DifficultyBadge value={it.problem.difficulty} /></td>
                     <td className="max-w-[220px] truncate px-3 py-3.5 text-ink-2" title={it.problem.tags.join(", ")}>{it.problem.tags.slice(0, 2).join(" / ") || "—"}</td>
                     <td className={clsx("whitespace-nowrap px-3 py-3.5", it.solvedAt ? "text-ink-2" : "text-muted")}>{formatDate(it.solvedAt)}</td>
                     <td className="px-3 py-3.5"><StatusBadge value={it.status} /></td>
+                    <td className="px-3 py-3.5">
+                      <Link to={`/problems/${it.id}`} className={clsx("inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium", hasAnyNote(it) ? "text-primary" : "text-muted hover:text-primary")}>
+                        {hasAnyNote(it) ? <><FileText className="size-3.5" /> {Object.keys(it.note).length ? "Structured" : "Quick note"}</> : <><NotebookPen className="size-3.5" /> Add note</>}
+                      </Link>
+                    </td>
                     <td className="px-3 py-3.5"><div className="flex justify-end"><FavButton item={it} /><RowMenu item={it} /></div></td>
                   </tr>
                 ))}
@@ -159,7 +171,7 @@ export function ProblemsPage() {
               {data.items.map((it) => (
                 <li key={it.id} className="flex items-start gap-3 p-4">
                   <div className="min-w-0 flex-1">
-                    <p className="font-semibold">{problemLabel(it.problem)}</p>
+                    <Link to={`/problems/${it.id}`} className="font-semibold">{problemLabel(it.problem)}</Link>
                     <div className="mt-2 flex flex-wrap items-center gap-2"><DifficultyBadge value={it.problem.difficulty} /><StatusBadge value={it.status} /><span className="text-xs text-muted">{formatDate(it.solvedAt)}</span></div>
                   </div>
                   <FavButton item={it} /><RowMenu item={it} />

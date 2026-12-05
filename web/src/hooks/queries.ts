@@ -1,11 +1,14 @@
+import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type Dashboard, type LeetCodeStatus, type ProblemItem, type ProblemList, type User } from "../lib/api";
+import { api, type Dashboard, type LeetCodeStatus, type ProblemDetail, type ProblemItem, type ProblemList, type ReviewRating, type RevisionQueue, type User } from "../lib/api";
 
 export const keys = {
   me: ["me"] as const,
   dashboard: ["dashboard"] as const,
   problems: (params: Record<string, unknown>) => ["problems", params] as const,
   leetcode: ["leetcode-status"] as const,
+  problem: (id: string) => ["problem", id] as const,
+  revision: ["revision-queue"] as const,
   authConfig: ["auth-config"] as const,
 };
 
@@ -42,6 +45,9 @@ export function useLeetCodeStatus() {
 
 export interface ProblemFilters {
   q?: string;
+  mistake?: string;
+  hasNotes?: string;
+  pageSize?: number;
   difficulty?: string;
   status?: string;
   tag?: string;
@@ -62,11 +68,39 @@ export function useProblems(filters: ProblemFilters) {
 /** Anything that changes solves should refresh both the list and the dashboard. */
 export function useInvalidateProgress() {
   const qc = useQueryClient();
-  return () => {
+  return useCallback(() => {
     qc.invalidateQueries({ queryKey: ["problems"] });
+    qc.invalidateQueries({ queryKey: ["problem"] });
     qc.invalidateQueries({ queryKey: keys.dashboard });
     qc.invalidateQueries({ queryKey: keys.leetcode });
-  };
+    qc.invalidateQueries({ queryKey: keys.revision });
+  }, [qc]);
+}
+
+export function useProblem(id: string) {
+  return useQuery({ queryKey: keys.problem(id), queryFn: async () => (await api.get<ProblemDetail>(`/problems/${id}`)).data, retry: false });
+}
+
+export function useRevisionQueue() {
+  return useQuery({ queryKey: keys.revision, queryFn: async () => (await api.get<RevisionQueue>("/revision/queue")).data });
+}
+
+export function useReview() {
+  const invalidate = useInvalidateProgress();
+  return useMutation({
+    mutationFn: async ({ id, rating }: { id: string; rating: ReviewRating }) =>
+      (await api.post<ProblemItem & { intervalDays: number }>(`/revision/${id}/review`, { rating })).data,
+    onSuccess: invalidate,
+  });
+}
+
+export function useScheduleRevision() {
+  const invalidate = useInvalidateProgress();
+  return useMutation({
+    mutationFn: async ({ id, remove }: { id: string; remove?: boolean }) =>
+      (remove ? await api.delete<ProblemItem>(`/revision/${id}`) : await api.post<ProblemItem>(`/revision/${id}/schedule`, {})).data,
+    onSuccess: invalidate,
+  });
 }
 
 export function useUpdateProblem() {

@@ -34,13 +34,17 @@ It connects to your **public** LeetCode profile. It never asks for your LeetCode
 - **Problem tracker:** search by title, number or notes; filter by difficulty, status, topic or favorites; sort; mark *Needs Revision* or *Hard Concept*
 - **Log anything:** add a LeetCode problem by link, or a problem from another platform or a book
 - **Responsive:** works on phones as well as desktops
+- **Notes:** a page per problem with Approach, Time and Space complexity, Key insights, Pitfalls and a Code snippet; Markdown supported, autosaves as you type
+- **Voice notes:** speak your approach into any section (Chrome and Edge), with clean-up for terms like "o of n" → O(n) and "hash map" → HashMap
+- **Mistake log:** tag what went wrong (off-by-one, TLE, missed edge case…); the dashboard shows your most common mistakes
+- **Revision:** spaced repetition (1, 3, 7, 14, 30, 60, 120 days). A focused session hides your notes until you've tried to recall, then you rate Hard / OK / Easy
 - **Chrome extension:** imports every problem you've ever solved (with first-accepted dates), and saves each new **Accepted** solve automatically with a quick note and status
 
 ### Roadmap
 
 - [x] **Phase 1: Core** (accounts, LeetCode sync, dashboard, tracker)
 - [x] **Phase 2: Chrome extension** (import your full LeetCode history, capture each new "Accepted" with a quick note)
-- [ ] **Phase 3: Notes and revision** (structured notes, voice notes, mistake log, spaced-repetition queue)
+- [x] **Phase 3: Notes and revision** (structured notes, voice notes, mistake log, spaced-repetition queue)
 - [ ] **Phase 4: Social and discovery** (friends, leaderboards, skill map, problem sheets like Blind 75, suggestions)
 - [ ] **Phase 5: Planning and focus** (planner calendar, monthly goals, interview countdown, Pomodoro timer, reminders)
 

@@ -1,5 +1,5 @@
 import { clsx } from "clsx";
-import { ArrowRight, CheckCircle2, Flame, Leaf, Link2, Plus, ShieldAlert, TrendingUp, Trophy, Zap } from "lucide-react";
+import { AlertTriangle, ArrowRight, Brain, CheckCircle2, Flame, Leaf, Link2, Play, Plus, ShieldAlert, TrendingUp, Trophy, Zap } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { DifficultyDonut, HeatLegend, Heatmap, WeeklyChart } from "../components/charts";
@@ -7,7 +7,7 @@ import { AddProblemModal } from "../components/AddProblemModal";
 import { DifficultyBadge, EmptyState, Skeleton } from "../components/ui";
 import { useDashboard, useMe } from "../hooks/queries";
 import type { Dashboard } from "../lib/api";
-import { greeting, problemLabel, timeAgo } from "../lib/format";
+import { greeting, problemLabel, relativeDay, timeAgo } from "../lib/format";
 
 function StatCard({ label, value, sub, bar, barClass, icon, iconClass }: {
   label: string; value: number; sub: ReactNode; bar?: number; barClass: string; icon: ReactNode; iconClass: string;
@@ -83,18 +83,86 @@ function Recent({ d, onAdd }: { d: Dashboard; onAdd: () => void }) {
       {d.recent.length ? (
         <ul className="mt-3 divide-y divide-line">
           {d.recent.map((r) => (
-            <li key={r.id} className="flex items-center gap-3 py-3">
+            <li key={r.id}><Link to={`/problems/${r.id}`} className="-mx-2 flex items-center gap-3 rounded-xl px-2 py-3 hover:bg-canvas/70">
               <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-easy-soft text-easy"><CheckCircle2 className="size-4" /></span>
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">Solved {problemLabel(r)}</p>
                 <p className="truncate text-xs text-muted">{timeAgo(r.solvedAt)}{r.tags.length ? ` · ${r.tags.slice(0, 2).join(" / ")}` : ""}</p>
               </div>
               <DifficultyBadge value={r.difficulty} />
-            </li>
+            </Link></li>
           ))}
         </ul>
       ) : (
         <EmptyState icon={<Plus className="size-5" />} title="No problems yet" body="Connect LeetCode or log a problem you've solved to start tracking." action={<button className="btn-primary" onClick={onAdd}><Plus className="size-4" /> Log a problem</button>} />
+      )}
+    </section>
+  );
+}
+
+function RevisionCard({ d }: { d: Dashboard }) {
+  const { dueCount, due } = d.revision;
+  return (
+    <section className="card flex flex-col p-6">
+      <div className="flex items-start gap-4">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-container text-primary"><Brain className="size-5" /></span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-lg font-semibold">Due for revision today</h2>
+            {dueCount > 0 && <span className="rounded-full bg-primary-container px-2.5 py-0.5 text-xs font-medium text-on-primary-container">{dueCount} due</span>}
+          </div>
+          <p className="mt-0.5 text-ink-2">Spaced repetition brings problems back right before you'd forget them.</p>
+        </div>
+      </div>
+      {due.length ? (
+        <>
+          <ul className="mt-5 divide-y divide-line rounded-2xl border border-line">
+            {due.map((p) => (
+              <li key={p.id}>
+                <Link to={`/problems/${p.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-canvas/60">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold">{problemLabel(p)}</p>
+                    <p className="truncate text-xs text-muted">{[...p.patterns, ...p.tags].slice(0, 2).join(" · ") || "No topics"} · {p.lastReviewedAt ? `last revised ${relativeDay(p.lastReviewedAt)}` : "first revision"}</p>
+                  </div>
+                  <DifficultyBadge value={p.difficulty} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-5 flex items-center justify-between gap-3">
+            <span className="text-[13px] text-ink-2">About {Math.max(2, dueCount * 3)} min</span>
+            <Link to="/revision/session" className="btn-primary"><Play className="size-4" /> Start revision</Link>
+          </div>
+        </>
+      ) : (
+        <div className="mt-5 rounded-2xl border border-dashed border-line-strong px-5 py-6 text-center text-ink-2">
+          Nothing due. Mark a problem <b className="font-medium text-ink">Needs Revision</b> or press <b className="font-medium text-ink">Add to revision</b> on its page.
+        </div>
+      )}
+    </section>
+  );
+}
+
+function MistakesCard({ d }: { d: Dashboard }) {
+  const max = Math.max(1, ...d.mistakes.map((m) => m.count));
+  return (
+    <section className="card p-6">
+      <h2 className="flex items-center gap-2 text-lg font-semibold"><AlertTriangle className="size-[18px] text-medium" /> Common mistakes</h2>
+      <p className="mt-0.5 text-ink-2">From the mistake log on your notes</p>
+      {d.mistakes.length ? (
+        <ul className="mt-5 space-y-3">
+          {d.mistakes.map((m) => (
+            <li key={m.tag}>
+              <Link to={`/problems?mistake=${encodeURIComponent(m.tag)}`} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 rounded-lg hover:opacity-80">
+                <span className="truncate text-[13px] font-medium">{m.tag}</span>
+                <span className="text-xs text-ink-2">{m.count}</span>
+                <span className="col-span-2 h-1.5 overflow-hidden rounded-full bg-line"><span className="block h-full rounded-full bg-hard/70" style={{ width: `${(m.count / max) * 100}%` }} /></span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-5 text-[13px] text-ink-2">Tag what went wrong (off-by-one, TLE, missed edge case…) on a problem's page and your patterns show up here.</p>
       )}
     </section>
   );
@@ -156,6 +224,10 @@ export function DashboardPage() {
       ) : (
         <div className="space-y-6">
           <Stats d={d} />
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <div className="min-w-0 lg:col-span-7"><RevisionCard d={d} /></div>
+            <div className="min-w-0 lg:col-span-5"><MistakesCard d={d} /></div>
+          </div>
           <Streak d={d} />
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             <section className="card min-w-0 p-6 lg:col-span-7">
@@ -181,9 +253,9 @@ export function DashboardPage() {
               <p className="mt-0.5 text-ink-2">On the roadmap for CodeAtlas</p>
               <ul className="mt-4 space-y-3">
                 {[
-                  ["Notes & voice notes", "Save the approach and trick for every problem"],
-                  ["Revision queue", "Spaced repetition before patterns fade"],
-                  ["Chrome extension", "Import your full LeetCode history"],
+                  ["Skill map", "See which patterns you're strong or weak in"],
+                  ["Problem sheets", "Follow Blind 75, NeetCode 150 and more"],
+                  ["Friends & leaderboards", "Compete with friends every week"],
                 ].map(([t, b]) => (
                   <li key={t} className="flex gap-3 rounded-xl border border-line p-3">
                     <Trophy className="mt-0.5 size-4 shrink-0 text-brand-soft" />

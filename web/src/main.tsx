@@ -8,6 +8,10 @@ import { LoginPage, SignupPage } from "./pages/Auth";
 import { ConnectPage } from "./pages/Connect";
 import { ProblemsPage } from "./pages/Problems";
 import { SettingsPage } from "./pages/Settings";
+import { NotesPage } from "./pages/Notes";
+import { RevisionPage } from "./pages/Revision";
+import { RevisionSessionPage } from "./pages/RevisionSession";
+import { ProblemDetailPage } from "./pages/ProblemDetail";
 import { Spinner } from "./components/ui";
 
 // Charts are heavy; load the dashboard bundle separately.
@@ -32,12 +36,16 @@ function NotFound() {
 const router = createBrowserRouter([
   { path: "/login", element: <LoginPage /> },
   { path: "/signup", element: <SignupPage /> },
+  { path: "/revision/session", element: <RevisionSessionPage /> },
   {
     element: <AppLayout />,
     children: [
       { index: true, element: <Navigate to="/dashboard" replace /> },
       { path: "/dashboard", element: <Suspense fallback={<div className="grid min-h-[50vh] place-items-center text-primary"><Spinner className="size-6" /></div>}><DashboardPage /></Suspense> },
       { path: "/problems", element: <ProblemsPage /> },
+      { path: "/problems/:id", element: <ProblemDetailPage /> },
+      { path: "/notes", element: <NotesPage /> },
+      { path: "/revision", element: <RevisionPage /> },
       { path: "/connect", element: <ConnectPage /> },
       { path: "/settings", element: <SettingsPage /> },
       { path: "*", element: <NotFound /> },

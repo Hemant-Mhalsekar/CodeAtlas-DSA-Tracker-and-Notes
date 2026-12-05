@@ -1,4 +1,4 @@
-import { and, eq, gte, isNotNull, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gte, isNotNull, lte, ne, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { leetcodeSnapshots, problems, userProblems, type Difficulty } from "../db/schema.js";
 import { addDays, calendarToDays, computeStreaks, dayKey, mergeDays, startOfWeek, type DayCounts } from "./streaks.js";
@@ -79,7 +79,25 @@ export async function getDashboard(userId: string, now = new Date()) {
     .orderBy(sql`${userProblems.solvedAt} desc`)
     .limit(6);
 
+  const [dueRows, [{ dueCount }], mistakeRows, [{ notesCount }]] = await Promise.all([
+    db.select({ id: userProblems.id, title: problems.title, frontendId: problems.frontendId, difficulty: problems.difficulty, tags: problems.tags, patterns: userProblems.patterns, lastReviewedAt: userProblems.lastReviewedAt, nextReviewAt: userProblems.nextReviewAt })
+      .from(userProblems).innerJoin(problems, eq(problems.id, userProblems.problemId))
+      .where(and(eq(userProblems.userId, userId), isNotNull(userProblems.nextReviewAt), lte(userProblems.nextReviewAt, now)))
+      .orderBy(asc(userProblems.nextReviewAt)).limit(5),
+    db.select({ dueCount: sql<number>`count(*)::int` }).from(userProblems)
+      .where(and(eq(userProblems.userId, userId), isNotNull(userProblems.nextReviewAt), lte(userProblems.nextReviewAt, now))),
+    db.select({ tag: sql<string>`m`, count: sql<number>`count(*)::int` })
+      .from(sql`${userProblems}, unnest(${userProblems.mistakes}) as m`)
+      .where(eq(userProblems.userId, userId))
+      .groupBy(sql`m`).orderBy(sql`count(*) desc, m`).limit(6),
+    db.select({ notesCount: sql<number>`count(*)::int` }).from(userProblems)
+      .where(and(eq(userProblems.userId, userId), sql`(coalesce(length(${userProblems.notes}), 0) > 0 or ${userProblems.note} <> '{}'::jsonb)`)),
+  ]);
+
   return {
+    revision: { dueCount, due: dueRows },
+    mistakes: mistakeRows,
+    notesCount,
     totals: { total, easy, medium, hard },
     thisWeek,
     lastWeek,

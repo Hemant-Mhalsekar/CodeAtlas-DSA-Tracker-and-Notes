@@ -10,6 +10,7 @@ import { problemsRouter } from "./routes/problems.js";
 import { statsRouter } from "./routes/stats.js";
 import { internalRouter } from "./routes/internal.js";
 import { extensionRouter } from "./routes/extension.js";
+import { revisionRouter } from "./routes/revision.js";
 
 export function createApp() {
   const app = express();
@@ -29,6 +30,7 @@ export function createApp() {
   app.use("/api/stats", statsRouter);
   app.use("/api/internal", internalRouter);
   app.use("/api/extension", extensionRouter);
+  app.use("/api/revision", revisionRouter);
 
   app.use("/api", notFoundHandler);
   app.use(errorHandler);
