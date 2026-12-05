@@ -15,6 +15,13 @@
       "when": 1796407665617,
       "tag": "0001_extension",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796466794766,
+      "tag": "0002_notes_revision",
+      "breakpoints": true
     }
   ]
 }

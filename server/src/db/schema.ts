@@ -15,6 +15,20 @@ export const difficultyEnum = pgEnum("difficulty", ["EASY", "MEDIUM", "HARD"]);
 export const sourceEnum = pgEnum("problem_source", ["LEETCODE", "MANUAL", "OTHER"]);
 export const problemStatusEnum = pgEnum("problem_status", ["SOLVED", "NEED_REVISION", "HARD_CONCEPT"]);
 export const friendStatusEnum = pgEnum("friend_status", ["PENDING", "ACCEPTED", "REJECTED"]);
+export const reviewRatingEnum = pgEnum("review_rating", ["HARD", "OK", "EASY"]);
+
+/** The structured note template. Every field is optional markdown/plain text. */
+export interface StructuredNote {
+  approach?: string;
+  timeComplexity?: string;
+  timeNote?: string;
+  spaceComplexity?: string;
+  spaceNote?: string;
+  insights?: string;
+  pitfalls?: string;
+  code?: string;
+  codeLanguage?: string;
+}
 
 const id = () => text("id").primaryKey().$defaultFn(createId);
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
@@ -59,14 +73,30 @@ export const userProblems = pgTable("user_problems", {
   patterns: text("patterns").array().notNull().default([]),
   status: problemStatusEnum("status").notNull().default("SOLVED"),
   favorite: boolean("favorite").notNull().default(false),
+  note: jsonb("note").$type<StructuredNote>().notNull().default({}),
+  mistakes: text("mistakes").array().notNull().default([]),
+  // Spaced repetition: `confidence` is the step in the interval ladder (see services/revision.ts).
   confidence: integer("confidence").notNull().default(0),
   nextReviewAt: timestamp("next_review_at", { withTimezone: true }),
+  lastReviewedAt: timestamp("last_reviewed_at", { withTimezone: true }),
+  reviewCount: integer("review_count").notNull().default(0),
   createdAt: createdAt(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 }, (t) => [
   uniqueIndex("user_problems_user_problem_idx").on(t.userId, t.problemId),
   index("user_problems_user_solved_idx").on(t.userId, t.solvedAt),
+  index("user_problems_user_review_idx").on(t.userId, t.nextReviewAt),
 ]);
+
+// One row per revision of a problem (the history shown on the problem page).
+export const reviews = pgTable("reviews", {
+  id: id(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  userProblemId: text("user_problem_id").notNull().references(() => userProblems.id, { onDelete: "cascade" }),
+  rating: reviewRatingEnum("rating").notNull(),
+  intervalDays: integer("interval_days").notNull(),
+  reviewedAt: timestamp("reviewed_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("reviews_user_problem_idx").on(t.userProblemId, t.reviewedAt), index("reviews_user_idx").on(t.userId, t.reviewedAt)]);
 
 export const friendships = pgTable("friendships", {
   id: id(),
@@ -106,4 +136,5 @@ export type Problem = typeof problems.$inferSelect;
 export type UserProblem = typeof userProblems.$inferSelect;
 export type Difficulty = (typeof difficultyEnum.enumValues)[number];
 export type ProblemStatus = (typeof problemStatusEnum.enumValues)[number];
+export type ReviewRating = (typeof reviewRatingEnum.enumValues)[number];
 

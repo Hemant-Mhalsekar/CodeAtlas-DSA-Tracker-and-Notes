@@ -40,15 +40,35 @@ export interface User {
   createdAt: string;
 }
 
+export type ReviewRating = "HARD" | "OK" | "EASY";
+
+export interface StructuredNote {
+  approach?: string;
+  timeComplexity?: string;
+  timeNote?: string;
+  spaceComplexity?: string;
+  spaceNote?: string;
+  insights?: string;
+  pitfalls?: string;
+  code?: string;
+  codeLanguage?: string;
+}
+
 export interface ProblemItem {
   id: string;
   /** null for imported problems LeetCode gave no date for */
   solvedAt: string | null;
   status: ProblemStatus;
   favorite: boolean;
+  /** quick notes (e.g. from the extension's Accepted popup) */
   notes: string | null;
+  note: StructuredNote;
+  mistakes: string[];
   patterns: string[];
+  confidence: number;
   nextReviewAt: string | null;
+  lastReviewedAt: string | null;
+  reviewCount: number;
   updatedAt: string;
   problem: {
     id: string;
@@ -62,15 +82,33 @@ export interface ProblemItem {
   };
 }
 
+export interface ProblemDetail extends ProblemItem {
+  reviews: { id: string; rating: ReviewRating; intervalDays: number; reviewedAt: string }[];
+  intervals: Record<ReviewRating, number>;
+}
+
 export interface ProblemList {
   items: ProblemItem[];
   total: number;
   page: number;
   pageSize: number;
   tags: string[];
+  mistakes: string[];
+}
+
+export interface RevisionQueue {
+  due: (ProblemItem & { intervals: Record<ReviewRating, number> })[];
+  upcoming: { day: string; count: number }[];
+  reviewedToday: number;
 }
 
 export interface Dashboard {
+  revision: {
+    dueCount: number;
+    due: { id: string; title: string; frontendId: string | null; difficulty: Difficulty; tags: string[]; patterns: string[]; lastReviewedAt: string | null; nextReviewAt: string }[];
+  };
+  mistakes: { tag: string; count: number }[];
+  notesCount: number;
   totals: { total: number; easy: number; medium: number; hard: number };
   thisWeek: number;
   lastWeek: number;

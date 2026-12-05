@@ -4,9 +4,9 @@
  * Never run this against production.
  */
 import bcrypt from "bcryptjs";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db, pool } from "../db/index.js";
-import { leetcodeSnapshots, problems, userProblems, users, type Difficulty } from "../db/schema.js";
+import { leetcodeSnapshots, problems, reviews, userProblems, users, type Difficulty, type StructuredNote } from "../db/schema.js";
 
 const SAMPLE: [string, string, string, Difficulty, string[]][] = [
   ["1", "two-sum", "Two Sum", "EASY", ["Array", "Hash Table"]],
@@ -56,6 +56,50 @@ for (const [i, [frontendId, slug, title, difficulty, tags]] of SAMPLE.entries())
     status: i % 5 === 1 ? "NEED_REVISION" : i % 7 === 3 ? "HARD_CONCEPT" : "SOLVED", favorite: i % 4 === 0,
   });
 }
+// Notes, mistakes and a revision queue for a few problems.
+const NOTES: Record<string, { note: StructuredNote; mistakes: string[]; due?: boolean; reviews?: ["HARD" | "OK" | "EASY", number, number][] }> = {
+  "longest-substring-without-repeating-characters": {
+    note: {
+      approach: "Maintain a sliding window `[left, right]` and a map of each character's most recent index. When `s[right]` is already inside the window, jump `left` past its previous occurrence.",
+      timeComplexity: "O(n)", timeNote: "Each character is visited once by the right pointer.",
+      spaceComplexity: "O(min(m, n))", spaceNote: "Bounded by the character set size m.",
+      insights: "- Jumping `left` via the index map avoids shrinking one step at a time.\n- Update `maxLen = max(maxLen, right - left + 1)` after adjusting `left`.",
+      pitfalls: "Always use `left = max(left, lastSeen[ch] + 1)`. Without `max`, an older duplicate outside the window (like `\"abba\"`) moves `left` backward.",
+      code: "def lengthOfLongestSubstring(s: str) -> int:\n    last = {}\n    left = best = 0\n    for right, ch in enumerate(s):\n        if ch in last:\n            left = max(left, last[ch] + 1)\n        last[ch] = right\n        best = max(best, right - left + 1)\n    return best",
+      codeLanguage: "Python",
+    },
+    mistakes: ["Off-by-one", "Missed edge case"], due: true, reviews: [["OK", 2, 8], ["HARD", 0, 15]],
+  },
+  "two-sum": {
+    note: { approach: "One pass with a HashMap from value to index. For each number, check if `target - num` was seen.", timeComplexity: "O(n)", spaceComplexity: "O(n)", pitfalls: "Check before inserting, so the same element isn't used twice." },
+    mistakes: ["Off-by-one"], due: true,
+  },
+  "trapping-rain-water": {
+    note: { approach: "Two pointers moving inward, tracking `leftMax` and `rightMax`. Water above a bar is `min(leftMax, rightMax) - height`.", timeComplexity: "O(n)", spaceComplexity: "O(1)", insights: "- Move the side with the smaller max; it's the bottleneck." },
+    mistakes: ["TLE", "Wrong data structure"], due: true,
+  },
+  "lru-cache": { note: { approach: "HashMap + doubly linked list; move to front on get/put, evict from tail.", timeComplexity: "O(1)", spaceComplexity: "O(capacity)" }, mistakes: ["Logic bug"] },
+  "merge-intervals": { note: { approach: "Sort by start, then merge overlapping into the last interval." }, mistakes: ["Missed edge case", "Off-by-one"] },
+};
+for (const [slug, data] of Object.entries(NOTES)) {
+  const p = await db.query.problems.findFirst({ where: eq(problems.slug, slug) });
+  if (!p) continue;
+  const [up] = await db.update(userProblems).set({
+    note: data.note, mistakes: data.mistakes,
+    nextReviewAt: data.due ? new Date(now - 3600e3) : null,
+    lastReviewedAt: data.reviews ? new Date(now - data.reviews[0][2] * day) : null,
+    reviewCount: data.reviews?.length ?? 0, confidence: data.reviews ? data.reviews[0][1] : 0,
+  }).where(and(eq(userProblems.userId, user.id), eq(userProblems.problemId, p.id))).returning();
+  for (const [rating, , ago] of data.reviews ?? []) {
+    await db.insert(reviews).values({ userId: user.id, userProblemId: up.id, rating, intervalDays: rating === "HARD" ? 1 : 3, reviewedAt: new Date(now - ago * day) });
+  }
+}
+// A couple of problems coming up later.
+const later = await db.query.problems.findFirst({ where: eq(problems.slug, "number-of-islands") });
+if (later) await db.update(userProblems).set({ nextReviewAt: new Date(now + 2 * day) }).where(and(eq(userProblems.userId, user.id), eq(userProblems.problemId, later.id)));
+await db.update(userProblems).set({ notes: "Remember: stack of open brackets; empty stack at the end means valid." })
+  .where(and(eq(userProblems.userId, user.id), eq(userProblems.problemId, (await db.query.problems.findFirst({ where: eq(problems.slug, "valid-parentheses") }))!.id)));
+
 const [book] = await db.insert(problems).values({ slug: "other-aggressive-cows", title: "Aggressive Cows", difficulty: "HARD", tags: ["Binary Search"], source: "OTHER" })
   .onConflictDoUpdate({ target: problems.slug, set: { title: "Aggressive Cows" } }).returning();
 await db.insert(userProblems).values({ userId: user.id, problemId: book.id, solvedAt: new Date(now - 2 * day), status: "HARD_CONCEPT" });

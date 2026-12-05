@@ -8,16 +8,16 @@ import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react
 import { useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage } from "../lib/api";
 import { timeAgo } from "../lib/format";
-import { keys, useLeetCodeStatus, useMe, useSyncLeetCode } from "../hooks/queries";
+import { keys, useLeetCodeStatus, useMe, useRevisionQueue, useSyncLeetCode } from "../hooks/queries";
 import { Avatar, Logo, Spinner } from "./ui";
 
-interface NavItem { to: string; label: string; icon: LucideIcon; soon?: boolean }
+interface NavItem { to: string; label: string; icon: LucideIcon; soon?: boolean; badge?: "revision" }
 const NAV: { group: string; items: NavItem[] }[] = [
   { group: "Overview", items: [
     { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { to: "/problems", label: "Problems", icon: ListChecks },
-    { to: "/notes", label: "Notes", icon: BookOpen, soon: true },
-    { to: "/revision", label: "Revision", icon: History, soon: true },
+    { to: "/notes", label: "Notes", icon: BookOpen },
+    { to: "/revision", label: "Revision", icon: History, badge: "revision" },
   ] },
   { group: "Learn", items: [
     { to: "/skill-map", label: "Skill Map", icon: Map, soon: true },
@@ -36,6 +36,8 @@ const NAV: { group: string; items: NavItem[] }[] = [
 
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { data: user } = useMe();
+  const { data: queue } = useRevisionQueue();
+  const due = queue?.due.length ?? 0;
   return (
     <div className="flex h-full flex-col px-4 py-5">
       <Link to="/dashboard" className="px-2" onClick={onNavigate}><Logo /></Link>
@@ -62,7 +64,8 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                       )}
                     >
                       <item.icon className="size-[18px]" />
-                      {item.label}
+                      <span className="flex-1">{item.label}</span>
+                      {item.badge === "revision" && due > 0 && <span className="rounded-full bg-primary-container px-2 py-0.5 text-[11px] font-semibold text-primary" aria-label={`${due} due`}>{due}</span>}
                     </NavLink>
                   )}
                 </li>

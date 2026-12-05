@@ -32,3 +32,28 @@ export function greeting(date = new Date()) {
 
 export const problemLabel = (p: { frontendId: string | null; title: string }) =>
   p.frontendId ? `${p.frontendId}. ${p.title}` : p.title;
+
+export const MISTAKE_PRESETS = [
+  "Off-by-one",
+  "Missed edge case",
+  "TLE",
+  "Wrong data structure",
+  "Integer overflow",
+  "Misread the problem",
+  "Forgot base case",
+  "Logic bug",
+];
+
+export const hasAnyNote = (p: { notes: string | null; note: object }) => Boolean(p.notes?.trim()) || Object.keys(p.note ?? {}).length > 0;
+
+/** "today", "tomorrow", "in 3 days", "2 days ago" */
+export function relativeDay(iso: string, now = new Date()) {
+  const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  const diff = Math.round((day(new Date(iso)) - day(now)) / 864e5);
+  if (diff === 0) return "today";
+  if (diff === 1) return "tomorrow";
+  if (diff === -1) return "yesterday";
+  return diff > 0 ? `in ${diff} days` : `${-diff} days ago`;
+}
+
+export const intervalLabel = (days: number) => (days < 30 ? `${days}d` : days < 365 ? `${Math.round(days / 30)}mo` : `${Math.round(days / 365)}y`);

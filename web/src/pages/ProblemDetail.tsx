@@ -1,0 +1,460 @@
+import { clsx } from "clsx";
+import { AlertTriangle, ArrowLeft, CalendarClock, Check, ChevronRight, Cloud, CloudOff, ExternalLink, Lightbulb, Loader2, Mic, MicOff, Plus, Star, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Link, useNavigate, useParams } from "react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { DifficultyBadge, EmptyState, Skeleton } from "../components/ui";
+import { keys, useInvalidateProgress, useProblem, useScheduleRevision } from "../hooks/queries";
+import { cleanTranscript, useVoice } from "../hooks/useVoice";
+import { api, errorMessage, type ProblemDetail, type ProblemStatus, type StructuredNote } from "../lib/api";
+import { formatDate, intervalLabel, MISTAKE_PRESETS, problemLabel, relativeDay, statusLabel } from "../lib/format";
+import { Markdown } from "../lib/markdown";
+
+type FieldKey = keyof StructuredNote | "notes";
+type SaveState = "saved" | "dirty" | "saving" | "error";
+
+interface Draft {
+  note: StructuredNote;
+  notes: string;
+  mistakes: string[];
+  patterns: string[];
+}
+
+const toDraft = (p: ProblemDetail): Draft => ({ note: { ...p.note }, notes: p.notes ?? "", mistakes: [...p.mistakes], patterns: [...p.patterns] });
+
+/** Keeps a local draft and saves changes ~1s after typing stops. */
+function useAutosave(problem: ProblemDetail) {
+  const qc = useQueryClient();
+  const invalidate = useInvalidateProgress();
+  const [draft, setDraft] = useState<Draft>(() => toDraft(problem));
+  const [state, setState] = useState<SaveState>("saved");
+  const [savedAt, setSavedAt] = useState<Date | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const pending = useRef<Partial<{ note: StructuredNote; notes: string | null; mistakes: string[]; patterns: string[] }>>({});
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  const flush = useCallback(async () => {
+    clearTimeout(timer.current);
+    const body = pending.current;
+    if (!Object.keys(body).length) return;
+    pending.current = {};
+    setState("saving");
+    try {
+      const { data } = await api.patch<ProblemDetail>(`/problems/${problem.id}`, body);
+      qc.setQueryData<ProblemDetail>(keys.problem(problem.id), (old) => (old ? { ...old, ...data } : old));
+      setSavedAt(new Date());
+      setError(null);
+      setState(Object.keys(pending.current).length ? "dirty" : "saved");
+      invalidate();
+    } catch (e) {
+      // Put the failed changes back so the next attempt includes them.
+      pending.current = { ...body, ...pending.current, note: { ...body.note, ...pending.current.note } };
+      setError(errorMessage(e));
+      setState("error");
+    }
+  }, [problem.id, qc, invalidate]);
+
+  const queue = useCallback((patch: typeof pending.current) => {
+    pending.current = { ...pending.current, ...patch, ...(patch.note ? { note: { ...pending.current.note, ...patch.note } } : {}) };
+    setState("dirty");
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => void flush(), 900);
+  }, [flush]);
+
+  // Save on leaving the page (or switching problems). Uses a ref so it runs only on unmount.
+  const flushRef = useRef(flush);
+  flushRef.current = flush;
+  useEffect(() => {
+    const onUnload = (e: BeforeUnloadEvent) => {
+      if (Object.keys(pending.current).length) {
+        void flushRef.current();
+        e.preventDefault();
+      }
+    };
+    window.addEventListener("beforeunload", onUnload);
+    return () => {
+      window.removeEventListener("beforeunload", onUnload);
+      void flushRef.current();
+    };
+  }, []);
+
+  const setField = (key: FieldKey, value: string) => {
+    if (key === "notes") {
+      setDraft((d) => ({ ...d, notes: value }));
+      queue({ notes: value.trim() ? value : null });
+    } else {
+      setDraft((d) => ({ ...d, note: { ...d.note, [key]: value } }));
+      queue({ note: { [key]: value } });
+    }
+  };
+  const setList = (key: "mistakes" | "patterns", value: string[]) => {
+    setDraft((d) => ({ ...d, [key]: value }));
+    queue({ [key]: value });
+  };
+
+  return { draft, setField, setList, state, savedAt, error, flush };
+}
+
+function useNow(intervalMs = 15000) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), intervalMs);
+    return () => clearInterval(t);
+  }, [intervalMs]);
+  return now;
+}
+
+function SaveIndicator({ state, savedAt, error, onRetry }: { state: SaveState; savedAt: Date | null; error: string | null; onRetry: () => void }) {
+  const now = useNow();
+  if (state === "saving") return <span className="flex items-center gap-1.5 text-xs text-ink-2"><Loader2 className="size-3.5 animate-spin" /> Saving…</span>;
+  if (state === "dirty") return <span className="flex items-center gap-1.5 text-xs text-muted"><Cloud className="size-3.5" /> Unsaved changes</span>;
+  if (state === "error") return <button onClick={onRetry} className="flex items-center gap-1.5 text-xs text-hard" title={error ?? ""}><CloudOff className="size-3.5" /> Not saved. Retry</button>;
+  if (!savedAt) return <span className="flex items-center gap-1.5 text-xs text-muted"><Check className="size-3.5" /> All changes saved</span>;
+  const s = Math.max(1, Math.round((now - savedAt.getTime()) / 1000));
+  return <span className="flex items-center gap-1.5 text-xs text-easy"><Check className="size-3.5" /> Saved {s < 60 ? `${s}s` : `${Math.round(s / 60)}m`} ago</span>;
+}
+
+/** Shows rendered Markdown; click to edit in place. */
+function NoteBlock({ value, placeholder, onChange, onFocus, mono, rows = 3, className, renderAs = "markdown", label }: {
+  value: string;
+  placeholder: string;
+  onChange: (v: string) => void;
+  onFocus: () => void;
+  mono?: boolean;
+  rows?: number;
+  className?: string;
+  renderAs?: "markdown" | "plain";
+  label: string;
+}) {
+  const [editing, setEditing] = useState(false);
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const resize = () => {
+    const el = ref.current;
+    if (el) {
+      el.style.height = "auto";
+      el.style.height = `${el.scrollHeight + 2}px`;
+    }
+  };
+  useEffect(() => {
+    if (editing) {
+      resize();
+      ref.current?.focus();
+    }
+  }, [editing]);
+  useEffect(resize, [value]);
+
+  if (editing || !value.trim()) {
+    return (
+      <textarea
+        ref={ref}
+        aria-label={label}
+        value={value}
+        rows={rows}
+        placeholder={placeholder}
+        onFocus={() => {
+          setEditing(true);
+          onFocus();
+        }}
+        onBlur={() => setEditing(false)}
+        onChange={(e) => onChange(e.target.value)}
+        className={clsx(
+          "block w-full resize-none rounded-xl border border-transparent bg-transparent px-3 py-2 -mx-3 leading-relaxed text-ink-2 placeholder:text-muted/80 hover:border-line focus:border-primary focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/15",
+          mono && "font-mono text-[13px]",
+          className,
+        )}
+      />
+    );
+  }
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      aria-label={`Edit ${label}`}
+      onClick={() => setEditing(true)}
+      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setEditing(true))}
+      className={clsx("-mx-3 cursor-text rounded-xl border border-transparent px-3 py-2 leading-relaxed text-ink-2 hover:border-line", mono && "font-mono text-[13px]", className)}
+    >
+      {renderAs === "plain" ? <span className="whitespace-pre-wrap">{value}</span> : <Markdown text={value} />}
+    </div>
+  );
+}
+
+function TagEditor({ values, onChange, placeholder, presets = [], tone = "primary", label }: {
+  values: string[];
+  onChange: (v: string[]) => void;
+  placeholder: string;
+  presets?: string[];
+  tone?: "primary" | "hard";
+  label: string;
+}) {
+  const [adding, setAdding] = useState("");
+  const toggle = (t: string) => onChange(values.includes(t) ? values.filter((v) => v !== t) : [...values, t]);
+  const add = () => {
+    const t = adding.trim();
+    if (t && !values.includes(t)) onChange([...values, t]);
+    setAdding("");
+  };
+  const all = [...new Set([...presets, ...values])];
+  const on = tone === "hard" ? "border-hard/30 bg-hard-soft text-hard" : "border-brand-soft bg-primary-container text-on-primary-container";
+  return (
+    <div className="flex flex-wrap items-center gap-2" role="group" aria-label={label}>
+      {all.map((t) => (
+        <button key={t} type="button" onClick={() => toggle(t)} aria-pressed={values.includes(t)}
+          className={clsx("inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition-colors", values.includes(t) ? on : "border-line bg-canvas text-ink-2 hover:bg-line/60")}>
+          {t}{values.includes(t) && !presets.includes(t) && <X className="size-3" />}
+        </button>
+      ))}
+      <span className="inline-flex items-center rounded-full border border-dashed border-line-strong pl-2.5">
+        <Plus className="size-3 text-muted" />
+        <input value={adding} onChange={(e) => setAdding(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), add())} onBlur={add}
+          placeholder={placeholder} aria-label={placeholder} className="w-28 bg-transparent px-1.5 py-1 text-xs outline-none placeholder:text-muted" />
+      </span>
+    </div>
+  );
+}
+
+function Section({ title, icon, children, action }: { title: string; icon?: ReactNode; children: ReactNode; action?: ReactNode }) {
+  return (
+    <section className="space-y-2">
+      <div className="flex items-center justify-between">
+        <h3 className="flex items-center gap-2 text-lg font-semibold">{icon}{title}</h3>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+const LANGUAGES = ["Python", "Java", "C++", "JavaScript", "TypeScript", "Go", "C#", "Kotlin", "Swift", "Rust", "C", "SQL"];
+
+function RevisionPanel({ p }: { p: ProblemDetail }) {
+  const navigate = useNavigate();
+  const sched = useScheduleRevision();
+  const due = p.nextReviewAt && new Date(p.nextReviewAt) <= new Date();
+  const pill = !p.nextReviewAt
+    ? <span className="rounded-full bg-canvas px-2.5 py-0.5 text-xs font-medium text-muted">Not scheduled</span>
+    : due
+      ? <span className="rounded-full bg-medium-soft px-2.5 py-0.5 text-xs font-medium text-medium">Due today</span>
+      : <span className="rounded-full bg-easy-soft px-2.5 py-0.5 text-xs font-medium text-easy">Scheduled</span>;
+  const ratingLabel = { HARD: "Hard", OK: "OK", EASY: "Easy" } as const;
+  return (
+    <section className="card p-6">
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-semibold">Revision</h2>
+        {pill}
+      </div>
+      <dl className="mt-4 space-y-2.5 text-[13px]">
+        <div className="flex justify-between"><dt className="text-ink-2">Last revised</dt><dd className="font-medium">{p.lastReviewedAt ? formatDate(p.lastReviewedAt) : "Never"}</dd></div>
+        <div className="flex justify-between"><dt className="text-ink-2">Next review</dt><dd className={clsx("font-medium", due && "text-primary")}>{p.nextReviewAt ? `${relativeDay(p.nextReviewAt)[0].toUpperCase()}${relativeDay(p.nextReviewAt).slice(1)}` : "—"}</dd></div>
+        <div className="flex justify-between"><dt className="text-ink-2">Times revised</dt><dd className="font-medium">{p.reviewCount}</dd></div>
+      </dl>
+      {p.reviews.length > 0 && (
+        <div className="mt-4 border-t border-line pt-4">
+          <p className="mb-2 text-xs text-muted">History</p>
+          <ul className="space-y-1.5 text-[13px]">
+            {p.reviews.slice(0, 5).map((r) => (
+              <li key={r.id} className="flex justify-between"><span className="text-ink-2">{formatDate(r.reviewedAt)}</span><span>Rated {ratingLabel[r.rating]} ({intervalLabel(r.intervalDays)})</span></li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <div className="mt-5 space-y-2">
+        {p.nextReviewAt ? (
+          <>
+            <button className="btn-primary w-full" onClick={() => navigate(`/revision/session?id=${p.id}`)}>Revise now</button>
+            <button className="btn-ghost w-full text-[13px]" onClick={() => sched.mutate({ id: p.id, remove: true })} disabled={sched.isPending}>Remove from revision</button>
+          </>
+        ) : (
+          <button className="btn-primary w-full" onClick={() => sched.mutate({ id: p.id })} disabled={sched.isPending}>
+            <CalendarClock className="size-4" /> Add to revision
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function Editor({ p }: { p: ProblemDetail }) {
+  const { draft, setField, setList, state, savedAt, error, flush } = useAutosave(p);
+  const invalidate = useInvalidateProgress();
+  const [target, setTarget] = useState<FieldKey>("approach");
+  const targetRef = useRef(target);
+  targetRef.current = target;
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+
+  const voice = useVoice((phrase) => {
+    const key = targetRef.current;
+    const current = key === "notes" ? draftRef.current.notes : (draftRef.current.note[key] ?? "");
+    setField(key, current.trim() ? `${current.trimEnd()} ${phrase}` : phrase);
+  });
+
+  const n = draft.note;
+  const field = (key: FieldKey) => ({
+    value: key === "notes" ? draft.notes : (n[key] ?? ""),
+    onChange: (v: string) => setField(key, v),
+    onFocus: () => setTarget(key),
+  });
+  const targetNames: Record<FieldKey, string> = {
+    approach: "Approach", timeComplexity: "Time complexity", timeNote: "Time complexity", spaceComplexity: "Space complexity", spaceNote: "Space complexity",
+    insights: "Key insights", pitfalls: "Pitfalls", code: "Code", codeLanguage: "Code", notes: "Quick notes",
+  };
+
+  const patch = async (body: object) => {
+    await api.patch(`/problems/${p.id}`, body);
+    invalidate();
+  };
+
+  return (
+    <>
+      <div className="sticky top-16 z-10 -mx-4 mb-6 flex items-center gap-3 border-b border-line bg-canvas/90 px-4 py-3 backdrop-blur sm:-mx-7 sm:px-7">
+        <Link to="/problems" className="flex items-center gap-1.5 text-[13px] text-ink-2 hover:text-ink"><ArrowLeft className="size-4" /> Problems</Link>
+        <ChevronRight className="size-3.5 text-muted" />
+        <span className="min-w-0 truncate text-[13px] font-medium">{problemLabel(p.problem)}</span>
+        <div className="ml-auto shrink-0 whitespace-nowrap"><SaveIndicator state={state} savedAt={savedAt} error={error} onRetry={() => void flush()} /></div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="min-w-0 space-y-6 lg:col-span-8">
+          <section className="card p-6">
+            <div className="flex flex-wrap items-center gap-2">
+              <DifficultyBadge value={p.problem.difficulty} />
+              {p.problem.tags.map((t) => <span key={t} className="rounded-full bg-canvas px-2.5 py-0.5 text-xs text-ink-2">{t}</span>)}
+            </div>
+            <h1 className="mt-3 text-[26px] font-bold leading-tight tracking-tight">{problemLabel(p.problem)}</h1>
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <button className="btn-secondary h-9 px-3" aria-pressed={p.favorite} aria-label={p.favorite ? "Remove from favorites" : "Add to favorites"} onClick={() => void patch({ favorite: !p.favorite })}>
+                <Star className={clsx("size-4", p.favorite ? "fill-brand text-brand" : "text-muted")} />
+              </button>
+              {p.problem.url && <a href={p.problem.url} target="_blank" rel="noreferrer" className="btn-secondary h-9 px-3 text-[13px]">{p.problem.source === "LEETCODE" ? "LeetCode" : "Open"} <ExternalLink className="size-3.5" /></a>}
+              <select className="input h-9 w-auto pr-8 text-[13px]" value={p.status} aria-label="Status" onChange={(e) => void patch({ status: e.target.value as ProblemStatus })}>
+                {(Object.keys(statusLabel) as ProblemStatus[]).map((s) => <option key={s} value={s}>{statusLabel[s]}</option>)}
+              </select>
+              <span className="ml-auto text-xs text-muted">{p.solvedAt ? `Solved ${formatDate(p.solvedAt)}` : "Solve date unknown"}</span>
+            </div>
+            <div className="mt-5 border-t border-line pt-4">
+              <p className="mb-2 text-xs font-medium text-ink-2">Patterns</p>
+              <TagEditor label="Patterns" values={draft.patterns} onChange={(v) => setList("patterns", v)} placeholder="Add pattern" />
+            </div>
+          </section>
+
+          <section className="card space-y-7 p-6">
+            <div className="flex flex-wrap items-center gap-2 border-b border-line pb-4">
+              {voice.supported ? (
+                <button
+                  className={clsx("btn h-9 px-3 text-[13px]", voice.listening ? "bg-hard text-white hover:bg-hard/90" : "bg-primary-container text-on-primary-container hover:bg-surface-2")}
+                  onClick={() => (voice.listening ? voice.stop() : voice.start())}
+                  aria-pressed={voice.listening}
+                >
+                  {voice.listening ? <MicOff className="size-4" /> : <Mic className="size-4" />}
+                  {voice.listening ? "Stop" : "Voice note"}
+                </button>
+              ) : (
+                <span className="btn h-9 cursor-not-allowed bg-canvas px-3 text-[13px] text-muted" title="Voice notes need Chrome or Edge"><MicOff className="size-4" /> Voice note</span>
+              )}
+              <span className="text-xs text-ink-2">
+                {voice.listening ? <>Listening… adding to <b className="font-medium text-ink">{targetNames[target]}</b>. Click another section to switch.</> : <>Speaks into the section you last clicked (<b className="font-medium text-ink">{targetNames[target]}</b>).</>}
+              </span>
+              <span className="ml-auto text-xs text-muted">Markdown supported</span>
+              {voice.interim && <p className="w-full rounded-lg bg-primary-container/60 px-3 py-2 text-[13px] italic text-on-primary-container">{cleanTranscript(voice.interim)}…</p>}
+              {voice.error && <p className="w-full text-xs text-hard">{voice.error}</p>}
+            </div>
+
+            <div>
+              <p className="mb-2 text-xs font-medium text-ink-2">Mistake log</p>
+              <TagEditor label="Mistakes" values={draft.mistakes} onChange={(v) => setList("mistakes", v)} presets={MISTAKE_PRESETS} tone="hard" placeholder="Other mistake" />
+            </div>
+
+            <Section title="Approach">
+              <NoteBlock label="Approach" {...field("approach")} rows={4} placeholder="How did you solve it? The idea, the data structure, the steps…" />
+            </Section>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              {(["time", "space"] as const).map((k) => (
+                <div key={k} className="rounded-2xl border border-line bg-canvas p-4">
+                  <p className="text-xs text-ink-2">{k === "time" ? "Time complexity" : "Space complexity"}</p>
+                  <input
+                    aria-label={k === "time" ? "Time complexity" : "Space complexity"}
+                    value={n[`${k}Complexity`] ?? ""}
+                    onChange={(e) => setField(`${k}Complexity`, e.target.value)}
+                    onFocus={() => setTarget(`${k}Note`)}
+                    placeholder={k === "time" ? "O(n)" : "O(1)"}
+                    className="mt-1 w-full bg-transparent font-mono text-[15px] font-semibold text-ink outline-none placeholder:text-line-strong"
+                  />
+                  <NoteBlock label={`${k} complexity explanation`} {...field(`${k}Note`)} rows={1} renderAs="plain" className="mt-1 text-[13px]" placeholder="Why?" />
+                </div>
+              ))}
+            </div>
+
+            <Section title="Key insights" icon={<Lightbulb className="size-[18px] text-medium" />}>
+              <NoteBlock label="Key insights" {...field("insights")} rows={3} placeholder={"- The trick that makes it work\n- What to remember next time"} />
+            </Section>
+
+            <section className="rounded-2xl border border-medium/25 bg-medium-soft/50 p-4">
+              <h3 className="mb-1 flex items-center gap-2 font-display font-semibold"><AlertTriangle className="size-[18px] text-medium" /> Pitfalls & edge cases</h3>
+              <NoteBlock label="Pitfalls" {...field("pitfalls")} rows={2} placeholder="Empty input, duplicates, overflow, off-by-one…" />
+            </section>
+
+            <Section
+              title="Code snippet"
+              action={
+                <select className="input h-8 w-auto pr-8 text-xs" aria-label="Code language" value={n.codeLanguage ?? ""} onChange={(e) => setField("codeLanguage", e.target.value)}>
+                  <option value="">Language</option>
+                  {LANGUAGES.map((l) => <option key={l}>{l}</option>)}
+                </select>
+              }
+            >
+              <textarea
+                aria-label="Code snippet"
+                value={n.code ?? ""}
+                onChange={(e) => setField("code", e.target.value)}
+                onFocus={() => setTarget("code")}
+                onKeyDown={(e) => {
+                  if (e.key === "Tab") {
+                    e.preventDefault();
+                    const el = e.currentTarget;
+                    const { selectionStart: s, selectionEnd: end } = el;
+                    const v = `${el.value.slice(0, s)}  ${el.value.slice(end)}`;
+                    setField("code", v);
+                    requestAnimationFrame(() => el.setSelectionRange(s + 2, s + 2));
+                  }
+                }}
+                spellCheck={false}
+                rows={Math.min(24, Math.max(6, (n.code ?? "").split("\n").length + 1))}
+                placeholder="// Paste your solution"
+                className="block w-full resize-y rounded-2xl bg-[#17171d] p-4 font-mono text-[13px] leading-relaxed text-[#ececf1] outline-none placeholder:text-[#5d5e67] focus:ring-2 focus:ring-primary/40"
+              />
+            </Section>
+
+            <Section title="Quick notes">
+              <p className="-mt-1 text-xs text-muted">Notes saved from the Chrome extension's Accepted popup show up here.</p>
+              <NoteBlock label="Quick notes" {...field("notes")} rows={2} placeholder="Anything else worth remembering…" />
+            </Section>
+          </section>
+        </div>
+
+        <aside className="space-y-6 lg:col-span-4">
+          <div className="lg:sticky lg:top-32"><RevisionPanel p={p} /></div>
+        </aside>
+      </div>
+    </>
+  );
+}
+
+export function ProblemDetailPage() {
+  const { id = "" } = useParams();
+  const { data, isLoading, error } = useProblem(id);
+  if (isLoading) {
+    return (
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="space-y-6 lg:col-span-8"><Skeleton className="h-48" /><Skeleton className="h-96" /></div>
+        <Skeleton className="h-72 lg:col-span-4" />
+      </div>
+    );
+  }
+  if (error || !data) {
+    return <div className="card"><EmptyState icon={<X className="size-5" />} title="Problem not found" body="It may have been removed from your list." action={<Link to="/problems" className="btn-primary">Back to problems</Link>} /></div>;
+  }
+  // Remount the editor when switching problems so drafts never leak between them.
+  return <Editor key={data.id} p={data} />;
+}
