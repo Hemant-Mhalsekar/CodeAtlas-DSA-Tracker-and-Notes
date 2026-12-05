@@ -1,9 +1,9 @@
 import { clsx } from "clsx";
-import { AlertTriangle, ArrowLeft, CalendarClock, Check, ChevronRight, Cloud, CloudOff, ExternalLink, Lightbulb, Loader2, Mic, MicOff, Plus, Star, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CalendarClock, Check, ChevronRight, Cloud, CloudOff, ExternalLink, Lightbulb, Loader2, Mic, MicOff, Plus, Sparkles, Star, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { DifficultyBadge, EmptyState, Skeleton } from "../components/ui";
+import { DifficultyBadge, EmptyState, Modal, Skeleton } from "../components/ui";
 import { keys, useInvalidateProgress, useProblem, useScheduleRevision } from "../hooks/queries";
 import { cleanTranscript, useVoice } from "../hooks/useVoice";
 import { api, errorMessage, type ProblemDetail, type ProblemStatus, type StructuredNote } from "../lib/api";
@@ -274,8 +274,26 @@ function RevisionPanel({ p }: { p: ProblemDetail }) {
   );
 }
 
+/** Placeholder until AI note structuring ships. */
+function AiComingSoon({ open, onClose }: { open: boolean; onClose: () => void }) {
+  return (
+    <Modal open={open} onClose={onClose} title="AI Structure Notes" footer={<button className="btn-primary" onClick={onClose}>Got it</button>}>
+      <div className="flex gap-4">
+        <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-primary-container text-primary"><Sparkles className="size-5" /></span>
+        <div className="space-y-2 text-ink-2">
+          <p className="font-medium text-ink">Coming soon!</p>
+          <p>This will turn a rambling voice note or quick note into a clean Approach, Complexity, Insights and Pitfalls write-up in one click.</p>
+          <p>AI models are kinda expensive to run, so the developer is still working out how to offer this without burning a hole in his pocket. It'll be added in a future update.</p>
+          <p className="text-[13px]">Until then, the voice note button is free and works great.</p>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 function Editor({ p }: { p: ProblemDetail }) {
   const { draft, setField, setList, state, savedAt, error, flush } = useAutosave(p);
+  const [aiOpen, setAiOpen] = useState(false);
   const invalidate = useInvalidateProgress();
   const [target, setTarget] = useState<FieldKey>("approach");
   const targetRef = useRef(target);
@@ -352,6 +370,9 @@ function Editor({ p }: { p: ProblemDetail }) {
               ) : (
                 <span className="btn h-9 cursor-not-allowed bg-canvas px-3 text-[13px] text-muted" title="Voice notes need Chrome or Edge"><MicOff className="size-4" /> Voice note</span>
               )}
+              <button className="btn h-9 bg-primary-container px-3 text-[13px] text-on-primary-container hover:bg-surface-2" onClick={() => setAiOpen(true)}>
+                <Sparkles className="size-4" /> AI Structure Notes
+              </button>
               <span className="text-xs text-ink-2">
                 {voice.listening ? <>Listening… adding to <b className="font-medium text-ink">{targetNames[target]}</b>. Click another section to switch.</> : <>Speaks into the section you last clicked (<b className="font-medium text-ink">{targetNames[target]}</b>).</>}
               </span>
@@ -437,6 +458,7 @@ function Editor({ p }: { p: ProblemDetail }) {
           <div className="lg:sticky lg:top-32"><RevisionPanel p={p} /></div>
         </aside>
       </div>
+      <AiComingSoon open={aiOpen} onClose={() => setAiOpen(false)} />
     </>
   );
 }
