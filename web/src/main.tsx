@@ -12,6 +12,12 @@ import { NotesPage } from "./pages/Notes";
 import { RevisionPage } from "./pages/Revision";
 import { RevisionSessionPage } from "./pages/RevisionSession";
 import { ProblemDetailPage } from "./pages/ProblemDetail";
+import { FriendsPage } from "./pages/Friends";
+import { LeaderboardPage } from "./pages/Leaderboard";
+import { ProfilePage } from "./pages/Profile";
+import { SkillMapPage } from "./pages/SkillMap";
+import { SheetDetailPage, SheetsPage } from "./pages/Sheets";
+import { DiscoverPage } from "./pages/Discover";
 import { Spinner } from "./components/ui";
 
 // Charts are heavy; load the dashboard bundle separately.
@@ -37,6 +43,8 @@ const router = createBrowserRouter([
   { path: "/login", element: <LoginPage /> },
   { path: "/signup", element: <SignupPage /> },
   { path: "/revision/session", element: <RevisionSessionPage /> },
+  // Public profiles open without logging in (shared links), inside the app shell when logged in.
+  { element: <AppLayout allowGuest />, children: [{ path: "/u/:username", element: <ProfilePage /> }] },
   {
     element: <AppLayout />,
     children: [
@@ -46,6 +54,12 @@ const router = createBrowserRouter([
       { path: "/problems/:id", element: <ProblemDetailPage /> },
       { path: "/notes", element: <NotesPage /> },
       { path: "/revision", element: <RevisionPage /> },
+      { path: "/friends", element: <FriendsPage /> },
+      { path: "/skill-map", element: <SkillMapPage /> },
+      { path: "/sheets", element: <SheetsPage /> },
+      { path: "/sheets/:id", element: <SheetDetailPage /> },
+      { path: "/discover", element: <DiscoverPage /> },
+      { path: "/leaderboard", element: <LeaderboardPage /> },
       { path: "/connect", element: <ConnectPage /> },
       { path: "/settings", element: <SettingsPage /> },
       { path: "*", element: <NotFound /> },

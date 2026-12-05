@@ -47,6 +47,16 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
   next();
 }
 
+/** Like requireAuth, but lets logged-out visitors through (req.user stays undefined). */
+export async function optionalAuth(req: Request, res: Response, next: NextFunction) {
+  try {
+    await requireAuth(req, res, () => undefined);
+  } catch {
+    req.user = undefined;
+  }
+  next();
+}
+
 /** For routes the website may call but the extension must not (e.g. minting new extension tokens). */
 export function requireCookieSession(req: Request, _res: Response, next: NextFunction) {
   if (req.extensionTokenId) throw unauthorized("Not available to the extension.");

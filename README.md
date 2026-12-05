@@ -38,6 +38,11 @@ It connects to your **public** LeetCode profile. It never asks for your LeetCode
 - **Voice notes:** speak your approach into any section (Chrome and Edge), with clean-up for terms like "o of n" → O(n) and "hash map" → HashMap
 - **Mistake log:** tag what went wrong (off-by-one, TLE, missed edge case…); the dashboard shows your most common mistakes
 - **Revision:** spaced repetition (1, 3, 7, 14, 30, 60, 120 days). A focused session hides your notes until you've tried to recall, then you rate Hard / OK / Easy
+- **Friends & leaderboards:** add friends, see what they're solving, and compete weekly or all-time (the global board shows verified LeetCode accounts with public profiles)
+- **Public profiles & sharing:** a shareable profile page, and a weekly progress card to post on LinkedIn; privacy toggles in Settings
+- **Skill map:** 18 patterns laid out like the NeetCode roadmap, each marked Strong, Learning, Ready or Locked from what you've solved, with recommended problems and videos
+- **Problem sheets:** Blind 75 and NeetCode 150, tracked automatically, grouped by pattern with a video for every problem
+- **Discover:** what to solve next, from your weakest topics, newly unlocked topics, your sheets and your friends
 - **Chrome extension:** imports every problem you've ever solved (with first-accepted dates), and saves each new **Accepted** solve automatically with a quick note and status
 
 ### Roadmap
@@ -45,7 +50,7 @@ It connects to your **public** LeetCode profile. It never asks for your LeetCode
 - [x] **Phase 1: Core** (accounts, LeetCode sync, dashboard, tracker)
 - [x] **Phase 2: Chrome extension** (import your full LeetCode history, capture each new "Accepted" with a quick note)
 - [x] **Phase 3: Notes and revision** (structured notes, voice notes, mistake log, spaced-repetition queue)
-- [ ] **Phase 4: Social and discovery** (friends, leaderboards, skill map, problem sheets like Blind 75, suggestions)
+- [x] **Phase 4: Social and discovery** (friends, leaderboards, skill map, problem sheets like Blind 75, suggestions)
 - [ ] **Phase 5: Planning and focus** (planner calendar, monthly goals, interview countdown, Pomodoro timer, reminders)
 
 ## Screenshots
@@ -120,6 +125,10 @@ npm run lc:check -w server -- <leetcode-username>   # check LeetCode's API still
 ```
 
 Google login is optional locally: add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to `server/.env`, with the redirect URI `http://localhost:5173/api/auth/google/callback`.
+
+## Credits
+
+Problem sheets, pattern categories and video links come from the open-source [neetcode-gh/leetcode](https://github.com/neetcode-gh/leetcode) repository; the skill map follows the [NeetCode roadmap](https://neetcode.io/roadmap).
 
 ## Chrome extension
 

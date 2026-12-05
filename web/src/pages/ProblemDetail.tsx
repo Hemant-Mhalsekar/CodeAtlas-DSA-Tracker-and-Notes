@@ -1,10 +1,10 @@
 import { clsx } from "clsx";
-import { AlertTriangle, ArrowLeft, CalendarClock, Check, ChevronRight, Cloud, CloudOff, ExternalLink, Lightbulb, Loader2, Mic, MicOff, Plus, Sparkles, Star, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, BookOpenCheck, CalendarClock, Layers, PlayCircle, Search as SearchIcon, Check, ChevronRight, Cloud, CloudOff, ExternalLink, Lightbulb, Loader2, Mic, MicOff, Plus, Sparkles, Star, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { DifficultyBadge, EmptyState, Modal, Skeleton } from "../components/ui";
-import { keys, useInvalidateProgress, useProblem, useScheduleRevision } from "../hooks/queries";
+import { keys, useInvalidateProgress, useProblem, useProblemLearning, useScheduleRevision } from "../hooks/queries";
 import { cleanTranscript, useVoice } from "../hooks/useVoice";
 import { api, errorMessage, type ProblemDetail, type ProblemStatus, type StructuredNote } from "../lib/api";
 import { formatDate, intervalLabel, MISTAKE_PRESETS, problemLabel, relativeDay, statusLabel } from "../lib/format";
@@ -291,6 +291,34 @@ function AiComingSoon({ open, onClose }: { open: boolean; onClose: () => void })
   );
 }
 
+function LearnPanel({ p }: { p: ProblemDetail }) {
+  const { data } = useProblemLearning(p.id);
+  if (!data) return null;
+  return (
+    <section className="card p-6">
+      <h2 className="flex items-center gap-2 text-lg font-semibold"><BookOpenCheck className="size-[18px] text-primary" /> Learn</h2>
+      {data.topics.length > 0 && (
+        <div className="mt-4">
+          <p className="mb-2 text-xs text-ink-2">Pattern{data.topics.length > 1 ? "s" : ""}</p>
+          <div className="flex flex-wrap gap-2">{data.topics.map((t) => <Link key={t.id} to="/skill-map" className="rounded-full bg-primary-container px-3 py-1 text-xs font-medium text-on-primary-container hover:bg-surface-2">{t.name}</Link>)}</div>
+          {data.topics.some((t) => t.prereqs.length) && (
+            <p className="mt-2 text-xs text-ink-2">Builds on: {[...new Set(data.topics.flatMap((t) => t.prereqs.map((x) => x.name)))].join(", ")}</p>
+          )}
+        </div>
+      )}
+      <ul className="mt-4 space-y-2 border-t border-line pt-4">
+        {data.video && <li><a href={data.video.url} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-[13px] font-medium text-primary hover:underline"><PlayCircle className="size-4 shrink-0 text-hard" /><span className="truncate">{data.video.title}</span></a></li>}
+        {data.links.map((l) => (
+          <li key={l.url}><a href={l.url} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-[13px] font-medium text-primary hover:underline">{l.title.startsWith("Official") ? <BookOpenCheck className="size-4 shrink-0" /> : <SearchIcon className="size-4 shrink-0" />}<span className="truncate">{l.title}</span></a></li>
+        ))}
+      </ul>
+      {data.inSheets.length > 0 && (
+        <p className="mt-4 flex items-center gap-2 border-t border-line pt-4 text-xs text-ink-2"><Layers className="size-4" /> In {data.inSheets.map((s, i) => <span key={s.id}>{i > 0 && " and "}<Link to={`/sheets/${s.id}`} className="font-medium text-ink hover:underline">{s.name}</Link></span>)}</p>
+      )}
+    </section>
+  );
+}
+
 function Editor({ p }: { p: ProblemDetail }) {
   const { draft, setField, setList, state, savedAt, error, flush } = useAutosave(p);
   const [aiOpen, setAiOpen] = useState(false);
@@ -455,7 +483,7 @@ function Editor({ p }: { p: ProblemDetail }) {
         </div>
 
         <aside className="space-y-6 lg:col-span-4">
-          <div className="lg:sticky lg:top-32"><RevisionPanel p={p} /></div>
+          <div className="space-y-6 lg:sticky lg:top-32"><RevisionPanel p={p} /><LearnPanel p={p} /></div>
         </aside>
       </div>
       <AiComingSoon open={aiOpen} onClose={() => setAiOpen(false)} />

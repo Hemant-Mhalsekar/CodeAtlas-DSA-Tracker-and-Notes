@@ -6,7 +6,7 @@
 import bcrypt from "bcryptjs";
 import { and, eq } from "drizzle-orm";
 import { db, pool } from "../db/index.js";
-import { leetcodeSnapshots, problems, reviews, userProblems, users, type Difficulty, type StructuredNote } from "../db/schema.js";
+import { friendships, leetcodeSnapshots, problems, reviews, userProblems, users, type Difficulty, type StructuredNote } from "../db/schema.js";
 
 const SAMPLE: [string, string, string, Difficulty, string[]][] = [
   ["1", "two-sum", "Two Sum", "EASY", ["Array", "Hash Table"]],
@@ -104,5 +104,26 @@ const [book] = await db.insert(problems).values({ slug: "other-aggressive-cows",
   .onConflictDoUpdate({ target: problems.slug, set: { title: "Aggressive Cows" } }).returning();
 await db.insert(userProblems).values({ userId: user.id, problemId: book.id, solvedAt: new Date(now - 2 * day), status: "HARD_CONCEPT" });
 
-console.log(`Seeded ${email} / password123`);
+// Demo friends with their own progress, so Friends / Leaderboard / Activity have something to show.
+const FRIENDS: [string, string, number, number][] = [["priya_codes", "Priya", 290, 6], ["rahul_dev", "Rahul", 450, 11], ["aditya_k", "Aditya", 180, 3], ["sanjay_m", "Sanjay", 120, 1]];
+const allProblems = await db.select().from(problems).where(eq(problems.source, "LEETCODE"));
+for (const [i, [uname, display, total, weekSolves]] of FRIENDS.entries()) {
+  await db.delete(users).where(eq(users.username, uname));
+  const [f] = await db.insert(users).values({
+    email: `${uname}@demo.codeatlas.dev`, username: uname, displayName: display, passwordHash: await bcrypt.hash("password123", 10),
+    leetcodeUsername: uname, leetcodeVerified: true,
+  }).returning();
+  const cal: Record<string, number> = {};
+  for (let d = 0; d < 200; d++) if (rand() > 0.5 || d < weekSolves) cal[String(Math.floor((now - d * day) / day) * 86400)] = 1 + Math.floor(rand() * 4);
+  await db.insert(leetcodeSnapshots).values({ userId: f.id, totalSolved: total, easy: Math.round(total * 0.4), medium: Math.round(total * 0.45), hard: total - Math.round(total * 0.4) - Math.round(total * 0.45), calendar: cal, lastSyncedAt: new Date() });
+  for (let k = 0; k < weekSolves && k < allProblems.length; k++) {
+    const p = allProblems[(k * 3 + i * 5) % allProblems.length];
+    await db.insert(userProblems).values({ userId: f.id, problemId: p.id, solvedAt: new Date(now - (k * 0.5 + i * 0.3) * day - 1800e3) }).onConflictDoNothing();
+  }
+  // Sanjay has asked to be friends; the others already are.
+  if (uname === "sanjay_m") await db.insert(friendships).values({ senderId: f.id, receiverId: user.id });
+  else await db.insert(friendships).values({ senderId: user.id, receiverId: f.id, status: "ACCEPTED", respondedAt: new Date() });
+}
+
+console.log(`Seeded ${email} / password123 (+ ${FRIENDS.length} demo friends)`);
 await pool.end();

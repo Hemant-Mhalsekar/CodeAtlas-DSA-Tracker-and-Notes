@@ -1,9 +1,10 @@
 import { clsx } from "clsx";
-import { AlertTriangle, ArrowRight, Brain, CheckCircle2, Flame, Leaf, Link2, Play, Plus, ShieldAlert, TrendingUp, Trophy, Zap } from "lucide-react";
+import { AlertTriangle, ArrowRight, Brain, Share2, CheckCircle2, Flame, Leaf, Link2, Play, Plus, ShieldAlert, TrendingUp, Trophy, Zap } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { DifficultyDonut, HeatLegend, Heatmap, WeeklyChart } from "../components/charts";
 import { AddProblemModal } from "../components/AddProblemModal";
+import { ShareCard } from "../components/ShareCard";
 import { DifficultyBadge, EmptyState, Skeleton } from "../components/ui";
 import { useDashboard, useMe } from "../hooks/queries";
 import type { Dashboard } from "../lib/api";
@@ -199,6 +200,7 @@ export function DashboardPage() {
   const { data: user } = useMe();
   const { data: d, isLoading, error } = useDashboard();
   const [adding, setAdding] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const name = user?.displayName || user?.username || "";
 
   return (
@@ -208,7 +210,10 @@ export function DashboardPage() {
           <h1 className="text-[28px] font-bold tracking-tight">Dashboard</h1>
           <p className="mt-1 text-ink-2"><span className="font-medium text-ink">{greeting()}, {name}!</span> Here's your DSA progress.</p>
         </div>
-        <button className="btn-secondary" onClick={() => setAdding(true)}><Plus className="size-4" /> Log Problem</button>
+        <div className="flex gap-2">
+          {d && user && <button className="btn-secondary" onClick={() => setSharing(true)}><Share2 className="size-4" /> Share progress</button>}
+          <button className="btn-secondary" onClick={() => setAdding(true)}><Plus className="size-4" /> Log Problem</button>
+        </div>
       </div>
 
       <LeetCodeBanner />
@@ -253,9 +258,9 @@ export function DashboardPage() {
               <p className="mt-0.5 text-ink-2">On the roadmap for CodeAtlas</p>
               <ul className="mt-4 space-y-3">
                 {[
-                  ["Skill map", "See which patterns you're strong or weak in"],
-                  ["Problem sheets", "Follow Blind 75, NeetCode 150 and more"],
-                  ["Friends & leaderboards", "Compete with friends every week"],
+                  ["Planner & monthly goals", "Plan your week and set targets"],
+                  ["Focus timer", "Pomodoro sessions linked to problems"],
+                  ["Reminders", "Revision due, streak at risk, goal pace"],
                 ].map(([t, b]) => (
                   <li key={t} className="flex gap-3 rounded-xl border border-line p-3">
                     <Trophy className="mt-0.5 size-4 shrink-0 text-brand-soft" />
@@ -268,6 +273,7 @@ export function DashboardPage() {
         </div>
       )}
       <AddProblemModal open={adding} onClose={() => setAdding(false)} />
+      {d && user && <ShareCard open={sharing} onClose={() => setSharing(false)} user={user} dashboard={d} />}
     </>
   );
 }

@@ -1,17 +1,17 @@
 import { clsx } from "clsx";
 import {
   BookOpen, CalendarDays, Compass, History, Layers, LayoutDashboard, ListChecks, LogOut, Map, Menu, RefreshCw,
-  Search, Settings, Timer, Trophy, Users, X, type LucideIcon,
+  Search, Settings, Timer, Trophy, UserRound, Users, X, type LucideIcon,
 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage } from "../lib/api";
 import { timeAgo } from "../lib/format";
-import { keys, useLeetCodeStatus, useMe, useRevisionQueue, useSyncLeetCode } from "../hooks/queries";
+import { keys, useFriends, useLeetCodeStatus, useMe, useRevisionQueue, useSyncLeetCode } from "../hooks/queries";
 import { Avatar, Logo, Spinner } from "./ui";
 
-interface NavItem { to: string; label: string; icon: LucideIcon; soon?: boolean; badge?: "revision" }
+interface NavItem { to: string; label: string; icon: LucideIcon; soon?: boolean; badge?: "revision" | "friends" }
 const NAV: { group: string; items: NavItem[] }[] = [
   { group: "Overview", items: [
     { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -20,24 +20,25 @@ const NAV: { group: string; items: NavItem[] }[] = [
     { to: "/revision", label: "Revision", icon: History, badge: "revision" },
   ] },
   { group: "Learn", items: [
-    { to: "/skill-map", label: "Skill Map", icon: Map, soon: true },
-    { to: "/sheets", label: "Problem Sheets", icon: Layers, soon: true },
-    { to: "/discover", label: "Discover", icon: Compass, soon: true },
+    { to: "/skill-map", label: "Skill Map", icon: Map },
+    { to: "/sheets", label: "Problem Sheets", icon: Layers },
+    { to: "/discover", label: "Discover", icon: Compass },
   ] },
   { group: "Productivity", items: [
     { to: "/planner", label: "Planner", icon: CalendarDays, soon: true },
     { to: "/focus", label: "Focus Timer", icon: Timer, soon: true },
   ] },
   { group: "Community", items: [
-    { to: "/friends", label: "Friends", icon: Users, soon: true },
-    { to: "/leaderboard", label: "Leaderboard", icon: Trophy, soon: true },
+    { to: "/friends", label: "Friends", icon: Users, badge: "friends" },
+    { to: "/leaderboard", label: "Leaderboard", icon: Trophy },
   ] },
 ];
 
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { data: user } = useMe();
   const { data: queue } = useRevisionQueue();
-  const due = queue?.due.length ?? 0;
+  const { data: friends } = useFriends();
+  const badges = { revision: queue?.due.length ?? 0, friends: friends?.incoming.length ?? 0 };
   return (
     <div className="flex h-full flex-col px-4 py-5">
       <Link to="/dashboard" className="px-2" onClick={onNavigate}><Logo /></Link>
@@ -65,7 +66,9 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                     >
                       <item.icon className="size-[18px]" />
                       <span className="flex-1">{item.label}</span>
-                      {item.badge === "revision" && due > 0 && <span className="rounded-full bg-primary-container px-2 py-0.5 text-[11px] font-semibold text-primary" aria-label={`${due} due`}>{due}</span>}
+                      {item.badge && badges[item.badge] > 0 && (
+                        <span className="rounded-full bg-primary-container px-2 py-0.5 text-[11px] font-semibold text-primary" aria-label={item.badge === "revision" ? `${badges.revision} due` : `${badges.friends} friend requests`}>{badges[item.badge]}</span>
+                      )}
                     </NavLink>
                   )}
                 </li>
@@ -132,6 +135,7 @@ function UserMenu() {
         <>
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
           <div role="menu" className="card absolute right-0 z-20 mt-2 w-52 p-1.5">
+            <Link role="menuitem" to={`/u/${user.username}`} onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 hover:bg-canvas"><UserRound className="size-4" /> Your profile</Link>
             <Link role="menuitem" to="/settings" onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 hover:bg-canvas"><Settings className="size-4" /> Settings</Link>
             <button role="menuitem" onClick={logout} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-hard hover:bg-hard-soft"><LogOut className="size-4" /> Log out</button>
           </div>
@@ -156,12 +160,23 @@ function SearchBox() {
   );
 }
 
-export function AppLayout() {
+export function AppLayout({ allowGuest = false }: { allowGuest?: boolean }) {
   const { data: user, isLoading } = useMe();
   const location = useLocation();
   const [mobileNav, setMobileNav] = useState(false);
 
   if (isLoading) return <div className="grid min-h-screen place-items-center text-primary"><Spinner className="size-6" /></div>;
+  if (!user && allowGuest) {
+    return (
+      <div className="min-h-screen">
+        <header className="flex h-16 items-center gap-3 border-b border-line bg-white px-4 sm:px-7">
+          <Link to="/login"><Logo /></Link>
+          <div className="ml-auto flex gap-2"><Link to="/login" className="btn-ghost">Log in</Link><Link to="/signup" className="btn-primary">Sign up free</Link></div>
+        </header>
+        <main className="mx-auto max-w-[1100px] px-4 py-7 sm:px-7"><Outlet /></main>
+      </div>
+    );
+  }
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
 
   return (
