@@ -258,9 +258,9 @@ export function DashboardPage() {
               <p className="mt-0.5 text-ink-2">On the roadmap for CodeAtlas</p>
               <ul className="mt-4 space-y-3">
                 {[
-                  ["Skill map", "See which patterns you're strong or weak in"],
-                  ["Problem sheets", "Follow Blind 75, NeetCode 150 and more"],
-                  ["Discover", "Problem suggestions based on your weak spots"],
+                  ["Planner & monthly goals", "Plan your week and set targets"],
+                  ["Focus timer", "Pomodoro sessions linked to problems"],
+                  ["Reminders", "Revision due, streak at risk, goal pace"],
                 ].map(([t, b]) => (
                   <li key={t} className="flex gap-3 rounded-xl border border-line p-3">
                     <Trophy className="mt-0.5 size-4 shrink-0 text-brand-soft" />

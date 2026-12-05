@@ -20,9 +20,9 @@ const NAV: { group: string; items: NavItem[] }[] = [
     { to: "/revision", label: "Revision", icon: History, badge: "revision" },
   ] },
   { group: "Learn", items: [
-    { to: "/skill-map", label: "Skill Map", icon: Map, soon: true },
-    { to: "/sheets", label: "Problem Sheets", icon: Layers, soon: true },
-    { to: "/discover", label: "Discover", icon: Compass, soon: true },
+    { to: "/skill-map", label: "Skill Map", icon: Map },
+    { to: "/sheets", label: "Problem Sheets", icon: Layers },
+    { to: "/discover", label: "Discover", icon: Compass },
   ] },
   { group: "Productivity", items: [
     { to: "/planner", label: "Planner", icon: CalendarDays, soon: true },

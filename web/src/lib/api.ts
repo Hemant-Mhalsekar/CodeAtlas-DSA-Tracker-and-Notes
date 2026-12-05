@@ -199,3 +199,63 @@ export interface LeetCodeStatus {
   lastSyncedAt: string | null;
   lastError: string | null;
 }
+
+// ---- Learn ----
+
+export interface LearnProblem {
+  slug: string;
+  title: string;
+  difficulty: Difficulty;
+  url: string;
+  video: string | null;
+  premium?: boolean;
+  solved?: boolean;
+  userProblemId?: string | null;
+  hasNotes?: boolean;
+}
+export type SkillLevel = "strong" | "learning" | "ready" | "locked";
+export interface SkillTopic {
+  id: string;
+  name: string;
+  track: string;
+  description: string;
+  prereqs: string[];
+  solved: number;
+  total: number;
+  level: SkillLevel;
+  recommended: LearnProblem[];
+  resources: { kind: "video" | "list" | "search"; title: string; url: string }[];
+}
+export interface SkillMap { topics: SkillTopic[]; tracks: string[] }
+export interface SheetSummary {
+  id: string;
+  name: string;
+  description: string;
+  total: number;
+  solved: number;
+  withNotes: number;
+  easy: { total: number; solved: number };
+  medium: { total: number; solved: number };
+  hard: { total: number; solved: number };
+  next: LearnProblem | null;
+}
+export interface SheetDetail {
+  id: string;
+  name: string;
+  description: string;
+  total: number;
+  solved: number;
+  groups: { pattern: string; topicId: string | null; solved: number; problems: LearnProblem[] }[];
+}
+export interface Discover {
+  weak: (LearnProblem & { reason: string; topic: string })[];
+  sheetNext: (LearnProblem & { reason: string; topic: string })[];
+  friends: (LearnProblem & { reason: string; topic: string; count: number })[];
+  explore: { id: string; name: string; description: string; first: LearnProblem | null }[];
+}
+export interface ProblemLearning {
+  video: { title: string; url: string } | null;
+  inSheets: { id: string; name: string }[];
+  topics: { id: string; name: string; prereqs: { id: string; name: string }[] }[];
+  links: { title: string; url: string }[];
+}

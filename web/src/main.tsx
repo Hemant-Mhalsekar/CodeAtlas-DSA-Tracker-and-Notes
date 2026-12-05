@@ -15,6 +15,9 @@ import { ProblemDetailPage } from "./pages/ProblemDetail";
 import { FriendsPage } from "./pages/Friends";
 import { LeaderboardPage } from "./pages/Leaderboard";
 import { ProfilePage } from "./pages/Profile";
+import { SkillMapPage } from "./pages/SkillMap";
+import { SheetDetailPage, SheetsPage } from "./pages/Sheets";
+import { DiscoverPage } from "./pages/Discover";
 import { Spinner } from "./components/ui";
 
 // Charts are heavy; load the dashboard bundle separately.
@@ -52,6 +55,10 @@ const router = createBrowserRouter([
       { path: "/notes", element: <NotesPage /> },
       { path: "/revision", element: <RevisionPage /> },
       { path: "/friends", element: <FriendsPage /> },
+      { path: "/skill-map", element: <SkillMapPage /> },
+      { path: "/sheets", element: <SheetsPage /> },
+      { path: "/sheets/:id", element: <SheetDetailPage /> },
+      { path: "/discover", element: <DiscoverPage /> },
       { path: "/leaderboard", element: <LeaderboardPage /> },
       { path: "/connect", element: <ConnectPage /> },
       { path: "/settings", element: <SettingsPage /> },

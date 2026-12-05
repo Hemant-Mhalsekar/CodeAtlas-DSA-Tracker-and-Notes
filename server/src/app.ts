@@ -12,6 +12,7 @@ import { internalRouter } from "./routes/internal.js";
 import { extensionRouter } from "./routes/extension.js";
 import { revisionRouter } from "./routes/revision.js";
 import { socialRouter } from "./routes/social.js";
+import { learnRouter } from "./routes/learn.js";
 
 export function createApp() {
   const app = express();
@@ -32,6 +33,7 @@ export function createApp() {
   app.use("/api/internal", internalRouter);
   app.use("/api/extension", extensionRouter);
   app.use("/api/revision", revisionRouter);
+  app.use("/api/learn", learnRouter);
   app.use("/api", socialRouter);
 
   app.use("/api", notFoundHandler);
