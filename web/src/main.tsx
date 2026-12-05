@@ -23,6 +23,7 @@ import { FocusProvider } from "./components/FocusTimer";
 import { PlannerPage } from "./pages/Planner";
 import { FocusPage } from "./pages/Focus";
 import { ReportPage } from "./pages/Report";
+import { ChallengesPage } from "./pages/Challenges";
 
 // Charts are heavy; load the dashboard bundle separately.
 const ContestsPage = lazy(() => import("./pages/Contests").then((m) => ({ default: m.ContestsPage })));
@@ -66,6 +67,7 @@ const router = createBrowserRouter([
       { path: "/discover", element: <DiscoverPage /> },
       { path: "/planner", element: <PlannerPage /> },
       { path: "/focus", element: <FocusPage /> },
+      { path: "/challenges", element: <ChallengesPage /> },
       { path: "/report", element: <ReportPage /> },
       { path: "/contests", element: <Suspense fallback={<div className="grid min-h-[50vh] place-items-center text-primary"><Spinner className="size-6" /></div>}><ContestsPage /></Suspense> },
       { path: "/leaderboard", element: <LeaderboardPage /> },

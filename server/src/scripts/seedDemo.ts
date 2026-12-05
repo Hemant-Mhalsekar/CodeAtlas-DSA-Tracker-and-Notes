@@ -6,7 +6,7 @@
 import bcrypt from "bcryptjs";
 import { and, eq } from "drizzle-orm";
 import { db, pool } from "../db/index.js";
-import { focusSessions, friendships, goals, leetcodeSnapshots, planItems, problems, reviews, userProblems, users, type Difficulty, type StructuredNote } from "../db/schema.js";
+import { challengeMembers, challenges, focusSessions, friendships, goals, leetcodeSnapshots, planItems, problems, reviews, userProblems, users, type Difficulty, type StructuredNote } from "../db/schema.js";
 
 const SAMPLE: [string, string, string, Difficulty, string[]][] = [
   ["1", "two-sum", "Two Sum", "EASY", ["Array", "Hash Table"]],
@@ -179,6 +179,20 @@ await db.insert(focusSessions).values([
   { userId: user.id, userProblemId: firstProblem?.id ?? null, label: "Two Sum", minutes: 25, startedAt: new Date(now - day) },
   { userId: user.id, label: "DP patterns", minutes: 50, startedAt: new Date(now - 2 * day) },
 ]);
+
+// Challenges: one running with Priya and Rahul, an invite from Rahul, and one finished.
+const friendId = async (u: string) => (await db.query.users.findFirst({ where: eq(users.username, u) }))!.id;
+const [priya, rahul, aditya] = [await friendId("priya_codes"), await friendId("rahul_dev"), await friendId("aditya_k")];
+const weekMonday = new Date(now - mondayOffset * day); weekMonday.setHours(0, 0, 0, 0);
+const [c1] = await db.insert(challenges).values({ creatorId: user.id, title: "December warm-up", kind: "TOTAL", target: 10, startsAt: weekMonday, endsAt: new Date(weekMonday.getTime() + 7 * day) }).returning();
+await db.insert(challengeMembers).values([
+  { challengeId: c1.id, userId: user.id, status: "JOINED" }, { challengeId: c1.id, userId: priya, status: "JOINED" },
+  { challengeId: c1.id, userId: rahul, status: "JOINED" }, { challengeId: c1.id, userId: aditya, status: "INVITED" },
+]);
+const [c2] = await db.insert(challenges).values({ creatorId: rahul, title: "3 Hard problems in 10 days", kind: "HARD", target: 3, startsAt: new Date(now - day), endsAt: new Date(now + 9 * day) }).returning();
+await db.insert(challengeMembers).values([{ challengeId: c2.id, userId: rahul, status: "JOINED" }, { challengeId: c2.id, userId: user.id, status: "INVITED" }]);
+const [c3] = await db.insert(challenges).values({ creatorId: priya, title: "Arrays week", kind: "EASY", target: 3, startsAt: new Date(now - 21 * day), endsAt: new Date(now - 14 * day) }).returning();
+await db.insert(challengeMembers).values([{ challengeId: c3.id, userId: priya, status: "JOINED" }, { challengeId: c3.id, userId: user.id, status: "JOINED" }]);
 
 console.log(`Seeded ${email} / password123 (+ ${FRIENDS.length} demo friends)`);
 await pool.end();

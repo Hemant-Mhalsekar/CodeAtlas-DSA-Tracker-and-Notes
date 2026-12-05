@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Activity, Check, Flame, MoreHorizontal, Search, UserMinus, Users, X } from "lucide-react";
+import { Activity, Check, Flame, MoreHorizontal, Search, UserMinus, Users, X, Swords } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { FriendButton } from "../components/FriendButton";
@@ -126,6 +126,7 @@ export function FriendsPage() {
                       <div><p className="font-display font-bold">{f.summary.thisWeek}</p><p className="text-[11px] text-muted">this week</p></div>
                       <div><p className="flex items-center justify-center gap-1 font-display font-bold"><Flame className={f.summary.currentStreak ? "size-4 text-medium" : "size-4 text-line-strong"} />{f.summary.currentStreak}</p><p className="text-[11px] text-muted">streak</p></div>
                     </div>
+                    <Link to={`/challenges?with=${encodeURIComponent(f.username)}`} className="btn-secondary h-8 px-2.5 text-xs" aria-label={`Challenge ${name(f)}`}><Swords className="size-3.5" /><span className="hidden sm:inline">Challenge</span></Link>
                     <FriendMenu id={f.friendshipId} label={name(f)} />
                   </li>
                 ))}

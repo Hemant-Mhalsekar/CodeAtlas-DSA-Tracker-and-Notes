@@ -32,7 +32,10 @@ export async function upcomingContests(now = Date.now()) {
     } catch {
       items = [];
     }
-    cache = { at: now, items: items.length ? items : scheduledContests(nowSec) };
+    // LeetCode usually lists only the next contest; fill the following ones from the schedule.
+    const merged: (UpcomingContest & { estimated?: boolean })[] = [...items];
+    for (const s of scheduledContests(nowSec, 6)) if (!merged.some((m) => Math.abs(m.startTime - s.startTime) < 3 * HOUR)) merged.push(s);
+    cache = { at: now, items: merged };
   }
   return cache.items.filter((c) => c.startTime + c.duration > nowSec).sort((a, b) => a.startTime - b.startTime).slice(0, 4);
 }

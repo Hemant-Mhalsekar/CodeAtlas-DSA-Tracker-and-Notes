@@ -3,17 +3,17 @@ import { RemindersBell } from "./Reminders";
 import { clsx } from "clsx";
 import {
   BookOpen, CalendarDays, Compass, FileBarChart, History, Medal, Layers, LayoutDashboard, ListChecks, LogOut, Map, Menu, RefreshCw,
-  Search, Settings, Timer, Trophy, UserRound, Users, X, type LucideIcon,
+  Search, Settings, Swords, Timer, Trophy, UserRound, Users, X, type LucideIcon,
 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage } from "../lib/api";
 import { timeAgo } from "../lib/format";
-import { keys, useFriends, useLeetCodeStatus, useMe, useRevisionQueue, useSyncLeetCode } from "../hooks/queries";
+import { keys, useChallenges, useFriends, useLeetCodeStatus, useMe, useRevisionQueue, useSyncLeetCode } from "../hooks/queries";
 import { Avatar, Logo, Spinner } from "./ui";
 
-interface NavItem { to: string; label: string; icon: LucideIcon; soon?: boolean; badge?: "revision" | "friends" }
+interface NavItem { to: string; label: string; icon: LucideIcon; soon?: boolean; badge?: "revision" | "friends" | "challenges" }
 const NAV: { group: string; items: NavItem[] }[] = [
   { group: "Overview", items: [
     { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -33,6 +33,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
   ] },
   { group: "Community", items: [
     { to: "/friends", label: "Friends", icon: Users, badge: "friends" },
+    { to: "/challenges", label: "Challenges", icon: Swords, badge: "challenges" },
     { to: "/leaderboard", label: "Leaderboard", icon: Trophy },
     { to: "/contests", label: "Contests", icon: Medal },
   ] },
@@ -42,7 +43,8 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { data: user } = useMe();
   const { data: queue } = useRevisionQueue();
   const { data: friends } = useFriends();
-  const badges = { revision: queue?.due.length ?? 0, friends: friends?.incoming.length ?? 0 };
+  const { data: challenges } = useChallenges();
+  const badges = { revision: queue?.due.length ?? 0, friends: friends?.incoming.length ?? 0, challenges: challenges?.invites.length ?? 0 };
   return (
     <div className="flex h-full flex-col px-4 py-5">
       <Link to="/dashboard" className="px-2" onClick={onNavigate}><Logo /></Link>
@@ -71,7 +73,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                       <item.icon className="size-[18px]" />
                       <span className="flex-1">{item.label}</span>
                       {item.badge && badges[item.badge] > 0 && (
-                        <span className="rounded-full bg-primary-container px-2 py-0.5 text-[11px] font-semibold text-primary" aria-label={item.badge === "revision" ? `${badges.revision} due` : `${badges.friends} friend requests`}>{badges[item.badge]}</span>
+                        <span className="rounded-full bg-primary-container px-2 py-0.5 text-[11px] font-semibold text-primary" aria-label={item.badge === "revision" ? `${badges.revision} due` : item.badge === "friends" ? `${badges.friends} friend requests` : `${badges.challenges} challenge invites`}>{badges[item.badge]}</span>
                       )}
                     </NavLink>
                   )}

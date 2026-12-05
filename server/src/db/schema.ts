@@ -19,6 +19,7 @@ export const friendStatusEnum = pgEnum("friend_status", ["PENDING", "ACCEPTED", 
 export const reviewRatingEnum = pgEnum("review_rating", ["HARD", "OK", "EASY"]);
 export const planKindEnum = pgEnum("plan_kind", ["PROBLEM", "TOPIC", "REVISION", "CUSTOM"]);
 export const goalKindEnum = pgEnum("goal_kind", ["TOTAL", "EASY", "MEDIUM", "HARD", "TOPIC"]);
+export const memberStatusEnum = pgEnum("challenge_member_status", ["INVITED", "JOINED", "DECLINED"]);
 
 /** The structured note template. Every field is optional markdown/plain text. */
 export interface StructuredNote {
@@ -180,6 +181,29 @@ export const focusSessions = pgTable("focus_sessions", {
   startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
   createdAt: createdAt(),
 }, (t) => [index("focus_sessions_user_idx").on(t.userId, t.startedAt)]);
+
+// Friend challenges: solve N problems of a kind between startsAt and endsAt. Progress is
+// computed from solves in that window, so nothing needs updating as people practise.
+export const challenges = pgTable("challenges", {
+  id: id(),
+  creatorId: text("creator_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  kind: goalKindEnum("kind").notNull(),
+  topicId: text("topic_id").notNull().default(""),
+  target: integer("target").notNull(),
+  startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+  endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+  createdAt: createdAt(),
+}, (t) => [index("challenges_creator_idx").on(t.creatorId, t.endsAt)]);
+
+export const challengeMembers = pgTable("challenge_members", {
+  id: id(),
+  challengeId: text("challenge_id").notNull().references(() => challenges.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  status: memberStatusEnum("status").notNull().default("INVITED"),
+  createdAt: createdAt(),
+  respondedAt: timestamp("responded_at", { withTimezone: true }),
+}, (t) => [uniqueIndex("challenge_members_pair_idx").on(t.challengeId, t.userId), index("challenge_members_user_idx").on(t.userId, t.status)]);
 
 export type User = typeof users.$inferSelect;
 export type Problem = typeof problems.$inferSelect;

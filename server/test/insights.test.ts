@@ -43,7 +43,8 @@ describe("contests", () => {
     const c = (await a.get("/api/contests").expect(200)).body;
     expect(c.summary).toMatchObject({ rating: 1620, attended: 3, peak: 1650, lastChange: -30, bestRank: { ranking: 2100, title: "Weekly Contest 471" } });
     expect(c.history.map((h: { title: string }) => h.title)).toEqual(["Biweekly Contest 168", "Weekly Contest 471", "Weekly Contest 470"]);
-    expect(c.upcoming.map((u: { title: string }) => u.title)).toEqual(["Weekly Contest 480"]);
+    expect(c.upcoming).toHaveLength(4); // LeetCode's one, plus the rest from the schedule
+    expect(c.upcoming.filter((u: { estimated?: boolean }) => !u.estimated).map((u: { title: string }) => u.title)).toEqual(["Weekly Contest 480"]);
     expect(c.friends.map((f: { username: string; me: boolean }) => [f.username, f.me])).toEqual([["bob", false], ["alice", true]]);
   });
 

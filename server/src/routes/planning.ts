@@ -11,6 +11,7 @@ import { getDiscover, NEETCODE } from "../services/learn.js";
 import { addDay, getGoals, getPlan, isDay, planningPool } from "../services/planning.js";
 import { getSummaries } from "../services/summaries.js";
 import { friendIds } from "./social.js";
+import { loadChallenges } from "../services/challenges.js";
 
 export const planningRouter = Router();
 // Already authenticated by socialRouter (mounted first); this guards direct use.
@@ -222,6 +223,13 @@ planningRouter.get("/reminders", async (req, res) => {
   if (user.interviewDate) {
     const daysLeft = Math.round((Date.parse(user.interviewDate) - Date.parse(today)) / 864e5);
     if (daysLeft >= 0 && daysLeft <= 14) out.push({ id: `interview-${today}`, kind: "interview", title: daysLeft === 0 ? `${user.interviewTitle} is today. Good luck!` : `${user.interviewTitle} in ${daysLeft} day${daysLeft > 1 ? "s" : ""}`, body: "Check your plan for the days left.", href: "/planner", tone: daysLeft <= 3 ? "warning" : "info" });
+  }
+  const challengeList = await loadChallenges(user.id);
+  const invites = challengeList.filter((c) => c.myStatus === "INVITED" && c.status !== "finished");
+  if (invites.length) out.push({ id: `challenge-invites-${invites.map((c) => c.id).join(".")}`, kind: "challenge", title: invites.length === 1 ? `${invites[0].creator?.displayName ?? invites[0].creator?.username ?? "A friend"} challenged you` : `${invites.length} challenge invites`, body: invites.length === 1 ? invites[0].title : "Accept to start competing.", href: "/challenges", tone: "success" });
+  for (const c of challengeList.filter((c) => c.myStatus === "JOINED" && c.status === "active" && c.endsAt.getTime() - Date.now() < 864e5)) {
+    const mine = c.members.find((m) => m.me);
+    if (mine && !mine.completedAt) out.push({ id: `challenge-ending-${c.id}`, kind: "challenge", title: `"${c.title}" ends within a day`, body: `You're at ${mine.count}/${c.target}, ranked #${mine.rank} of ${c.members.length}.`, href: "/challenges", tone: "warning" });
   }
   if (requests > 0) out.push({ id: `friends-${requests}`, kind: "friends", title: `${requests} friend request${requests > 1 ? "s" : ""}`, body: "Someone wants to practice with you.", href: "/friends", tone: "success" });
   res.json({ reminders: out });
