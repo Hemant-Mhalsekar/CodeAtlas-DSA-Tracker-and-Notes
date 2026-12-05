@@ -16,6 +16,8 @@ export const sourceEnum = pgEnum("problem_source", ["LEETCODE", "MANUAL", "OTHER
 export const problemStatusEnum = pgEnum("problem_status", ["SOLVED", "NEED_REVISION", "HARD_CONCEPT"]);
 export const friendStatusEnum = pgEnum("friend_status", ["PENDING", "ACCEPTED", "REJECTED"]);
 export const reviewRatingEnum = pgEnum("review_rating", ["HARD", "OK", "EASY"]);
+export const planKindEnum = pgEnum("plan_kind", ["PROBLEM", "TOPIC", "REVISION", "CUSTOM"]);
+export const goalKindEnum = pgEnum("goal_kind", ["TOTAL", "EASY", "MEDIUM", "HARD", "TOPIC"]);
 
 /** The structured note template. Every field is optional markdown/plain text. */
 export interface StructuredNote {
@@ -47,6 +49,10 @@ export const users = pgTable("users", {
   // Privacy: public profile page + global leaderboard, and whether friends see your solves.
   profilePublic: boolean("profile_public").notNull().default(true),
   shareActivity: boolean("share_activity").notNull().default(true),
+  // Upcoming interview for the countdown on the planner.
+  interviewDate: text("interview_date"),
+  interviewTitle: text("interview_title"),
+  interviewFocus: text("interview_focus").array().notNull().default([]),
   verifyToken: text("verify_token"),
   verifyExpiresAt: timestamp("verify_expires_at", { withTimezone: true }),
   createdAt: createdAt(),
@@ -134,6 +140,42 @@ export const extensionTokens = pgTable("extension_tokens", {
   lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
 }, (t) => [index("extension_tokens_user_idx").on(t.userId)]);
+
+// Planner: one task on a calendar day. `date` is the user's local calendar day (YYYY-MM-DD).
+export const planItems = pgTable("plan_items", {
+  id: id(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  date: text("date").notNull(),
+  kind: planKindEnum("kind").notNull(),
+  title: text("title").notNull(),
+  problemSlug: text("problem_slug"),
+  difficulty: difficultyEnum("difficulty"),
+  topic: text("topic"),
+  note: text("note"),
+  done: boolean("done").notNull().default(false),
+  position: integer("position").notNull().default(0),
+  createdAt: createdAt(),
+}, (t) => [index("plan_items_user_date_idx").on(t.userId, t.date)]);
+
+export const goals = pgTable("goals", {
+  id: id(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  month: text("month").notNull(), // YYYY-MM
+  kind: goalKindEnum("kind").notNull(),
+  topicId: text("topic_id").notNull().default(""),
+  target: integer("target").notNull(),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("goals_unique_idx").on(t.userId, t.month, t.kind, t.topicId)]);
+
+export const focusSessions = pgTable("focus_sessions", {
+  id: id(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  userProblemId: text("user_problem_id").references(() => userProblems.id, { onDelete: "set null" }),
+  label: text("label"),
+  minutes: integer("minutes").notNull(),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+  createdAt: createdAt(),
+}, (t) => [index("focus_sessions_user_idx").on(t.userId, t.startedAt)]);
 
 export type User = typeof users.$inferSelect;
 export type Problem = typeof problems.$inferSelect;

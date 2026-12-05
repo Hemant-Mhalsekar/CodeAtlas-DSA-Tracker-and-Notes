@@ -39,6 +39,7 @@ export interface User {
   hasPassword: boolean;
   profilePublic: boolean;
   shareActivity: boolean;
+  interview: { date: string; title: string; focus: string[] } | null;
   createdAt: string;
 }
 
@@ -259,3 +260,44 @@ export interface ProblemLearning {
   topics: { id: string; name: string; prereqs: { id: string; name: string }[] }[];
   links: { title: string; url: string }[];
 }
+
+// ---- Planning ----
+
+export type PlanKind = "PROBLEM" | "TOPIC" | "REVISION" | "CUSTOM";
+export interface PlanItem {
+  id: string;
+  date: string;
+  kind: PlanKind;
+  title: string;
+  problemSlug: string | null;
+  difficulty: Difficulty | null;
+  topic: string | null;
+  note: string | null;
+  done: boolean;
+  autoDone: boolean;
+  userProblemId: string | null;
+  url: string | null;
+}
+export interface PlanSuggestion { slug: string; title: string; difficulty: Difficulty; topic: string; reason: string }
+export type GoalKind = "TOTAL" | "EASY" | "MEDIUM" | "HARD" | "TOPIC";
+export interface Goal {
+  id: string;
+  month: string;
+  kind: GoalKind;
+  topicId: string | null;
+  label: string;
+  target: number;
+  current: number;
+  expected: number;
+  status: "done" | "ahead" | "on_track" | "behind";
+  perDayNeeded: number;
+}
+export interface FocusStats {
+  todayMinutes: number;
+  todaySessions: number;
+  weekMinutes: number;
+  weekSessions: number;
+  recent: { id: string; minutes: number; startedAt: string; label: string | null }[];
+  topProblems: { title: string; minutes: number; userProblemId: string }[];
+}
+export interface Reminder { id: string; kind: string; title: string; body: string; href: string; tone: "info" | "warning" | "success" }

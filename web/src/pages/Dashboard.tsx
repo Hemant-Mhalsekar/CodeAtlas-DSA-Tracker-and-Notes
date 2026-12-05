@@ -1,12 +1,16 @@
 import { clsx } from "clsx";
-import { AlertTriangle, ArrowRight, Brain, Share2, CheckCircle2, Flame, Leaf, Link2, Play, Plus, ShieldAlert, TrendingUp, Trophy, Zap } from "lucide-react";
+import { AlertTriangle, ArrowRight, Brain, Share2, CheckCircle2, Flame, Leaf, Link2, Play, Plus, ShieldAlert, TrendingUp, Zap } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { CalendarDays, Check, Timer } from "lucide-react";
 import { Link } from "react-router";
 import { DifficultyDonut, HeatLegend, Heatmap, WeeklyChart } from "../components/charts";
 import { AddProblemModal } from "../components/AddProblemModal";
 import { ShareCard } from "../components/ShareCard";
 import { DifficultyBadge, EmptyState, Skeleton } from "../components/ui";
-import { useDashboard, useMe } from "../hooks/queries";
+import { GoalCard } from "./Planner";
+import { useDashboard, useInvalidatePlanning, useMe, usePlan } from "../hooks/queries";
+import { api } from "../lib/api";
+import { localDay } from "../lib/dates";
 import type { Dashboard } from "../lib/api";
 import { greeting, problemLabel, relativeDay, timeAgo } from "../lib/format";
 
@@ -196,6 +200,47 @@ function LeetCodeBanner() {
   return null;
 }
 
+function TodayPlanCard() {
+  const today = localDay();
+  const { data, isLoading } = usePlan(today, today);
+  const invalidate = useInvalidatePlanning();
+  const toggle = async (id: string, done: boolean) => { await api.patch(`/plan/${id}`, { done }); invalidate(); };
+  const items = data ?? [];
+  const done = items.filter((i) => i.done || i.autoDone).length;
+  return (
+    <section className="card flex h-full flex-col p-6">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="flex items-center gap-2 text-lg font-semibold"><CalendarDays className="size-4 text-primary" /> Today's plan</h2>
+          <p className="mt-0.5 text-ink-2">{items.length ? `${done} of ${items.length} done` : "Nothing planned yet"}</p>
+        </div>
+        <Link to="/planner" className="text-[13px] font-medium text-primary hover:underline">Open planner</Link>
+      </div>
+      {isLoading ? <Skeleton className="mt-4 h-32" /> : items.length ? (
+        <ul className="mt-4 space-y-2">
+          {items.slice(0, 5).map((i) => {
+            const isDone = i.done || i.autoDone;
+            return (
+              <li key={i.id} className="flex items-center gap-3 rounded-xl border border-line p-3">
+                <button className={clsx("grid size-5 shrink-0 place-items-center rounded border", isDone ? "border-easy bg-easy text-white" : "border-line-strong hover:border-primary")}
+                  disabled={i.autoDone && !i.done} onClick={() => toggle(i.id, !i.done)} aria-label={isDone ? "Mark not done" : "Mark done"}>{isDone && <Check className="size-3.5" />}</button>
+                <Link to={i.kind === "REVISION" ? "/revision" : i.userProblemId ? `/problems/${i.userProblemId}` : "/planner"} className={clsx("min-w-0 flex-1 truncate text-[13px] font-medium hover:text-primary", isDone && "text-ink-2 line-through")}>{i.title}</Link>
+                {i.difficulty && <DifficultyBadge value={i.difficulty} />}
+                {i.userProblemId && !isDone && <Link to={`/focus?problem=${i.userProblemId}&label=${encodeURIComponent(i.title)}`} className="text-muted hover:text-primary" aria-label={`Focus on ${i.title}`}><Timer className="size-4" /></Link>}
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <div className="mt-4 flex flex-1 flex-col items-start justify-center rounded-xl border border-dashed border-line p-5">
+          <p className="text-[13px] text-ink-2">Pick a few problems for today, or let CodeAtlas suggest some.</p>
+          <Link to="/planner" className="btn-secondary mt-3 h-8 text-xs">Plan today</Link>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function DashboardPage() {
   const { data: user } = useMe();
   const { data: d, isLoading, error } = useDashboard();
@@ -231,7 +276,7 @@ export function DashboardPage() {
           <Stats d={d} />
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             <div className="min-w-0 lg:col-span-7"><RevisionCard d={d} /></div>
-            <div className="min-w-0 lg:col-span-5"><MistakesCard d={d} /></div>
+            <div className="min-w-0 lg:col-span-5"><TodayPlanCard /></div>
           </div>
           <Streak d={d} />
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -253,22 +298,7 @@ export function DashboardPage() {
           </div>
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             <div className="min-w-0 lg:col-span-7"><Recent d={d} onAdd={() => setAdding(true)} /></div>
-            <section className="card flex min-w-0 flex-col p-6 lg:col-span-5">
-              <h2 className="text-lg font-semibold">Coming next</h2>
-              <p className="mt-0.5 text-ink-2">On the roadmap for CodeAtlas</p>
-              <ul className="mt-4 space-y-3">
-                {[
-                  ["Planner & monthly goals", "Plan your week and set targets"],
-                  ["Focus timer", "Pomodoro sessions linked to problems"],
-                  ["Reminders", "Revision due, streak at risk, goal pace"],
-                ].map(([t, b]) => (
-                  <li key={t} className="flex gap-3 rounded-xl border border-line p-3">
-                    <Trophy className="mt-0.5 size-4 shrink-0 text-brand-soft" />
-                    <div><p className="font-medium">{t}</p><p className="text-xs text-ink-2">{b}</p></div>
-                  </li>
-                ))}
-              </ul>
-            </section>
+            <div className="min-w-0 space-y-6 lg:col-span-5"><GoalCard today={localDay()} compact /><MistakesCard d={d} /></div>
           </div>
         </div>
       )}

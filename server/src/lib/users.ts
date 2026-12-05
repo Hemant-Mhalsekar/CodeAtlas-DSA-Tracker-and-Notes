@@ -13,6 +13,7 @@ export function publicUser(u: User) {
     hasPassword: Boolean(u.passwordHash),
     profilePublic: u.profilePublic,
     shareActivity: u.shareActivity,
+    interview: u.interviewDate ? { date: u.interviewDate, title: u.interviewTitle ?? "Interview", focus: u.interviewFocus } : null,
     createdAt: u.createdAt,
   };
 }

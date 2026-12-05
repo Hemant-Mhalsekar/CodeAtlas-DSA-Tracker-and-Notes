@@ -1,3 +1,5 @@
+import { mmss, useFocus } from "./FocusTimer";
+import { RemindersBell } from "./Reminders";
 import { clsx } from "clsx";
 import {
   BookOpen, CalendarDays, Compass, History, Layers, LayoutDashboard, ListChecks, LogOut, Map, Menu, RefreshCw,
@@ -25,8 +27,8 @@ const NAV: { group: string; items: NavItem[] }[] = [
     { to: "/discover", label: "Discover", icon: Compass },
   ] },
   { group: "Productivity", items: [
-    { to: "/planner", label: "Planner", icon: CalendarDays, soon: true },
-    { to: "/focus", label: "Focus Timer", icon: Timer, soon: true },
+    { to: "/planner", label: "Planner", icon: CalendarDays },
+    { to: "/focus", label: "Focus Timer", icon: Timer },
   ] },
   { group: "Community", items: [
     { to: "/friends", label: "Friends", icon: Users, badge: "friends" },
@@ -160,6 +162,18 @@ function SearchBox() {
   );
 }
 
+/** Shows the running Pomodoro in the top bar on every page except the timer itself. */
+function MiniTimer() {
+  const f = useFocus();
+  const { pathname } = useLocation();
+  if (!f.active || pathname === "/focus") return null;
+  return (
+    <Link to="/focus" className={clsx("flex h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold tabular-nums", f.mode === "focus" ? "border-primary/30 bg-primary-container text-primary" : "border-easy/30 bg-easy/10 text-easy")} aria-label="Open focus timer">
+      <Timer className="size-4" />{mmss(f.remainingMs)}{!f.running && <span className="text-xs font-normal">paused</span>}
+    </Link>
+  );
+}
+
 export function AppLayout({ allowGuest = false }: { allowGuest?: boolean }) {
   const { data: user, isLoading } = useMe();
   const location = useLocation();
@@ -195,7 +209,9 @@ export function AppLayout({ allowGuest = false }: { allowGuest?: boolean }) {
         <button className="btn-ghost h-9 px-2 lg:hidden" onClick={() => setMobileNav(true)} aria-label="Open menu"><Menu className="size-5" /></button>
         <SearchBox />
         <div className="ml-auto flex items-center gap-2">
+          <MiniTimer />
           <SyncButton />
+          <RemindersBell />
           <UserMenu />
         </div>
       </header>

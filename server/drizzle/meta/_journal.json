@@ -29,6 +29,13 @@
       "when": 1796468066776,
       "tag": "0003_social",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796481590869,
+      "tag": "0004_planning",
+      "breakpoints": true
     }
   ]
 }

@@ -19,6 +19,9 @@ import { SkillMapPage } from "./pages/SkillMap";
 import { SheetDetailPage, SheetsPage } from "./pages/Sheets";
 import { DiscoverPage } from "./pages/Discover";
 import { Spinner } from "./components/ui";
+import { FocusProvider } from "./components/FocusTimer";
+import { PlannerPage } from "./pages/Planner";
+import { FocusPage } from "./pages/Focus";
 
 // Charts are heavy; load the dashboard bundle separately.
 const DashboardPage = lazy(() => import("./pages/Dashboard").then((m) => ({ default: m.DashboardPage })));
@@ -59,6 +62,8 @@ const router = createBrowserRouter([
       { path: "/sheets", element: <SheetsPage /> },
       { path: "/sheets/:id", element: <SheetDetailPage /> },
       { path: "/discover", element: <DiscoverPage /> },
+      { path: "/planner", element: <PlannerPage /> },
+      { path: "/focus", element: <FocusPage /> },
       { path: "/leaderboard", element: <LeaderboardPage /> },
       { path: "/connect", element: <ConnectPage /> },
       { path: "/settings", element: <SettingsPage /> },
@@ -70,7 +75,9 @@ const router = createBrowserRouter([
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
+      <FocusProvider>
+        <RouterProvider router={router} />
+      </FocusProvider>
     </QueryClientProvider>
   </StrictMode>,
 );

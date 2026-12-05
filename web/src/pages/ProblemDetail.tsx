@@ -1,14 +1,15 @@
 import { clsx } from "clsx";
-import { AlertTriangle, ArrowLeft, BookOpenCheck, CalendarClock, Layers, PlayCircle, Search as SearchIcon, Check, ChevronRight, Cloud, CloudOff, ExternalLink, Lightbulb, Loader2, Mic, MicOff, Plus, Sparkles, Star, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, BookOpenCheck, CalendarClock, Layers, PlayCircle, Search as SearchIcon, Check, ChevronRight, Cloud, CloudOff, ExternalLink, Lightbulb, Loader2, Mic, MicOff, Plus, Sparkles, Star, Timer, CalendarPlus, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { DifficultyBadge, EmptyState, Modal, Skeleton } from "../components/ui";
-import { keys, useInvalidateProgress, useProblem, useProblemLearning, useScheduleRevision } from "../hooks/queries";
+import { keys, useInvalidatePlanning, useInvalidateProgress, useProblem, useProblemLearning, useScheduleRevision } from "../hooks/queries";
 import { cleanTranscript, useVoice } from "../hooks/useVoice";
 import { api, errorMessage, type ProblemDetail, type ProblemStatus, type StructuredNote } from "../lib/api";
 import { formatDate, intervalLabel, MISTAKE_PRESETS, problemLabel, relativeDay, statusLabel } from "../lib/format";
 import { Markdown } from "../lib/markdown";
+import { localDay } from "../lib/dates";
 
 type FieldKey = keyof StructuredNote | "notes";
 type SaveState = "saved" | "dirty" | "saving" | "error";
@@ -227,6 +228,30 @@ function Section({ title, icon, children, action }: { title: string; icon?: Reac
 
 const LANGUAGES = ["Python", "Java", "C++", "JavaScript", "TypeScript", "Go", "C#", "Kotlin", "Swift", "Rust", "C", "SQL"];
 
+function PlanButtons({ p }: { p: ProblemDetail }) {
+  const invalidate = useInvalidatePlanning();
+  const [state, setState] = useState<"idle" | "busy" | "added" | "error">("idle");
+  const label = problemLabel(p.problem);
+  const addToday = async () => {
+    setState("busy");
+    try {
+      await api.post("/plan", { date: localDay(), kind: "PROBLEM", title: p.problem.title, ...(/^[a-z0-9-]+$/.test(p.problem.slug) ? { problemSlug: p.problem.slug } : {}) });
+      invalidate();
+      setState("added");
+    } catch {
+      setState("error");
+    }
+  };
+  return (
+    <>
+      <Link to={`/focus?problem=${p.id}&label=${encodeURIComponent(label)}`} className="btn-secondary h-9 px-3 text-[13px]"><Timer className="size-4" /> Focus</Link>
+      <button className="btn-secondary h-9 px-3 text-[13px]" disabled={state === "busy" || state === "added"} onClick={() => void addToday()}>
+        {state === "added" ? <><Check className="size-4 text-easy" /> In today's plan</> : <><CalendarPlus className="size-4" /> {state === "error" ? "Retry add to plan" : "Add to today"}</>}
+      </button>
+    </>
+  );
+}
+
 function RevisionPanel({ p }: { p: ProblemDetail }) {
   const navigate = useNavigate();
   const sched = useScheduleRevision();
@@ -376,6 +401,7 @@ function Editor({ p }: { p: ProblemDetail }) {
               <select className="input h-9 w-auto pr-8 text-[13px]" value={p.status} aria-label="Status" onChange={(e) => void patch({ status: e.target.value as ProblemStatus })}>
                 {(Object.keys(statusLabel) as ProblemStatus[]).map((s) => <option key={s} value={s}>{statusLabel[s]}</option>)}
               </select>
+              <PlanButtons p={p} />
               <span className="ml-auto text-xs text-muted">{p.solvedAt ? `Solved ${formatDate(p.solvedAt)}` : "Solve date unknown"}</span>
             </div>
             <div className="mt-5 border-t border-line pt-4">
