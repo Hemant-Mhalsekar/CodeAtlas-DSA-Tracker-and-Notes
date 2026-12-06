@@ -20,6 +20,7 @@ export const reviewRatingEnum = pgEnum("review_rating", ["HARD", "OK", "EASY"]);
 export const planKindEnum = pgEnum("plan_kind", ["PROBLEM", "TOPIC", "REVISION", "CUSTOM"]);
 export const goalKindEnum = pgEnum("goal_kind", ["TOTAL", "EASY", "MEDIUM", "HARD", "TOPIC"]);
 export const shareModeEnum = pgEnum("share_mode", ["PRIVATE", "FRIENDS", "PUBLIC"]);
+export const mockStatusEnum = pgEnum("mock_status", ["ACTIVE", "FINISHED"]);
 export const memberStatusEnum = pgEnum("challenge_member_status", ["INVITED", "JOINED", "DECLINED"]);
 
 /** The structured note template. Every field is optional markdown/plain text. */
@@ -209,6 +210,26 @@ export const challengeMembers = pgTable("challenge_members", {
   createdAt: createdAt(),
   respondedAt: timestamp("responded_at", { withTimezone: true }),
 }, (t) => [uniqueIndex("challenge_members_pair_idx").on(t.challengeId, t.userId), index("challenge_members_user_idx").on(t.userId, t.status)]);
+
+// Mock interviews: a timed set of problems, then a self-review. Problems live inline (jsonb);
+// outcome PENDING until marked, doneAtSec = seconds from the start when it was marked.
+export type MockOutcome = "PENDING" | "SOLVED" | "PARTIAL" | "UNSOLVED";
+export interface MockProblem { slug: string; title: string; difficulty: "EASY" | "MEDIUM" | "HARD"; topic: string; outcome: MockOutcome; doneAtSec: number | null; notes: string }
+export interface MockRatings { problemSolving: number; communication: number; code: number; complexity: number }
+export const mockInterviews = pgTable("mock_interviews", {
+  id: id(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  status: mockStatusEnum("status").notNull().default("ACTIVE"),
+  minutes: integer("minutes").notNull(),
+  level: text("level").notNull(),
+  topics: text("topics").array().notNull().default([]),
+  problems: jsonb("problems").$type<MockProblem[]>().notNull(),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+  ratings: jsonb("ratings").$type<MockRatings>(),
+  reflection: text("reflection"),
+  score: integer("score"),
+}, (t) => [index("mock_interviews_user_idx").on(t.userId, t.startedAt)]);
 
 export type User = typeof users.$inferSelect;
 export type Problem = typeof problems.$inferSelect;
