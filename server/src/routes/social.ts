@@ -98,7 +98,13 @@ socialRouter.get("/users/:username", optionalAuth, async (req, res) => {
         .orderBy(desc(userProblems.solvedAt)).limit(8)
       : Promise.resolve(null),
   ]);
-  res.json({ user: { ...userCard(u), createdAt: u.createdAt }, relation: rel, summary: summaries.get(u.id), heatmap, topTags, recent });
+  // Notes this viewer may read: public ones, plus friends-only ones for friends (and the owner).
+  const modes: ("PUBLIC" | "FRIENDS")[] = rel.status === "self" || rel.status === "friends" ? ["PUBLIC", "FRIENDS"] : ["PUBLIC"];
+  const sharedNotes = await db.select({ token: userProblems.shareToken, mode: userProblems.shareMode, title: problems.title, frontendId: problems.frontendId, difficulty: problems.difficulty, updatedAt: userProblems.updatedAt })
+    .from(userProblems).innerJoin(problems, eq(problems.id, userProblems.problemId))
+    .where(and(eq(userProblems.userId, u.id), inArray(userProblems.shareMode, modes), sql`(${userProblems.note} <> '{}'::jsonb or coalesce(${userProblems.notes}, '') <> '')`))
+    .orderBy(desc(userProblems.updatedAt)).limit(20);
+  res.json({ user: { ...userCard(u), createdAt: u.createdAt }, relation: rel, summary: summaries.get(u.id), heatmap, topTags, recent, sharedNotes });
 });
 
 // Everything below needs a logged-in user.

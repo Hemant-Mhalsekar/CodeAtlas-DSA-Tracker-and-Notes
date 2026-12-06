@@ -19,6 +19,7 @@ export const friendStatusEnum = pgEnum("friend_status", ["PENDING", "ACCEPTED", 
 export const reviewRatingEnum = pgEnum("review_rating", ["HARD", "OK", "EASY"]);
 export const planKindEnum = pgEnum("plan_kind", ["PROBLEM", "TOPIC", "REVISION", "CUSTOM"]);
 export const goalKindEnum = pgEnum("goal_kind", ["TOTAL", "EASY", "MEDIUM", "HARD", "TOPIC"]);
+export const shareModeEnum = pgEnum("share_mode", ["PRIVATE", "FRIENDS", "PUBLIC"]);
 export const memberStatusEnum = pgEnum("challenge_member_status", ["INVITED", "JOINED", "DECLINED"]);
 
 /** The structured note template. Every field is optional markdown/plain text. */
@@ -91,6 +92,10 @@ export const userProblems = pgTable("user_problems", {
   nextReviewAt: timestamp("next_review_at", { withTimezone: true }),
   lastReviewedAt: timestamp("last_reviewed_at", { withTimezone: true }),
   reviewCount: integer("review_count").notNull().default(0),
+  // Sharing: PRIVATE by default. The token makes a stable link (/n/<token>) once shared.
+  shareMode: shareModeEnum("share_mode").notNull().default("PRIVATE"),
+  shareToken: text("share_token").unique(),
+  sharedAt: timestamp("shared_at", { withTimezone: true }),
   createdAt: createdAt(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 }, (t) => [

@@ -88,6 +88,23 @@ export function ProfilePage() {
           )}
         </section>
       </div>
+
+      {data.sharedNotes.length > 0 && (
+        <section className="card p-6">
+          <h2 className="text-lg font-semibold">Shared notes</h2>
+          <ul className="mt-3 grid grid-cols-1 gap-x-8 sm:grid-cols-2">
+            {data.sharedNotes.map((n) => (
+              <li key={n.token} className="border-b border-line last:border-0 sm:[&:nth-last-child(2):nth-child(odd)]:border-0">
+                <Link to={`/n/${n.token}`} className="flex items-center gap-3 py-2.5 hover:text-primary">
+                  <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{problemLabel(n)}</span>
+                  {n.mode === "FRIENDS" && <span className="text-[11px] text-muted">friends</span>}
+                  <DifficultyBadge value={n.difficulty} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

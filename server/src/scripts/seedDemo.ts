@@ -194,5 +194,14 @@ await db.insert(challengeMembers).values([{ challengeId: c2.id, userId: rahul, s
 const [c3] = await db.insert(challenges).values({ creatorId: priya, title: "Arrays week", kind: "EASY", target: 3, startsAt: new Date(now - 21 * day), endsAt: new Date(now - 14 * day) }).returning();
 await db.insert(challengeMembers).values([{ challengeId: c3.id, userId: priya, status: "JOINED" }, { challengeId: c3.id, userId: user.id, status: "JOINED" }]);
 
+// Shared notes: Hemant's Two Sum is public; Priya shares hers with friends.
+const twoSum = (await db.query.problems.findFirst({ where: eq(problems.slug, "two-sum") }))!;
+await db.update(userProblems).set({ shareMode: "PUBLIC", shareToken: "demoTwoSumNote", sharedAt: new Date(now - 2 * day) })
+  .where(and(eq(userProblems.userId, user.id), eq(userProblems.problemId, twoSum.id)));
+await db.insert(userProblems).values({
+  userId: priya, problemId: twoSum.id, solvedAt: new Date(now - 3 * day), shareMode: "FRIENDS", shareToken: "demoPriyaTwoSum", sharedAt: new Date(now - day),
+  note: { approach: "One pass with a hash map: for each number, check whether `target - num` was already seen, otherwise store `num → index`.", timeComplexity: "O(n)", spaceComplexity: "O(n)", insights: "- Check before inserting, so an element never pairs with itself." },
+}).onConflictDoUpdate({ target: [userProblems.userId, userProblems.problemId], set: { shareMode: "FRIENDS", shareToken: "demoPriyaTwoSum", note: { approach: "One pass with a hash map: for each number, check whether `target - num` was already seen, otherwise store `num → index`.", timeComplexity: "O(n)", spaceComplexity: "O(n)", insights: "- Check before inserting, so an element never pairs with itself." } } });
+
 console.log(`Seeded ${email} / password123 (+ ${FRIENDS.length} demo friends)`);
 await pool.end();

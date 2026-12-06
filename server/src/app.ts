@@ -16,6 +16,7 @@ import { learnRouter } from "./routes/learn.js";
 import { planningRouter } from "./routes/planning.js";
 import { insightsRouter } from "./routes/insights.js";
 import { challengesRouter } from "./routes/challenges.js";
+import { sharedRouter } from "./routes/shared.js";
 
 export function createApp() {
   const app = express();
@@ -38,6 +39,7 @@ export function createApp() {
   app.use("/api/revision", revisionRouter);
   app.use("/api/learn", learnRouter);
   app.use("/api/challenges", challengesRouter);
+  app.use("/api/shared", sharedRouter);
   app.use("/api", insightsRouter);
   // socialRouter first: it serves public profiles to logged-out visitors before requiring auth.
   app.use("/api", socialRouter);

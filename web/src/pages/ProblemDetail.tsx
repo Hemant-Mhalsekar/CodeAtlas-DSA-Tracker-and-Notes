@@ -1,12 +1,12 @@
 import { clsx } from "clsx";
-import { AlertTriangle, ArrowLeft, BookOpenCheck, CalendarClock, Layers, PlayCircle, Search as SearchIcon, Check, ChevronRight, Cloud, CloudOff, ExternalLink, Lightbulb, Loader2, Mic, MicOff, Plus, Sparkles, Star, Timer, CalendarPlus, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, BookOpenCheck, CalendarClock, Layers, PlayCircle, Search as SearchIcon, Check, ChevronRight, Cloud, CloudOff, ExternalLink, Lightbulb, Loader2, Mic, MicOff, Plus, Sparkles, Star, Timer, CalendarPlus, X, Lock, Users, Globe, Copy } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { DifficultyBadge, EmptyState, Modal, Skeleton } from "../components/ui";
-import { keys, useInvalidatePlanning, useInvalidateProgress, useProblem, useProblemLearning, useScheduleRevision } from "../hooks/queries";
+import { Avatar, DifficultyBadge, EmptyState, Modal, Skeleton } from "../components/ui";
+import { keys, useFriendNotes, useInvalidatePlanning, useInvalidateProgress, useProblem, useProblemLearning, useScheduleRevision } from "../hooks/queries";
 import { cleanTranscript, useVoice } from "../hooks/useVoice";
-import { api, errorMessage, type ProblemDetail, type ProblemStatus, type StructuredNote } from "../lib/api";
+import { api, errorMessage, type ProblemDetail, type ProblemStatus, type ShareMode, type StructuredNote } from "../lib/api";
 import { formatDate, intervalLabel, MISTAKE_PRESETS, problemLabel, relativeDay, statusLabel } from "../lib/format";
 import { Markdown } from "../lib/markdown";
 import { localDay } from "../lib/dates";
@@ -252,6 +252,97 @@ function PlanButtons({ p }: { p: ProblemDetail }) {
   );
 }
 
+const SHARE_OPTIONS = [
+  { mode: "PRIVATE" as const, icon: Lock, label: "Private", body: "Only you can see these notes." },
+  { mode: "FRIENDS" as const, icon: Users, label: "Friends", body: "Your friends can read them, here and from the link." },
+  { mode: "PUBLIC" as const, icon: Globe, label: "Anyone with the link", body: "Read-only; also listed on your public profile." },
+];
+
+function ShareButton({ p }: { p: ProblemDetail }) {
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const link = p.shareToken ? `${window.location.origin}/n/${p.shareToken}` : "";
+  const setMode = async (mode: ShareMode) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const { data } = await api.put<ProblemDetail>(`/problems/${p.id}/share`, { mode });
+      qc.setQueryData(keys.problem(p.id), (old: ProblemDetail | undefined) => (old ? { ...old, shareMode: data.shareMode, shareToken: data.shareToken } : old));
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // clipboard blocked; the link is visible to copy by hand
+    }
+  };
+  const Icon = SHARE_OPTIONS.find((o) => o.mode === p.shareMode)!.icon;
+  return (
+    <>
+      <button className={clsx("btn-secondary h-9 px-3 text-[13px]", p.shareMode !== "PRIVATE" && "border-primary/40 text-primary")} onClick={() => setOpen(true)}>
+        <Icon className="size-4" /> {p.shareMode === "PRIVATE" ? "Share" : "Shared"}
+      </button>
+      <Modal open={open} onClose={() => setOpen(false)} title="Share your notes" footer={<button className="btn-primary" onClick={() => setOpen(false)}>Done</button>}>
+        <div className="space-y-2" role="radiogroup" aria-label="Who can see these notes">
+          {SHARE_OPTIONS.map((o) => (
+            <button key={o.mode} role="radio" aria-checked={p.shareMode === o.mode} disabled={busy} onClick={() => void setMode(o.mode)}
+              className={clsx("flex w-full items-start gap-3 rounded-xl border p-3 text-left", p.shareMode === o.mode ? "border-primary bg-primary-container/50" : "border-line hover:border-primary/50")}>
+              <o.icon className={clsx("mt-0.5 size-4", p.shareMode === o.mode ? "text-primary" : "text-ink-2")} />
+              <span className="min-w-0 flex-1"><span className="block text-[13px] font-semibold">{o.label}</span><span className="block text-xs text-ink-2">{o.body}</span></span>
+              {p.shareMode === o.mode && <Check className="size-4 text-primary" />}
+            </button>
+          ))}
+        </div>
+        {p.shareMode !== "PRIVATE" && link && (
+          <div className="mt-4">
+            <p className="label">Link</p>
+            <div className="flex gap-2">
+              <input className="input text-[13px]" readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Share link" />
+              <button className="btn-secondary shrink-0" onClick={() => void copy()}>{copied ? <><Check className="size-4 text-easy" /> Copied</> : <><Copy className="size-4" /> Copy</>}</button>
+            </div>
+            <p className="mt-2 text-xs text-ink-2">{p.shareMode === "FRIENDS" ? "People need to be your friends and logged in to open it." : "Anyone with the link can read it, no account needed."} Your revision history stays private.</p>
+          </div>
+        )}
+        {error && <p className="mt-3 text-[13px] text-hard">{error}</p>}
+      </Modal>
+    </>
+  );
+}
+
+function FriendNotesPanel({ id }: { id: string }) {
+  const { data } = useFriendNotes(id);
+  if (!data?.length) return null;
+  return (
+    <section className="card p-5">
+      <h2 className="flex items-center gap-2 font-semibold"><Users className="size-4 text-primary" /> Friends' notes</h2>
+      <ul className="mt-3 space-y-3">
+        {data.map((n) => (
+          <li key={n.token}>
+            <Link to={`/n/${n.token}`} className="block rounded-xl border border-line p-3 hover:border-primary/50">
+              <div className="flex items-center gap-2">
+                <Avatar name={n.author.displayName ?? n.author.username} src={n.author.avatarUrl} size={24} />
+                <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{n.author.displayName ?? n.author.username}</span>
+                {n.complexity && <span className="shrink-0 font-mono text-[11px] text-ink-2">{n.complexity}</span>}
+              </div>
+              {n.excerpt && <p className="mt-1.5 line-clamp-2 text-xs text-ink-2">{n.excerpt}</p>}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function RevisionPanel({ p }: { p: ProblemDetail }) {
   const navigate = useNavigate();
   const sched = useScheduleRevision();
@@ -402,6 +493,7 @@ function Editor({ p }: { p: ProblemDetail }) {
                 {(Object.keys(statusLabel) as ProblemStatus[]).map((s) => <option key={s} value={s}>{statusLabel[s]}</option>)}
               </select>
               <PlanButtons p={p} />
+              <ShareButton p={p} />
               <span className="ml-auto text-xs text-muted">{p.solvedAt ? `Solved ${formatDate(p.solvedAt)}` : "Solve date unknown"}</span>
             </div>
             <div className="mt-5 border-t border-line pt-4">
@@ -509,7 +601,7 @@ function Editor({ p }: { p: ProblemDetail }) {
         </div>
 
         <aside className="space-y-6 lg:col-span-4">
-          <div className="space-y-6 lg:sticky lg:top-32"><RevisionPanel p={p} /><LearnPanel p={p} /></div>
+          <div className="space-y-6 lg:sticky lg:top-32"><RevisionPanel p={p} /><FriendNotesPanel id={p.id} /><LearnPanel p={p} /></div>
         </aside>
       </div>
       <AiComingSoon open={aiOpen} onClose={() => setAiOpen(false)} />
