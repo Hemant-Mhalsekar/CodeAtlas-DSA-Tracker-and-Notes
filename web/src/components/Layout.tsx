@@ -2,7 +2,7 @@ import { mmss, useFocus } from "./FocusTimer";
 import { RemindersBell } from "./Reminders";
 import { clsx } from "clsx";
 import {
-  BookOpen, CalendarDays, Compass, FileBarChart, History, Medal, Layers, LayoutDashboard, ListChecks, LogOut, Map, Menu, RefreshCw,
+  BookOpen, CalendarDays, Compass, FileBarChart, History, Medal, Mic, Layers, LayoutDashboard, ListChecks, LogOut, Map, Menu, RefreshCw,
   Search, Settings, Swords, Timer, Trophy, UserRound, Users, X, type LucideIcon,
 } from "lucide-react";
 import { useState, type FormEvent } from "react";
@@ -29,6 +29,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
   { group: "Productivity", items: [
     { to: "/planner", label: "Planner", icon: CalendarDays },
     { to: "/focus", label: "Focus Timer", icon: Timer },
+    { to: "/mock", label: "Mock Interview", icon: Mic },
     { to: "/report", label: "Weekly Report", icon: FileBarChart },
   ] },
   { group: "Community", items: [

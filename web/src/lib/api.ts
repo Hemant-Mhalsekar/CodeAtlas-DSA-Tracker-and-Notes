@@ -374,3 +374,35 @@ export interface Challenge {
   recent: { username: string; displayName: string | null; me: boolean; title: string; frontendId: string | null; difficulty: Difficulty; solvedAt: string }[];
 }
 export interface ChallengesResponse { invites: Challenge[]; active: Challenge[]; finished: Challenge[] }
+
+// ---- Mock interviews ----
+
+export type MockOutcome = "PENDING" | "SOLVED" | "PARTIAL" | "UNSOLVED";
+export type MockLevel = "EASY_MEDIUM" | "MEDIUM" | "MEDIUM_HARD" | "HARD";
+export interface MockRatings { problemSolving: number; communication: number; code: number; complexity: number }
+export interface Mock {
+  id: string;
+  status: "ACTIVE" | "FINISHED";
+  minutes: number;
+  level: MockLevel;
+  topics: string[];
+  topicNames: string[];
+  problems: { slug: string; title: string; difficulty: Difficulty; topic: string; outcome: MockOutcome; doneAtSec: number | null; notes: string; url: string }[];
+  startedAt: string;
+  endsAt: string;
+  finishedAt: string | null;
+  ratings: MockRatings | null;
+  reflection: string | null;
+  score: number | null;
+  usedSec: number | null;
+}
+export interface MocksResponse {
+  active: Mock | null;
+  history: Mock[];
+  stats: {
+    count: number; avgScore: number | null; bestScore: number | null;
+    trend: { id: string; date: string; score: number }[];
+    byDifficulty: { difficulty: Difficulty; attempted: number; solved: number; avgSolveSec: number | null }[];
+    weakTopics: { topic: string; missed: number; total: number }[];
+  };
+}

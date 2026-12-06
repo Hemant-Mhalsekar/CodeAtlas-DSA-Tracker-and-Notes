@@ -28,6 +28,8 @@ import { SharedNotePage } from "./pages/SharedNote";
 
 // Charts are heavy; load the dashboard bundle separately.
 const ContestsPage = lazy(() => import("./pages/Contests").then((m) => ({ default: m.ContestsPage })));
+const MockPage = lazy(() => import("./pages/Mock").then((m) => ({ default: m.MockPage })));
+const MockResultPage = lazy(() => import("./pages/Mock").then((m) => ({ default: m.MockResultPage })));
 const DashboardPage = lazy(() => import("./pages/Dashboard").then((m) => ({ default: m.DashboardPage })));
 
 const queryClient = new QueryClient({
@@ -69,6 +71,8 @@ const router = createBrowserRouter([
       { path: "/planner", element: <PlannerPage /> },
       { path: "/focus", element: <FocusPage /> },
       { path: "/challenges", element: <ChallengesPage /> },
+      { path: "/mock", element: <Suspense fallback={<div className="grid min-h-[50vh] place-items-center text-primary"><Spinner className="size-6" /></div>}><MockPage /></Suspense> },
+      { path: "/mock/:id", element: <Suspense fallback={<div className="grid min-h-[50vh] place-items-center text-primary"><Spinner className="size-6" /></div>}><MockResultPage /></Suspense> },
       { path: "/report", element: <ReportPage /> },
       { path: "/contests", element: <Suspense fallback={<div className="grid min-h-[50vh] place-items-center text-primary"><Spinner className="size-6" /></div>}><ContestsPage /></Suspense> },
       { path: "/leaderboard", element: <LeaderboardPage /> },

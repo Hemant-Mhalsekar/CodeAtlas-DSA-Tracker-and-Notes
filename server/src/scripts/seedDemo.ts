@@ -6,7 +6,7 @@
 import bcrypt from "bcryptjs";
 import { and, eq } from "drizzle-orm";
 import { db, pool } from "../db/index.js";
-import { challengeMembers, challenges, focusSessions, friendships, goals, leetcodeSnapshots, planItems, problems, reviews, userProblems, users, type Difficulty, type StructuredNote } from "../db/schema.js";
+import { challengeMembers, challenges, focusSessions, mockInterviews, friendships, goals, leetcodeSnapshots, planItems, problems, reviews, userProblems, users, type Difficulty, type StructuredNote } from "../db/schema.js";
 
 const SAMPLE: [string, string, string, Difficulty, string[]][] = [
   ["1", "two-sum", "Two Sum", "EASY", ["Array", "Hash Table"]],
@@ -202,6 +202,26 @@ await db.insert(userProblems).values({
   userId: priya, problemId: twoSum.id, solvedAt: new Date(now - 3 * day), shareMode: "FRIENDS", shareToken: "demoPriyaTwoSum", sharedAt: new Date(now - day),
   note: { approach: "One pass with a hash map: for each number, check whether `target - num` was already seen, otherwise store `num → index`.", timeComplexity: "O(n)", spaceComplexity: "O(n)", insights: "- Check before inserting, so an element never pairs with itself." },
 }).onConflictDoUpdate({ target: [userProblems.userId, userProblems.problemId], set: { shareMode: "FRIENDS", shareToken: "demoPriyaTwoSum", note: { approach: "One pass with a hash map: for each number, check whether `target - num` was already seen, otherwise store `num → index`.", timeComplexity: "O(n)", spaceComplexity: "O(n)", insights: "- Check before inserting, so an element never pairs with itself." } } });
+
+// Past mock interviews with an improving score.
+const MOCKS: [number, string, number, [string, string, "EASY" | "MEDIUM" | "HARD", string, "SOLVED" | "PARTIAL" | "UNSOLVED", number][], [number, number, number, number], string][] = [
+  [26, "MEDIUM", 45, [["coin-change", "Coin Change", "MEDIUM", "1-D Dynamic Programming", "UNSOLVED", 2700]], [2, 3, 2, 2], "Froze on the DP state. Practise defining dp[i] out loud first."],
+  [21, "EASY_MEDIUM", 60, [["valid-anagram", "Valid Anagram", "EASY", "Arrays & Hashing", "SOLVED", 540], ["course-schedule", "Course Schedule", "MEDIUM", "Graphs", "PARTIAL", 3300]], [3, 3, 3, 3], "Got the graph idea late; cycle detection code was messy."],
+  [16, "MEDIUM", 45, [["number-of-islands", "Number of Islands", "MEDIUM", "Graphs", "SOLVED", 1500]], [4, 3, 4, 3], ""],
+  [11, "MEDIUM_HARD", 75, [["house-robber-ii", "House Robber II", "MEDIUM", "1-D Dynamic Programming", "SOLVED", 1260], ["word-ladder", "Word Ladder", "HARD", "Graphs", "PARTIAL", 4200]], [4, 4, 3, 4], "BFS was right, ran out of time on the neighbour generation."],
+  [6, "EASY_MEDIUM", 60, [["climbing-stairs", "Climbing Stairs", "EASY", "1-D Dynamic Programming", "SOLVED", 420], ["rotting-oranges", "Rotting Oranges", "MEDIUM", "Graphs", "SOLVED", 1980]], [4, 4, 4, 4], "Much calmer. Talked through the multi-source BFS before coding."],
+  [2, "MEDIUM", 45, [["longest-palindromic-substring", "Longest Palindromic Substring", "MEDIUM", "2-D Dynamic Programming", "SOLVED", 1680]], [5, 4, 4, 5], ""],
+];
+for (const [ago, level, minutes, list, [ps, cm, cd, cx], reflection] of MOCKS) {
+  const startedAt = new Date(now - ago * day - 5 * 3600e3);
+  const probs = list.map(([slug, title, difficulty, topic, outcome, doneAtSec]) => ({ slug, title, difficulty, topic, outcome, doneAtSec, notes: "" }));
+  const outcomeScore = probs.reduce((s2, p2) => s2 + (p2.outcome === "SOLVED" ? 1 : p2.outcome === "PARTIAL" ? 0.5 : 0), 0) / probs.length;
+  await db.insert(mockInterviews).values({
+    userId: user.id, status: "FINISHED", minutes, level, problems: probs, startedAt, finishedAt: new Date(startedAt.getTime() + Math.max(...probs.map((p2) => p2.doneAtSec)) * 1000 + 120e3),
+    ratings: { problemSolving: ps, communication: cm, code: cd, complexity: cx }, reflection: reflection || null,
+    score: Math.round(outcomeScore * 60 + ((ps + cm + cd + cx) / 20) * 40),
+  });
+}
 
 console.log(`Seeded ${email} / password123 (+ ${FRIENDS.length} demo friends)`);
 await pool.end();
