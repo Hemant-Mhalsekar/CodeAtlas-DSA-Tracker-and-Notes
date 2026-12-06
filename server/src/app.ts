@@ -18,6 +18,7 @@ import { insightsRouter } from "./routes/insights.js";
 import { challengesRouter } from "./routes/challenges.js";
 import { sharedRouter } from "./routes/shared.js";
 import { mocksRouter } from "./routes/mocks.js";
+import { notificationsRouter } from "./routes/notifications.js";
 
 export function createApp() {
   const app = express();
@@ -42,6 +43,7 @@ export function createApp() {
   app.use("/api/challenges", challengesRouter);
   app.use("/api/shared", sharedRouter);
   app.use("/api/mocks", mocksRouter);
+  app.use("/api/notifications", notificationsRouter);
   app.use("/api", insightsRouter);
   // socialRouter first: it serves public profiles to logged-out visitors before requiring auth.
   app.use("/api", socialRouter);

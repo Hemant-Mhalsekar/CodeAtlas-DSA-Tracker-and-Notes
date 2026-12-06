@@ -143,6 +143,30 @@ The free Render server sleeps when nobody is using it, so a GitHub Action wakes 
 
 ---
 
+## Step 8 — Email and push reminders (optional)
+
+Users choose these in **Settings → Notifications**. Without the keys below the switches are simply greyed out.
+
+**Email (Resend, free: 3,000 emails a month, 100 a day)**
+
+1. Sign up at [resend.com](https://resend.com) and create an API key (Sending access is enough).
+2. In Render → Environment, add `RESEND_API_KEY` = that key.
+3. Sender address:
+   - To try it, leave `EMAIL_FROM` unset. It uses Resend's test sender `onboarding@resend.dev`, which **only delivers to the email you signed up to Resend with**.
+   - For real users, add a domain you own in Resend → Domains (it gives you DNS records to add), then set `EMAIL_FROM` to something like `CodeAtlas <reminders@yourdomain.com>`.
+
+**Browser push (free, no account)**
+
+1. On your computer, run `npx web-push generate-vapid-keys` and copy the two keys it prints.
+2. In Render → Environment, add `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` = `mailto:you@example.com` (your email).
+3. Never change the keys afterwards, or every existing subscription stops working.
+
+**Hourly sender**
+
+`.github/workflows/notify.yml` calls `/api/internal/send-notifications` every hour, using the same `API_URL` and `CRON_SECRET` secrets as the sync job (Step 6). Each user gets one digest a day at their chosen hour in their timezone, and only on days with something to remind them about; weekly reports go out on Mondays. Run it by hand from GitHub → Actions → Hourly reminders → Run workflow.
+
+To check everything end to end: turn the switches on in Settings, then use **Test email** / **Test push**.
+
 ## After that
 
 - **Every push to `main` redeploys both automatically.** CI runs the tests on every push and pull request.
@@ -161,4 +185,7 @@ The free Render server sleeps when nobody is using it, so a GitHub Action wakes 
 | Website loads but login says "Can't reach the server" | `web/vercel.json` points at the wrong Render address, or Render is still waking up | fix the address, or wait a minute and retry |
 | Logged in, then logged out on refresh | the site was opened on the Render address instead of Vercel | always use the Vercel address |
 | Google: `redirect_uri_mismatch` | redirect URI in Google Cloud doesn't match exactly | must be `https://<your-vercel-address>/api/auth/google/callback` |
+| Settings says "Email isn't set up on this server yet" | `RESEND_API_KEY` missing on Render | add it and let Render redeploy |
+| Test email never arrives | using `onboarding@resend.dev` and sending to a different address than your Resend account | verify a domain in Resend and set `EMAIL_FROM` |
+| Push switch is greyed out | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` missing, or the browser has no push support | add the keys; on iPhone, add the site to the Home Screen first |
 | Refreshing `/dashboard` shows a 404 | the SPA fallback is missing | keep the second rewrite in `web/vercel.json` |

@@ -406,3 +406,8 @@ export interface MocksResponse {
     weakTopics: { topic: string; missed: number; total: number }[];
   };
 }
+
+// ---- Notifications ----
+
+export interface NotificationSettings { reminderEmail: boolean; reminderPush: boolean; weeklyEmail: boolean; reminderHour: number; timezone: string; email: string }
+export interface NotificationsResponse { settings: NotificationSettings; emailAvailable: boolean; pushPublicKey: string | null; pushDevices: string[] }

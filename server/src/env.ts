@@ -16,6 +16,13 @@ const schema = z.object({
   SYNC_CRON: z.string().default("0 */6 * * *"),
   // Shared secret for the scheduled GitHub Action that wakes the server and runs the sync.
   CRON_SECRET: z.string().optional().default(""),
+  // Email via Resend (https://resend.com). Without a key, email reminders are switched off.
+  RESEND_API_KEY: z.string().trim().optional().default(""),
+  EMAIL_FROM: z.string().trim().default("CodeAtlas <onboarding@resend.dev>"),
+  // Browser push (Web Push / VAPID). Generate with: npx web-push generate-vapid-keys
+  VAPID_PUBLIC_KEY: z.string().trim().optional().default(""),
+  VAPID_PRIVATE_KEY: z.string().trim().optional().default(""),
+  VAPID_SUBJECT: z.string().trim().default("mailto:codeatlas@example.com"),
 });
 
 const parsed = schema.safeParse(process.env);
@@ -26,4 +33,6 @@ if (!parsed.success) {
 
 export const env = parsed.data;
 export const googleEnabled = Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
+export const emailEnabled = Boolean(env.RESEND_API_KEY);
+export const pushEnabled = Boolean(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY);
 export const isProd = env.NODE_ENV === "production";

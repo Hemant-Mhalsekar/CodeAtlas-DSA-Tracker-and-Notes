@@ -3,6 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { env } from "../env.js";
 import { HttpError } from "../lib/http.js";
 import { syncAllUsers } from "../jobs/cron.js";
+import { sendDueNotifications } from "../services/digest.js";
 
 export const internalRouter = Router();
 
@@ -29,4 +30,10 @@ internalRouter.post("/sync-all", (req, res) => {
       running = false;
     });
   res.status(202).json({ started: true });
+});
+
+/** Called hourly by a scheduled GitHub Action: sends daily digests and Monday weekly reports that are due. */
+internalRouter.post("/send-notifications", async (req, res) => {
+  if (!authorized(req.headers.authorization)) throw new HttpError(401, "Not allowed.", "unauthorized");
+  res.json(await sendDueNotifications());
 });
