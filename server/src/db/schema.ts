@@ -57,6 +57,15 @@ export const users = pgTable("users", {
   interviewDate: text("interview_date"),
   interviewTitle: text("interview_title"),
   interviewFocus: text("interview_focus").array().notNull().default([]),
+  // Notifications: a daily digest (email and/or browser push) at reminderHour in the user's
+  // timezone, and a weekly report email on Mondays. last*Date (local YYYY-MM-DD) prevents repeats.
+  reminderEmail: boolean("reminder_email").notNull().default(false),
+  reminderPush: boolean("reminder_push").notNull().default(false),
+  weeklyEmail: boolean("weekly_email").notNull().default(false),
+  reminderHour: integer("reminder_hour").notNull().default(19),
+  timezone: text("timezone").notNull().default("UTC"),
+  lastDigestDate: text("last_digest_date"),
+  lastWeeklyDate: text("last_weekly_date"),
   verifyToken: text("verify_token"),
   verifyExpiresAt: timestamp("verify_expires_at", { withTimezone: true }),
   createdAt: createdAt(),
@@ -230,6 +239,17 @@ export const mockInterviews = pgTable("mock_interviews", {
   reflection: text("reflection"),
   score: integer("score"),
 }, (t) => [index("mock_interviews_user_idx").on(t.userId, t.startedAt)]);
+
+// Browser push subscriptions (one per device/browser).
+export const pushSubscriptions = pgTable("push_subscriptions", {
+  id: id(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  endpoint: text("endpoint").notNull().unique(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  userAgent: text("user_agent"),
+  createdAt: createdAt(),
+}, (t) => [index("push_subscriptions_user_idx").on(t.userId)]);
 
 export type User = typeof users.$inferSelect;
 export type Problem = typeof problems.$inferSelect;

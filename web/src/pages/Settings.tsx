@@ -8,6 +8,7 @@ import { keys, useInvalidateProgress, useLeetCodeStatus, useMe } from "../hooks/
 import { Avatar, Spinner } from "../components/ui";
 import { ConnectPage } from "./Connect";
 import { ExtensionCard } from "../components/ExtensionCard";
+import { NotificationSettings } from "../components/NotificationSettings";
 
 function Toggle({ checked, onChange, label, hint }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint: string }) {
   return (
@@ -58,6 +59,7 @@ export function SettingsPage() {
   // Arriving from a fresh extension install: jump to the extension section.
   useEffect(() => {
     if (params.get("extension")) document.getElementById("extension")?.scrollIntoView({ behavior: "smooth" });
+    else if (window.location.hash === "#notifications") setTimeout(() => document.getElementById("notifications")?.scrollIntoView({ behavior: "smooth" }), 300);
   }, [params]);
 
   const unlink = useMutation({
@@ -93,6 +95,7 @@ export function SettingsPage() {
       </section>
 
       <ProfileSettings />
+      <NotificationSettings />
 
       <section>
         <div className="mb-3 flex items-center justify-between">

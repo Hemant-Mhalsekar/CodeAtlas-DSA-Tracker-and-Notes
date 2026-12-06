@@ -1,0 +1,29 @@
+name: Hourly reminders
+
+# Sends the daily reminder digests (email/push) and Monday weekly report emails that are due.
+# Each user gets theirs once a day at their chosen hour in their own timezone; running hourly
+# (and catching up if a run is late) covers every timezone.
+# Uses the same repository secrets as the sync job: API_URL and CRON_SECRET.
+
+on:
+  schedule:
+    - cron: "5 * * * *"
+  workflow_dispatch:
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send due notifications
+        env:
+          API_URL: ${{ secrets.API_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$API_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "API_URL or CRON_SECRET secret not set; skipping."
+            exit 0
+          fi
+          # The first request may take up to a minute while the server wakes up.
+          curl --fail --silent --show-error --retry 3 --retry-delay 20 --max-time 180 \
+            -X POST "$API_URL/api/internal/send-notifications" \
+            -H "Authorization: Bearer $CRON_SECRET"
