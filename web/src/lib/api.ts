@@ -101,6 +101,7 @@ export interface PublicProfile {
   heatmap: { date: string; count: number }[];
   topTags: { tag: string; count: number }[];
   recent: { title: string; frontendId: string | null; difficulty: Difficulty; solvedAt: string }[] | null;
+  sharedNotes: { token: string; mode: ShareMode; title: string; frontendId: string | null; difficulty: Difficulty; updatedAt: string }[];
 }
 
 export type ReviewRating = "HARD" | "OK" | "EASY";
@@ -118,6 +119,8 @@ export interface StructuredNote {
 }
 
 export interface ProblemItem {
+  shareMode: ShareMode;
+  shareToken: string | null;
   id: string;
   /** null for imported problems LeetCode gave no date for */
   solvedAt: string | null;
@@ -144,6 +147,24 @@ export interface ProblemItem {
     source: "LEETCODE" | "MANUAL" | "OTHER";
   };
 }
+
+export type ShareMode = "PRIVATE" | "FRIENDS" | "PUBLIC";
+export interface SharedNote {
+  token: string;
+  mode: Exclude<ShareMode, "PRIVATE">;
+  note: StructuredNote;
+  notes: string | null;
+  patterns: string[];
+  mistakes: string[];
+  solvedAt: string | null;
+  updatedAt: string;
+  sharedAt: string | null;
+  problem: ProblemItem["problem"];
+  author: UserCard;
+  isOwner: boolean;
+  myProblemId: string | null;
+}
+export interface FriendNote { token: string; updatedAt: string; author: UserCard; excerpt: string; complexity: string | null }
 
 export interface ProblemDetail extends ProblemItem {
   reviews: { id: string; rating: ReviewRating; intervalDays: number; reviewedAt: string }[];

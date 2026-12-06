@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { Router } from "express";
 import { and, arrayContains, asc, desc, eq, ilike, isNotNull, lte, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
@@ -28,6 +29,8 @@ export const problemSelection = {
   lastReviewedAt: userProblems.lastReviewedAt,
   reviewCount: userProblems.reviewCount,
   updatedAt: userProblems.updatedAt,
+  shareMode: userProblems.shareMode,
+  shareToken: userProblems.shareToken,
   problem: {
     id: problems.id,
     slug: problems.slug,
@@ -232,6 +235,20 @@ problemsRouter.patch("/:id", async (req, res) => {
   if (Object.keys(set).length) {
     await db.update(userProblems).set(set).where(and(eq(userProblems.id, id), eq(userProblems.userId, user.id)));
   }
+  res.json(await loadOwned(user.id, id));
+});
+
+problemsRouter.put("/:id/share", async (req, res) => {
+  const user = currentUser(req);
+  const id = String(req.params.id);
+  const { mode } = z.object({ mode: z.enum(["PRIVATE", "FRIENDS", "PUBLIC"]) }).parse(req.body);
+  const current = await loadOwned(user.id, id);
+  const set: Partial<typeof userProblems.$inferInsert> = { shareMode: mode };
+  if (mode !== "PRIVATE") {
+    if (!current.shareToken) set.shareToken = randomBytes(9).toString("base64url");
+    if (current.shareMode === "PRIVATE") set.sharedAt = new Date();
+  }
+  await db.update(userProblems).set(set).where(and(eq(userProblems.id, id), eq(userProblems.userId, user.id)));
   res.json(await loadOwned(user.id, id));
 });
 

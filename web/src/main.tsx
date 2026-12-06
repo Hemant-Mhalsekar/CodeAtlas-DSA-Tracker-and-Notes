@@ -24,6 +24,7 @@ import { PlannerPage } from "./pages/Planner";
 import { FocusPage } from "./pages/Focus";
 import { ReportPage } from "./pages/Report";
 import { ChallengesPage } from "./pages/Challenges";
+import { SharedNotePage } from "./pages/SharedNote";
 
 // Charts are heavy; load the dashboard bundle separately.
 const ContestsPage = lazy(() => import("./pages/Contests").then((m) => ({ default: m.ContestsPage })));
@@ -50,7 +51,7 @@ const router = createBrowserRouter([
   { path: "/signup", element: <SignupPage /> },
   { path: "/revision/session", element: <RevisionSessionPage /> },
   // Public profiles open without logging in (shared links), inside the app shell when logged in.
-  { element: <AppLayout allowGuest />, children: [{ path: "/u/:username", element: <ProfilePage /> }] },
+  { element: <AppLayout allowGuest />, children: [{ path: "/u/:username", element: <ProfilePage /> }, { path: "/n/:token", element: <SharedNotePage /> }] },
   {
     element: <AppLayout />,
     children: [

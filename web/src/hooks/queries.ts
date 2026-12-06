@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type ChallengesResponse, type Contests, type WeeklyReport, type FocusStats, type Goal, type PlanItem, type PlanSuggestion, type Reminder, type Discover, type ProblemLearning, type SheetDetail, type SheetSummary, type SkillMap, type ActivityItem, type FriendsResponse, type Leaderboard, type PublicProfile, type Dashboard, type LeetCodeStatus, type ProblemDetail, type ProblemItem, type ProblemList, type ReviewRating, type RevisionQueue, type User } from "../lib/api";
+import { api, type FriendNote, type SharedNote, type ChallengesResponse, type Contests, type WeeklyReport, type FocusStats, type Goal, type PlanItem, type PlanSuggestion, type Reminder, type Discover, type ProblemLearning, type SheetDetail, type SheetSummary, type SkillMap, type ActivityItem, type FriendsResponse, type Leaderboard, type PublicProfile, type Dashboard, type LeetCodeStatus, type ProblemDetail, type ProblemItem, type ProblemList, type ReviewRating, type RevisionQueue, type User } from "../lib/api";
 
 export const keys = {
   me: ["me"] as const,
@@ -217,3 +217,10 @@ export function useChallengeAction() {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["challenges"] }); qc.invalidateQueries({ queryKey: ["reminders"] }); },
   });
 }
+
+// ---- Shared notes ----
+
+export const useSharedNote = (token: string) =>
+  useQuery({ queryKey: ["shared-note", token], queryFn: async () => (await api.get<SharedNote>(`/shared/${token}`)).data, retry: false });
+export const useFriendNotes = (userProblemId: string) =>
+  useQuery({ queryKey: ["friend-notes", userProblemId], queryFn: async () => (await api.get<{ notes: FriendNote[] }>(`/shared/for/${userProblemId}`)).data.notes });
