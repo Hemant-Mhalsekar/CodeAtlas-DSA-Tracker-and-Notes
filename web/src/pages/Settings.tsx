@@ -9,6 +9,7 @@ import { Avatar, Spinner } from "../components/ui";
 import { ConnectPage } from "./Connect";
 import { ExtensionCard } from "../components/ExtensionCard";
 import { NotificationSettings } from "../components/NotificationSettings";
+import { AccountSecurity } from "../components/AccountSecurity";
 
 function Toggle({ checked, onChange, label, hint }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint: string }) {
   return (
@@ -114,6 +115,7 @@ export function SettingsPage() {
       <section id="extension">
         <ExtensionCard showConnections />
       </section>
+      <AccountSecurity user={user} />
     </div>
   );
 }

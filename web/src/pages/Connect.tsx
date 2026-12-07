@@ -119,7 +119,7 @@ export function ConnectPage({ embedded = false }: { embedded?: boolean }) {
                   <CopyButton text={token} />
                 </div>
               ) : (
-                <div className="mt-4"><Alert tone="info">Your code expired. <button className="font-medium underline" onClick={() => link.mutate(user!.leetcodeUsername!)}>Get a new code</button></Alert></div>
+                <div className="mt-4"><Alert tone="info">{token ? "Your code expired." : "Linked through the Chrome extension, which can't prove ownership by itself."} <button className="font-medium underline" onClick={() => link.mutate(user!.leetcodeUsername!)}>{token ? "Get a new code" : "Get your code"}</button></Alert></div>
               )}
               {verify.error && <div className="mt-3"><Alert>{errorMessage(verify.error)}</Alert></div>}
               <button className="btn-primary mt-4" onClick={() => verify.mutate()} disabled={verify.isPending || !token || tokenExpired}>

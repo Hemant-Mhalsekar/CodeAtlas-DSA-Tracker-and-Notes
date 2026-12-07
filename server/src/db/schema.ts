@@ -68,6 +68,8 @@ export const users = pgTable("users", {
   lastWeeklyDate: text("last_weekly_date"),
   // Demo sandboxes (Try the demo): sample accounts deleted after demoExpiresAt.
   isDemo: boolean("is_demo").notNull().default(false),
+  // Bumped by "Log out everywhere": sessions signed with an older version stop working.
+  sessionVersion: integer("session_version").notNull().default(0),
   demoExpiresAt: timestamp("demo_expires_at", { withTimezone: true }),
   verifyToken: text("verify_token"),
   verifyExpiresAt: timestamp("verify_expires_at", { withTimezone: true }),
@@ -85,6 +87,8 @@ export const problems = pgTable("problems", {
   url: text("url"),
   source: sourceEnum("source").notNull().default("LEETCODE"),
   createdAt: createdAt(),
+  // LeetCode problems first seen through a user import carry user-supplied titles until checked against LeetCode.
+  needsCheck: boolean("needs_check").notNull().default(false),
 });
 
 // One user's relationship with one problem: notes, status, revision schedule.

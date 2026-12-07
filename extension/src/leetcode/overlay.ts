@@ -58,7 +58,8 @@ export class Overlay {
     document.getElementById("codeatlas-overlay")?.remove();
     this.host = document.createElement("div");
     this.host.id = "codeatlas-overlay";
-    this.root = this.host.attachShadow({ mode: "open" });
+    // Closed, so LeetCode's page scripts can't reach into the note box.
+    this.root = this.host.attachShadow({ mode: "closed" });
     document.documentElement.appendChild(this.host);
     document.addEventListener("keydown", this.onKey, true);
     this.render(`<div class="msg">Saving to CodeAtlas…</div>`, "Accepted");

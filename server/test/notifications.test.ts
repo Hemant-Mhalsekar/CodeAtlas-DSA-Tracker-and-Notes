@@ -49,14 +49,14 @@ describe("notification settings and push devices", () => {
     expect(saved).toMatchObject({ reminderEmail: true, weeklyEmail: true, reminderHour: 8, timezone: "Asia/Kolkata" });
 
     await a.post("/api/notifications/test").send({ channel: "push" }).expect(400); // no device yet
-    await a.post("/api/notifications/push/subscribe").send({ endpoint: "https://push.example/abc", keys: { p256dh: "k", auth: "a" } }).expect(201);
-    expect((await a.get("/api/notifications")).body).toMatchObject({ settings: { reminderPush: true }, pushDevices: ["https://push.example/abc"] });
+    await a.post("/api/notifications/push/subscribe").send({ endpoint: "https://fcm.googleapis.com/fcm/send/abc", keys: { p256dh: "k", auth: "a" } }).expect(201);
+    expect((await a.get("/api/notifications")).body).toMatchObject({ settings: { reminderPush: true }, pushDevices: ["https://fcm.googleapis.com/fcm/send/abc"] });
     await a.post("/api/notifications/test").send({ channel: "push" }).expect(200);
     expect(pushes[0].m.title).toBe("Notifications are working");
     await a.post("/api/notifications/test").send({ channel: "email" }).expect(200);
     expect(mail[0]).toMatchObject({ to: "alice@example.com", subject: "Notifications are working" });
 
-    await a.post("/api/notifications/push/unsubscribe").send({ endpoint: "https://push.example/abc" }).expect(200);
+    await a.post("/api/notifications/push/unsubscribe").send({ endpoint: "https://fcm.googleapis.com/fcm/send/abc" }).expect(200);
     expect((await a.get("/api/notifications")).body.settings.reminderPush).toBe(false);
   });
 
@@ -82,9 +82,9 @@ describe("scheduled sending", () => {
   it("sends one digest per local day at the user's hour, and the weekly email on Monday", async () => {
     const a = await signedInAgent("alice");
     await a.put("/api/notifications").send({ reminderEmail: true, weeklyEmail: true, reminderHour: 9, timezone: "Asia/Kolkata" }).expect(200);
-    await a.post("/api/notifications/push/subscribe").send({ endpoint: "https://push.example/a1", keys: { p256dh: "k", auth: "a" } }).expect(201);
-    await a.post("/api/notifications/push/subscribe").send({ endpoint: "https://push.example/dead", keys: { p256dh: "k", auth: "a" } }).expect(201);
-    gone.add("https://push.example/dead");
+    await a.post("/api/notifications/push/subscribe").send({ endpoint: "https://fcm.googleapis.com/fcm/send/a1", keys: { p256dh: "k", auth: "a" } }).expect(201);
+    await a.post("/api/notifications/push/subscribe").send({ endpoint: "https://fcm.googleapis.com/fcm/send/dead", keys: { p256dh: "k", auth: "a" } }).expect(201);
+    gone.add("https://fcm.googleapis.com/fcm/send/dead");
     await dueRevision("alice");
     const b = await signedInAgent("bob"); // nothing enabled
     void b;
@@ -99,8 +99,8 @@ describe("scheduled sending", () => {
     expect(mail.map((m) => m.subject)).toEqual(["1 problem due for revision", "Your CodeAtlas week: 0 solved"]);
     expect(mail[0].html).toContain("/revision/session");
     expect(mail[0].headers?.["List-Unsubscribe"]).toContain("/api/notifications/unsubscribe");
-    expect(pushes.map((p) => p.to)).toEqual(["https://push.example/a1"]);
-    expect((await a.get("/api/notifications")).body.pushDevices).toEqual(["https://push.example/a1"]); // dead one removed
+    expect(pushes.map((p) => p.to)).toEqual(["https://fcm.googleapis.com/fcm/send/a1"]);
+    expect((await a.get("/api/notifications")).body.pushDevices).toEqual(["https://fcm.googleapis.com/fcm/send/a1"]); // dead one removed
 
     // Later the same day: nothing more
     await sendDueNotifications(new Date("2026-12-07T10:00:00Z"));

@@ -3,6 +3,7 @@
 //   npm run watch -w extension            rebuild on change
 //   npm run zip -w extension              build + codeatlas-extension.zip for the Chrome Web Store
 // Set CODEATLAS_URL to point the extension at another CodeAtlas site (default: the live site).
+// localhost is only trusted in watch mode or with CODEATLAS_DEV=1, never in a release build.
 import * as esbuild from "esbuild";
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
@@ -13,7 +14,8 @@ const pkg = JSON.parse(await readFile(new URL("./package.json", import.meta.url)
 
 const SITE_URL = (process.env.CODEATLAS_URL ?? "https://codeatlas-dsa-tracker-and-notes.vercel.app").replace(/\/+$/, "");
 const DEV_URL = "http://localhost:5173";
-const sites = [...new Set([SITE_URL, DEV_URL])];
+const dev = watch || process.env.CODEATLAS_DEV === "1";
+const sites = [...new Set(dev ? [SITE_URL, DEV_URL] : [SITE_URL])];
 
 await rm("dist", { recursive: true, force: true });
 await mkdir("dist", { recursive: true });
@@ -61,7 +63,7 @@ if (watch) {
   // Content scripts can't be ES modules; build them as IIFE.
   await esbuild.build({ ...options, entryPoints: { background: "src/background.ts", popup: "src/popup.ts" } });
   await esbuild.build({ ...options, format: "iife", entryPoints: { leetcode: "src/leetcode.ts", bridge: "src/bridge.ts" } });
-  console.log(`Built CodeAtlas extension v${pkg.version} → dist/  (site: ${SITE_URL})`);
+  console.log(`Built CodeAtlas extension v${pkg.version} → dist/  (sites: ${sites.join(", ")})`);
   if (zip) {
     await rm("codeatlas-extension.zip", { force: true });
     execFileSync("zip", ["-qr", "../codeatlas-extension.zip", "."], { cwd: "dist" });

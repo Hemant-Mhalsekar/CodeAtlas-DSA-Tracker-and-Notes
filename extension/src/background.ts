@@ -110,7 +110,17 @@ function senderSite(sender: chrome.runtime.MessageSender): string | null {
   return origin && ALLOWED_SITES.includes(origin) ? origin : null;
 }
 
+/** The popup (or another page of this extension). Content scripts report the web page's URL instead. */
+const fromPopup = (sender: chrome.runtime.MessageSender) =>
+  sender.id === chrome.runtime.id && (sender.url ?? "").startsWith(`chrome-extension://${chrome.runtime.id}/`);
+/** Our content script on leetcode.com. */
+const fromLeetCode = (sender: chrome.runtime.MessageSender) =>
+  sender.id === chrome.runtime.id && sender.tab !== undefined && (sender.origin ?? (sender.url ? new URL(sender.url).origin : "")) === "https://leetcode.com";
+
 async function handle(msg: Message, sender: chrome.runtime.MessageSender): Promise<Reply> {
+  // Each message may only come from the part of the extension that sends it.
+  if (msg.type.startsWith("POPUP_") && !fromPopup(sender)) return { ok: false, error: "Not allowed." };
+  if (msg.type.startsWith("LC_") && !fromLeetCode(sender)) return { ok: false, error: "Not allowed." };
   switch (msg.type) {
     case "BRIDGE_PING": {
       if (!senderSite(sender)) return { ok: false, error: "Not allowed." };

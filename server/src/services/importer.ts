@@ -1,6 +1,10 @@
 import { and, eq, ne, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { problems, userProblems, users, type Difficulty, type User } from "../db/schema.js";
+import { NEETCODE } from "./learn.js";
+import { cleanText } from "./problems.js";
+
+const NC_BY_SLUG = new Map(NEETCODE.map((p) => [p.slug, p]));
 import { HttpError } from "../lib/http.js";
 
 export interface SolvedInput {
@@ -13,9 +17,9 @@ export interface SolvedInput {
 }
 
 /**
- * The extension reads the LeetCode account signed in to the user's browser. Link that account if
- * the user has none, and treat the browser session as proof of ownership.
- * Note: a token holder could in theory send any username; leaderboards should keep that in mind.
+ * The extension reads the LeetCode account signed in to the user's browser and links it if the user
+ * has none. That username arrives from the client, so it's never treated as proof of ownership:
+ * verification only happens through the profile-code check on the website.
  */
 export async function claimLeetCodeAccount(user: User, leetcodeUsername: string, relink = false): Promise<User> {
   const sameAccount = user.leetcodeUsername?.toLowerCase() === leetcodeUsername.toLowerCase();
@@ -31,10 +35,12 @@ export async function claimLeetCodeAccount(user: User, leetcodeUsername: string,
   });
   if (owner) throw new HttpError(409, "Another CodeAtlas account has already verified this LeetCode username.", "leetcode_taken");
 
-  if (sameAccount && user.leetcodeVerified && user.leetcodeUsername === leetcodeUsername) return user;
+  if (sameAccount) return user;
+  // The username comes from the browser, which we can't trust: link it, but only the profile-code check
+  // on the website marks it verified (verified usernames are what public leaderboards and profiles show).
   const [updated] = await db
     .update(users)
-    .set({ leetcodeUsername, leetcodeVerified: true, verifyToken: null, verifyExpiresAt: null })
+    .set({ leetcodeUsername, leetcodeVerified: false, verifyToken: null, verifyExpiresAt: null })
     .where(eq(users.id, user.id))
     .returning();
   return updated;
@@ -60,15 +66,20 @@ export async function upsertSolves(userId: string, items: SolvedInput[]) {
       const chunk = list.slice(i, i + 500);
       await tx
         .insert(problems)
-        .values(chunk.map((p) => ({
-          slug: p.slug,
-          frontendId: p.frontendId ?? null,
-          title: p.title,
-          difficulty: p.difficulty,
-          tags: p.tags ?? [],
-          url: `https://leetcode.com/problems/${p.slug}/`,
-          source: "LEETCODE" as const,
-        })))
+        .values(chunk.map((p) => {
+          // NeetCode's list is trusted; anything else is the user's word until checked against LeetCode.
+          const nc = NC_BY_SLUG.get(p.slug);
+          return {
+            slug: p.slug,
+            frontendId: p.frontendId ? cleanText(String(p.frontendId), 10) : null,
+            title: nc?.title ?? (cleanText(p.title) || p.slug),
+            difficulty: nc?.difficulty ?? p.difficulty,
+            tags: (p.tags ?? []).map((t) => cleanText(t, 60)).filter(Boolean).slice(0, 20),
+            url: `https://leetcode.com/problems/${p.slug}/`,
+            source: "LEETCODE" as const,
+            needsCheck: true,
+          };
+        }))
         .onConflictDoUpdate({
           target: problems.slug,
           set: {

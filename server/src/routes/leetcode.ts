@@ -1,4 +1,6 @@
 import { Router } from "express";
+import rateLimit from "express-rate-limit";
+import { env } from "../env.js";
 import { denyDemo } from "../lib/demo.js";
 import { randomBytes } from "node:crypto";
 import { and, eq, ne } from "drizzle-orm";
@@ -13,6 +15,17 @@ import { syncUser } from "../services/sync.js";
 
 export const leetcodeRouter = Router();
 leetcodeRouter.use(requireAuth);
+
+// Linking and verifying call LeetCode for us; keep each account to a sensible number of tries.
+const lookupLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 15,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  skip: () => env.NODE_ENV === "test",
+  keyGenerator: (req) => `user:${req.user?.id ?? "anon"}`,
+  message: { error: "Too many tries. Wait a few minutes and try again.", code: "rate_limited" },
+});
 
 const TOKEN_TTL_MS = 30 * 60 * 1000;
 const MIN_SYNC_GAP_MS = 60 * 1000;
@@ -43,7 +56,7 @@ const linkSchema = z.object({
 });
 
 /** Link (or re-link) a LeetCode username and get a fresh verification code. */
-leetcodeRouter.post("/link", async (req, res) => {
+leetcodeRouter.post("/link", lookupLimiter, async (req, res) => {
   denyDemo(currentUser(req), "Linking LeetCode");
   const user = currentUser(req);
   const { username } = linkSchema.parse(req.body);
@@ -83,7 +96,7 @@ leetcodeRouter.post("/link", async (req, res) => {
 });
 
 /** Checks the user's LeetCode profile summary ("About me") for the verification code. */
-leetcodeRouter.post("/verify", async (req, res) => {
+leetcodeRouter.post("/verify", lookupLimiter, async (req, res) => {
   denyDemo(currentUser(req), "Verifying LeetCode");
   const user = currentUser(req);
   if (!user.leetcodeUsername) throw badRequest("Link your LeetCode username first.", "not_linked");

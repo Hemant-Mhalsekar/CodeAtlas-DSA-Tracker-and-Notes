@@ -15,21 +15,23 @@ const cookieOptions: CookieOptions = {
   maxAge: MAX_AGE_MS,
 };
 
-export function signSession(userId: string): string {
-  return jwt.sign({ sub: userId }, env.JWT_SECRET, { expiresIn: "30d" });
+/** `v` is the user's session version: "Log out everywhere" bumps it, which invalidates older sessions. */
+export function signSession(userId: string, version = 0): string {
+  return jwt.sign({ sub: userId, v: version }, env.JWT_SECRET, { algorithm: "HS256", expiresIn: "30d" });
 }
 
-export function verifySession(token: string): string | null {
+export function verifySession(token: string): { userId: string; version: number } | null {
   try {
-    const payload = jwt.verify(token, env.JWT_SECRET);
-    return typeof payload === "object" && typeof payload.sub === "string" ? payload.sub : null;
+    const payload = jwt.verify(token, env.JWT_SECRET, { algorithms: ["HS256"] });
+    if (typeof payload !== "object" || typeof payload.sub !== "string") return null;
+    return { userId: payload.sub, version: typeof payload.v === "number" ? payload.v : 0 };
   } catch {
     return null;
   }
 }
 
-export function setSessionCookie(res: Response, userId: string) {
-  res.cookie(AUTH_COOKIE, signSession(userId), cookieOptions);
+export function setSessionCookie(res: Response, user: { id: string; sessionVersion: number }) {
+  res.cookie(AUTH_COOKIE, signSession(user.id, user.sessionVersion), cookieOptions);
 }
 
 export function clearSessionCookie(res: Response) {

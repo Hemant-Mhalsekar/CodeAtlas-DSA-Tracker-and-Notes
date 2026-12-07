@@ -14,6 +14,17 @@ import { buildReminders } from "../services/reminders.js";
 
 export const notificationsRouter = Router();
 
+// Push services used by Chrome/Edge/Android (FCM), Firefox (Mozilla), Safari/iOS (Apple) and Windows (WNS).
+const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /^android\.googleapis\.com$/, /^updates\.push\.services\.mozilla\.com$/, /^([a-z0-9-]+\.)*push\.apple\.com$/, /^([a-z0-9-]+\.)*notify\.windows\.com$/];
+export function isPushServiceUrl(value: string) {
+  try {
+    const u = new URL(value);
+    return u.protocol === "https:" && !u.port && !u.username && !u.password && PUSH_HOSTS.some((h) => h.test(u.hostname));
+  } catch {
+    return false;
+  }
+}
+
 const settingsOf = (u: typeof users.$inferSelect) => ({
   reminderEmail: u.reminderEmail, reminderPush: u.reminderPush, weeklyEmail: u.weeklyEmail, reminderHour: u.reminderHour, timezone: u.timezone, email: u.email,
 });
@@ -67,7 +78,11 @@ notificationsRouter.put("/", async (req, res) => {
 
 notificationsRouter.post("/push/subscribe", async (req, res) => {
   const user = currentUser(req);
-  const sub = z.object({ endpoint: z.string().url().max(2000), keys: z.object({ p256dh: z.string().min(1).max(200), auth: z.string().min(1).max(100) }) }).parse(req.body);
+  const sub = z.object({
+    // Only real browser push services: the server sends requests to this address, so arbitrary URLs could reach internal hosts.
+    endpoint: z.string().max(2000).refine(isPushServiceUrl, "That isn't a browser push service address."),
+    keys: z.object({ p256dh: z.string().min(1).max(200), auth: z.string().min(1).max(100) }),
+  }).parse(req.body);
   await db.insert(pushSubscriptions).values({ userId: user.id, endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth, userAgent: req.get("user-agent")?.slice(0, 200) ?? null })
     .onConflictDoUpdate({ target: pushSubscriptions.endpoint, set: { userId: user.id, p256dh: sub.keys.p256dh, auth: sub.keys.auth } });
   await db.update(users).set({ reminderPush: true }).where(eq(users.id, user.id));
