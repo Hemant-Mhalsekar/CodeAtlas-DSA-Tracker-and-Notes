@@ -190,7 +190,10 @@ function render() {
     ${problemSection()}
     ${todaySection()}
     ${importSection(s)}
-    <label class="setting"><input type="checkbox" id="show-button" ${settings.showButton ? "checked" : ""}/> Show the CodeAtlas button on LeetCode problems</label>
+    <div class="settings">
+      <label class="setting"><input type="checkbox" id="show-button" ${settings.showButton ? "checked" : ""}/> Show the CodeAtlas button on LeetCode problems</label>
+      <label class="setting"><input type="checkbox" id="save-code" ${settings.saveCode ? "checked" : ""}/> Save my accepted code to the note</label>
+    </div>
     <div class="footer">
       ${ext(site("/dashboard"), "Open CodeAtlas")}
       <span class="muted small">v${esc(s.version)}</span>
@@ -269,8 +272,8 @@ root.addEventListener("click", async (e) => {
 
 root.addEventListener("change", async (e) => {
   const t = e.target as HTMLInputElement;
-  if (t.id === "show-button") {
-    settings = { ...settings, showButton: t.checked };
+  if (t.id === "show-button" || t.id === "save-code") {
+    settings = { ...settings, [t.id === "show-button" ? "showButton" : "saveCode"]: t.checked };
     await chrome.storage.local.set({ settings });
   }
 });

@@ -228,11 +228,17 @@ async function handle(msg: Message, sender: chrome.runtime.MessageSender): Promi
     case "LC_IMPORT_CHUNK":
       return ok(await api("/extension/import", { method: "POST", body: JSON.stringify({ leetcodeUsername: msg.leetcodeUsername, problems: msg.problems, relink: msg.relink }) }));
     case "LC_CAPTURE":
-      return ok(await api("/extension/submission", { method: "POST", body: JSON.stringify({ leetcodeUsername: msg.leetcodeUsername, ...msg.problem }) }));
+      return ok(await api("/extension/submission", {
+        method: "POST",
+        body: JSON.stringify({ leetcodeUsername: msg.leetcodeUsername, ...msg.problem, ...(msg.code ? { code: msg.code.code.slice(0, 50_000), codeLanguage: msg.code.language } : {}) }),
+      }));
     case "LC_SAVE_NOTE":
       return ok(await api(`/problems/${encodeURIComponent(msg.id)}`, {
         method: "PATCH",
-        body: JSON.stringify({ notes: msg.update.notes || null, status: msg.update.status, patterns: msg.update.patterns.slice(0, 20) }),
+        body: JSON.stringify({
+          notes: msg.update.notes || null, status: msg.update.status, patterns: msg.update.patterns.slice(0, 20),
+          ...(msg.update.code ? { note: { code: msg.update.code.code.slice(0, 50_000), codeLanguage: msg.update.code.language ?? "" } } : {}),
+        }),
       }));
     default:
       return { ok: false, error: "Unknown message." };

@@ -1,3 +1,4 @@
+import { companyProblem } from "../services/companies.js";
 import { Router } from "express";
 import { and, desc, eq, gte, isNotNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -47,8 +48,9 @@ planningRouter.post("/plan", async (req, res) => {
   if (input.problemSlug) {
     const nc = NC.get(input.problemSlug);
     const known = nc ? null : await db.query.problems.findFirst({ where: eq(problems.slug, input.problemSlug) });
-    title ??= nc?.title ?? known?.title;
-    difficulty = nc?.difficulty ?? known?.difficulty ?? null;
+    const listed = nc || known ? null : companyProblem(input.problemSlug);
+    title ??= nc?.title ?? known?.title ?? listed?.title;
+    difficulty = nc?.difficulty ?? known?.difficulty ?? listed?.difficulty ?? null;
     topic ??= nc?.pattern ?? known?.tags[0] ?? null;
   }
   if (input.kind === "REVISION") title ??= "Revision queue";

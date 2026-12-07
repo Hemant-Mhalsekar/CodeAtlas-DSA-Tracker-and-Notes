@@ -161,8 +161,18 @@ export async function getSolvedProblems(onProgress: Progress): Promise<{ problem
 
 // ---------- Dates: earliest accepted submission per problem ----------
 
+interface Submission {
+  slug: string;
+  accepted: boolean;
+  timestamp: number | null;
+  id?: string;
+  lang?: string;
+  /** Only the REST endpoint includes code. */
+  code?: string;
+}
+
 interface SubmissionPage {
-  submissions: { slug: string; accepted: boolean; timestamp: number | null }[];
+  submissions: Submission[];
   hasNext: boolean;
   lastKey: string | null;
 }
@@ -174,13 +184,16 @@ async function submissionsPageRest(offset: number, lastKey: string | null): Prom
   for (let attempt = 0; ; attempt++) {
     const res = await request(`/api/submissions/?${params}`);
     const body = (await res.json().catch(() => null)) as {
-      submissions_dump?: { title_slug: string; status_display: string; timestamp: string | number }[];
+      submissions_dump?: { title_slug: string; status_display: string; timestamp: string | number; id?: number | string; lang?: string; code?: string }[];
       has_next?: boolean;
       last_key?: string;
     } | null;
     if (res.ok && Array.isArray(body?.submissions_dump)) {
       return {
-        submissions: body.submissions_dump.map((s) => ({ slug: s.title_slug, accepted: s.status_display === "Accepted", timestamp: toMillis(s.timestamp) })),
+        submissions: body.submissions_dump.map((s) => ({
+          slug: s.title_slug, accepted: s.status_display === "Accepted", timestamp: toMillis(s.timestamp),
+          id: s.id === undefined ? undefined : String(s.id), lang: s.lang, code: typeof s.code === "string" ? s.code : undefined,
+        })),
         hasNext: Boolean(body.has_next),
         lastKey: body.last_key || null,
       };
@@ -191,15 +204,15 @@ async function submissionsPageRest(offset: number, lastKey: string | null): Prom
 }
 
 async function submissionsPageGql(offset: number, lastKey: string | null): Promise<SubmissionPage> {
-  const data = await gql<{ submissionList: { hasNext: boolean; lastKey: string | null; submissions: { titleSlug: string; statusDisplay: string; timestamp: string }[] } }>(
+  const data = await gql<{ submissionList: { hasNext: boolean; lastKey: string | null; submissions: { id: string; titleSlug: string; statusDisplay: string; timestamp: string; lang: string }[] } }>(
     `query codeatlasSubmissions($offset: Int!, $limit: Int!, $lastKey: String) {
-      submissionList(offset: $offset, limit: $limit, lastKey: $lastKey) { hasNext lastKey submissions { titleSlug statusDisplay timestamp } }
+      submissionList(offset: $offset, limit: $limit, lastKey: $lastKey) { hasNext lastKey submissions { id titleSlug statusDisplay timestamp lang } }
     }`,
     { offset, limit: 20, lastKey },
   );
   const l = data.submissionList;
   return {
-    submissions: l.submissions.map((s) => ({ slug: s.titleSlug, accepted: s.statusDisplay === "Accepted", timestamp: toMillis(s.timestamp) })),
+    submissions: l.submissions.map((s) => ({ slug: s.titleSlug, accepted: s.statusDisplay === "Accepted", timestamp: toMillis(s.timestamp), id: s.id, lang: s.lang })),
     hasNext: l.hasNext,
     lastKey: l.lastKey || null,
   };
@@ -245,8 +258,28 @@ export async function findFirstAcceptedDates(
  * Your latest accepted submission of a given problem (used to confirm a live "Accepted").
  * Reads your own submission list; LeetCode's public "recent AC" list is empty for some accounts.
  */
-export async function getLatestAccepted(slug: string): Promise<{ slug: string; timestamp: number } | null> {
+export async function getLatestAccepted(slug: string): Promise<{ slug: string; timestamp: number; id?: string; lang?: string; code?: string } | null> {
   const page = await submissionsPage(0, null);
   const hit = page.submissions.find((s) => s.accepted && s.slug === slug && s.timestamp);
-  return hit ? { slug: hit.slug, timestamp: hit.timestamp! } : null;
+  return hit ? { slug: hit.slug, timestamp: hit.timestamp!, id: hit.id, lang: hit.lang, code: hit.code } : null;
+}
+
+/** LeetCode language ids → the names CodeAtlas uses for code blocks. */
+const LANGS: Record<string, string> = {
+  python: "Python", python3: "Python", pythondata: "Python", java: "Java", cpp: "C++", c: "C", csharp: "C#", javascript: "JavaScript",
+  typescript: "TypeScript", golang: "Go", go: "Go", kotlin: "Kotlin", swift: "Swift", rust: "Rust", mysql: "SQL", mssql: "SQL",
+  oraclesql: "SQL", postgresql: "SQL", ruby: "Ruby", scala: "Scala", php: "PHP", dart: "Dart",
+};
+export const languageName = (lang?: string | null) => (lang ? LANGS[lang.toLowerCase()] ?? lang : null);
+
+/** The code of one of your own submissions. */
+export async function getSubmissionCode(id: string): Promise<{ code: string; lang: string | null } | null> {
+  const n = Number(id);
+  if (!Number.isSafeInteger(n) || n <= 0) return null;
+  const data = await gql<{ submissionDetails: null | { code: string; lang: { name: string } | null } }>(
+    `query codeatlasSubmission($id: Int!) { submissionDetails(submissionId: $id) { code lang { name } } }`,
+    { id: n },
+  );
+  const d = data.submissionDetails;
+  return d?.code ? { code: d.code, lang: d.lang?.name ?? null } : null;
 }

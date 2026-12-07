@@ -21,6 +21,7 @@ CodeAtlas turns your LeetCode practice into a plan you can follow: notes, spaced
 • Never lose a solve: each new Accepted submission is saved to CodeAtlas automatically.
 • Note while it's fresh: a small box opens after Accepted for the approach, the trick or what tripped you up. Pick patterns, mark it for revision, and preview Markdown.
 • See your notes later: a CodeAtlas button on every problem page shows when you solved it, when it's due for revision, and your note.
+• Keep your solution: optionally save the code of each Accepted submission to the note (off by default).
 • Today at a glance: solves today, your streak, revisions due and today's plan, right in the popup.
 
 Free, no ads, open source: https://github.com/Hemant-Mhalsekar/CodeAtlas-DSA-Tracker-and-Notes
@@ -45,7 +46,7 @@ Not affiliated with LeetCode.
 
 **Data usage (tick these):**
 - Personally identifiable information: yes (CodeAtlas username; LeetCode username).
-- Website content: yes (titles, difficulty, tags and solve dates of the user's solved LeetCode problems; the notes they type).
+- Website content: yes (titles, difficulty, tags and solve dates of the user's solved LeetCode problems; the notes they type; and, only if the user turns on "Save my accepted code", the code of their own Accepted submissions).
 - Not collected: health, financial, authentication info (the extension never reads LeetCode passwords or cookies), personal communications, location, web history, user activity outside leetcode.com.
 
 **Certify:** data isn't sold, isn't used for unrelated purposes, isn't used for creditworthiness.

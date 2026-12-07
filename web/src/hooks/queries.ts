@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import { localDay } from "../lib/dates";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type Achievement, type DailyQuestion, type Mock, type MocksResponse, type FriendNote, type SharedNote, type ChallengesResponse, type Contests, type WeeklyReport, type FocusStats, type Goal, type PlanItem, type PlanSuggestion, type Reminder, type Discover, type ProblemLearning, type SheetDetail, type SheetSummary, type SkillMap, type ActivityItem, type FriendsResponse, type Leaderboard, type PublicProfile, type Dashboard, type LeetCodeStatus, type ProblemDetail, type ProblemItem, type ProblemList, type ReviewRating, type RevisionQueue, type User } from "../lib/api";
+import { api, type Achievement, type CompanyDetail, type CompanySource, type CompanySummary, type DailyQuestion, type Mock, type MocksResponse, type FriendNote, type SharedNote, type ChallengesResponse, type Contests, type WeeklyReport, type FocusStats, type Goal, type PlanItem, type PlanSuggestion, type Reminder, type Discover, type ProblemLearning, type SheetDetail, type SheetSummary, type SkillMap, type ActivityItem, type FriendsResponse, type Leaderboard, type PublicProfile, type Dashboard, type LeetCodeStatus, type ProblemDetail, type ProblemItem, type ProblemList, type ReviewRating, type RevisionQueue, type User } from "../lib/api";
 
 export const keys = {
   me: ["me"] as const,
@@ -79,7 +79,7 @@ export function useInvalidateProgress() {
     qc.invalidateQueries({ queryKey: ["weekly-report"] });
     qc.invalidateQueries({ queryKey: ["contests"] });
     qc.invalidateQueries({ queryKey: ["challenges"] });
-    for (const k of ["plan", "goals", "reminders", "achievements", "daily"]) qc.invalidateQueries({ queryKey: [k] });
+    for (const k of ["plan", "goals", "reminders", "achievements", "daily", "companies"]) qc.invalidateQueries({ queryKey: [k] });
   }, [qc]);
 }
 
@@ -248,3 +248,8 @@ export function useDailyQuestion() {
     staleTime: 10 * 60_000,
   });
 }
+
+export const useCompanies = () =>
+  useQuery({ queryKey: ["companies"], queryFn: async () => (await api.get<{ source: CompanySource; companies: CompanySummary[] }>("/companies")).data, staleTime: 60_000 });
+export const useCompany = (id: string) =>
+  useQuery({ queryKey: ["companies", id], queryFn: async () => (await api.get<CompanyDetail>(`/companies/${id}`, { params: { today: localDay() } })).data });

@@ -2,7 +2,7 @@
 // (the same card pops up by itself after an Accepted submission). Rendered in a closed shadow root
 // so LeetCode's styles and scripts can't reach in, and our styles can't leak out.
 import { renderMarkdown } from "../markdown";
-import { SITE_URL, STATUS_LABEL, esc, shortDate, type NoteUpdate, type ProblemEntry, type ProblemStatus } from "../shared";
+import { SITE_URL, STATUS_LABEL, esc, shortDate, type CodeSaved, type NoteUpdate, type ProblemEntry, type ProblemStatus } from "../shared";
 
 const STATUSES: ProblemStatus[] = ["SOLVED", "NEED_REVISION", "HARD_CONCEPT"];
 
@@ -78,6 +78,14 @@ textarea:focus { border-color: #6440d6; box-shadow: 0 0 0 3px rgba(100,64,214,.1
 .md-box pre code { background: none; padding: 0; color: inherit; }
 .md-box a { color: #6440d6; }
 .md-box .empty { color: #85858f; }
+.code-note { font-size: 12px; color: #008a3b; background: #f0faf4; border: 1px solid #cdeed9; border-radius: 10px; padding: 7px 10px; margin-bottom: 10px; }
+.code-note.info { color: #33343b; background: #f7f7fa; border-color: #ececf1; }
+:host(.dark) .code-note.info { color: #aeaebb; background: #1f1f27; border-color: #2a2a34; }
+.linkbtn { border: 0; background: none; padding: 0; color: #6440d6; font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; }
+:host(.dark) .code-note { color: #3ecf7a; background: #10291b; border-color: #1f4a32; }
+:host(.dark) .code-note.info { color: #33343b; background: #f7f7fa; border-color: #ececf1; }
+:host(.dark) .code-note.info { color: #aeaebb; background: #1f1f27; border-color: #2a2a34; }
+.linkbtn { color: #b9a3ff; }
 .row { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; gap: 8px; }
 .hint { color: #85858f; font-size: 11.5px; margin-top: 6px; }
 a.link { color: #6440d6; font-weight: 600; text-decoration: none; font-size: 12px; }
@@ -116,6 +124,8 @@ const PILL_LOGO = `<svg class="plogo" viewBox="0 0 32 32" aria-hidden="true"><ci
 
 export interface EditorOptions {
   kicker: string;
+  /** The accepted code and what the server did with it (only when "save my code" is on). */
+  code?: { status: Exclude<CodeSaved, null>; code: { code: string; language: string | null } };
   entry: Pick<ProblemEntry, "id" | "status" | "notes" | "patterns"> & Partial<ProblemEntry>;
   tags: string[];
   onSave(update: NoteUpdate): Promise<void>;
@@ -216,6 +226,11 @@ export class Overlay {
     this.renderCard(
       `<div class="body">
         ${meta.length ? `<div class="meta">${meta.map((m) => `<span>${m}</span>`).join("")}</div>` : ""}
+        ${opts.code ? `<div class="code-note${opts.code.status === "kept" ? " info" : ""}">${
+          opts.code.status === "kept"
+            ? `Your note already has different code. <button class="linkbtn" data-replace-code>Replace it with this solution</button>`
+            : `✓ Your ${opts.code.code.language ? esc(opts.code.code.language) + " " : ""}solution is saved in the note.`
+        }</div>` : ""}
         ${entry.approach ? `<p class="label">Your approach</p><div class="md-box approach">${renderMarkdown(entry.approach)}</div>` : ""}
         <p class="label">How did it go?</p>
         <div class="seg" role="radiogroup" aria-label="Status">
@@ -308,6 +323,12 @@ export class Overlay {
 
     const save = this.wrap.querySelector<HTMLButtonElement>(".primary")!;
     const hint = this.wrap.querySelector<HTMLElement>(".hint")!;
+    // "Replace the note's code": sent with the next save.
+    let replaceCode = false;
+    this.wrap.querySelector<HTMLButtonElement>("[data-replace-code]")?.addEventListener("click", (e) => {
+      replaceCode = true;
+      (e.currentTarget as HTMLElement).parentElement!.textContent = "✓ This solution will replace the note's code when you save.";
+    });
     // Keep LeetCode's editor shortcuts from firing while typing here.
     textarea.addEventListener("keydown", (e) => {
       e.stopPropagation();
@@ -318,7 +339,7 @@ export class Overlay {
       save.disabled = true;
       save.textContent = "Saving…";
       try {
-        await opts.onSave({ notes: textarea.value.trim(), status, patterns: [...patterns] });
+        await opts.onSave({ notes: textarea.value.trim(), status, patterns: [...patterns], ...(replaceCode && opts.code ? { code: opts.code.code } : {}) });
         save.textContent = "Saved ✓";
         hint.textContent = status === "SOLVED" ? "Saved to CodeAtlas." : "Saved. It's in your revision queue.";
         setTimeout(() => this.closeCard(), 1400);
