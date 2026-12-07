@@ -75,7 +75,7 @@ export function RevisionSessionPage() {
   const total = items?.length ?? 0;
   return (
     <div className="flex min-h-screen flex-col bg-canvas">
-      <header className="flex h-16 items-center gap-4 border-b border-line bg-white px-4 sm:px-7">
+      <header className="flex h-16 items-center gap-4 border-b border-line bg-surface px-4 sm:px-7">
         <Link to="/dashboard" className="flex items-center gap-3"><Logo compact /><span className="font-display font-semibold">Revision Session</span></Link>
         {total > 0 && !done && (
           <div className="mx-auto hidden items-center gap-3 text-xs text-ink-2 sm:flex">
@@ -137,7 +137,7 @@ export function RevisionSessionPage() {
                 <div className="mt-3 grid grid-cols-3 gap-3">
                   {RATINGS.map((r) => (
                     <button key={r.value} onClick={() => rate(r.value)} disabled={review.isPending}
-                      className={clsx("rounded-2xl border bg-white px-3 py-3 text-center transition-colors disabled:opacity-60", r.cls)}>
+                      className={clsx("rounded-2xl border bg-surface px-3 py-3 text-center transition-colors disabled:opacity-60", r.cls)}>
                       <span className="block font-display text-base font-bold">{r.label}</span>
                       <span className="block text-[11px] text-ink-2">{r.hint}</span>
                       <span className="mt-1 block text-xs font-medium">Next in {intervalLabel(current.intervals[r.value])} · {r.key}</span>

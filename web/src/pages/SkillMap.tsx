@@ -9,7 +9,7 @@ import type { SkillLevel, SkillTopic } from "../lib/api";
 const LEVEL: Record<SkillLevel, { label: string; card: string; dot: string; pill: string }> = {
   strong: { label: "Strong", card: "border-brand bg-primary-container/40", dot: "bg-brand", pill: "bg-primary-container text-on-primary-container" },
   learning: { label: "Learning", card: "border-medium/60 bg-medium-soft/40", dot: "bg-medium", pill: "bg-medium-soft text-medium" },
-  ready: { label: "Ready to start", card: "border-line-strong bg-white", dot: "bg-easy", pill: "bg-easy-soft text-easy" },
+  ready: { label: "Ready to start", card: "border-line-strong bg-surface", dot: "bg-easy", pill: "bg-easy-soft text-easy" },
   locked: { label: "Locked", card: "border-line bg-canvas text-ink-2", dot: "bg-line-strong", pill: "bg-canvas text-muted" },
 };
 const ICON: Record<SkillLevel, typeof CheckCircle2> = { strong: CheckCircle2, learning: TrendingUp, ready: Sparkles, locked: Lock };
@@ -40,7 +40,7 @@ export function SkillMapPage() {
           <h1 className="text-[28px] font-bold tracking-tight">Skill Map</h1>
           <p className="mt-1 text-ink-2">How core patterns unlock advanced topics, based on the NeetCode roadmap. Counts are out of each topic's NeetCode 150 problems.</p>
         </div>
-        <div className="flex flex-wrap gap-3 rounded-full border border-line bg-white px-4 py-2 text-xs">
+        <div className="flex flex-wrap gap-3 rounded-full border border-line bg-surface px-4 py-2 text-xs">
           {(Object.keys(LEVEL) as SkillLevel[]).map((l) => <span key={l} className="flex items-center gap-1.5"><span className={clsx("size-2.5 rounded-full", LEVEL[l].dot)} />{LEVEL[l].label}</span>)}
         </div>
       </div>

@@ -180,7 +180,7 @@ function LeetCodeBanner() {
   if (!user.leetcodeUsername) {
     return (
       <div className="card mb-6 flex flex-wrap items-center gap-4 border-brand-soft bg-primary-container/50 p-5">
-        <span className="grid size-10 place-items-center rounded-xl bg-white text-primary"><Link2 className="size-5" /></span>
+        <span className="grid size-10 place-items-center rounded-xl bg-surface text-primary"><Link2 className="size-5" /></span>
         <div className="min-w-0 flex-1">
           <p className="font-semibold">Connect your LeetCode account</p>
           <p className="text-ink-2">Bring in your solved counts, streak calendar and recent problems automatically.</p>
@@ -191,7 +191,7 @@ function LeetCodeBanner() {
   }
   if (!user.leetcodeVerified) {
     return (
-      <div className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-white px-5 py-3.5">
+      <div className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface px-5 py-3.5">
         <ShieldAlert className="size-5 text-medium" />
         <p className="flex-1 text-ink-2"><span className="font-medium text-ink">{user.leetcodeUsername}</span> isn't verified yet. Verify it to appear on leaderboards later.</p>
         <Link to="/connect" className="text-[13px] font-medium text-primary hover:underline">Verify now</Link>

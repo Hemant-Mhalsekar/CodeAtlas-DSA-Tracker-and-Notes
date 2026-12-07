@@ -54,7 +54,7 @@ export function FocusPage() {
             {MODES.map((m) => (
               <button key={m.id} role="tab" aria-selected={f.mode === m.id} disabled={f.running}
                 onClick={() => f.setMode(m.id)}
-                className={clsx("h-9 rounded-lg px-4 text-[13px] font-medium disabled:cursor-not-allowed", f.mode === m.id ? "bg-white text-primary shadow-sm" : "text-ink-2 hover:text-ink")}>
+                className={clsx("h-9 rounded-lg px-4 text-[13px] font-medium disabled:cursor-not-allowed", f.mode === m.id ? "bg-surface text-primary shadow-sm" : "text-ink-2 hover:text-ink")}>
                 {m.label} ({f.durations[m.id]}:00)
               </button>
             ))}

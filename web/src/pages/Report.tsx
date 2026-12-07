@@ -60,7 +60,7 @@ export function ReportPage() {
           <p className="mt-1 text-ink-2">How your practice went, Monday to Sunday.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center rounded-xl border border-line bg-white">
+          <div className="flex items-center rounded-xl border border-line bg-surface">
             <button className="grid size-9 place-items-center text-ink-2 hover:text-ink" onClick={() => go(addDays(start, -7))} aria-label="Previous week"><ChevronLeft className="size-4" /></button>
             <span className="min-w-36 text-center text-[13px] font-semibold">{fmtDay(start, { month: "short", day: "numeric" })} – {fmtDay(addDays(start, 6), { month: "short", day: "numeric" })}</span>
             <button className="grid size-9 place-items-center text-ink-2 hover:text-ink disabled:opacity-30" onClick={() => go(addDays(start, 7))} disabled={isCurrent} aria-label="Next week"><ChevronRight className="size-4" /></button>
@@ -74,7 +74,7 @@ export function ReportPage() {
         <div className="space-y-6"><Skeleton className="h-36" /><div className="grid grid-cols-2 gap-4 lg:grid-cols-5">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-32" />)}</div><Skeleton className="h-72" /></div>
       ) : (
         <div className={clsx("space-y-6 transition-opacity", isFetching && "opacity-70")}>
-          <section className="card border-primary/20 bg-gradient-to-br from-primary-container/60 to-white p-6">
+          <section className="card border-primary/20 bg-gradient-to-br from-primary-container/60 to-surface p-6">
             <h2 className="flex items-center gap-2 font-semibold"><Sparkles className="size-4 text-primary" /> {r.week.isCurrent ? "This week so far" : "Week in review"}</h2>
             {r.highlights.length ? (
               <ul className="stagger mt-3 grid gap-x-8 gap-y-2 md:grid-cols-2">{r.highlights.map((h) => <li key={h} className="flex gap-2 text-[14px] leading-snug"><span className="mt-2 size-1.5 shrink-0 rounded-full bg-primary" />{h}</li>)}</ul>

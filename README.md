@@ -36,6 +36,7 @@ LeetCode tells you *how many* problems you've solved. It doesn't help you rememb
 - **Plans your prep:** weekly planner, monthly goals, interview countdown, focus timer, and daily reminders by email or push.
 - **Practise under pressure:** timed mock interviews with a score history, plus LeetCode contest tracking.
 - **Better with friends:** leaderboards, challenges and shared notes.
+- **Show it off:** 28 achievements to unlock, and a live stats card for your GitHub README. Light and dark themes.
 
 ## A quick look
 

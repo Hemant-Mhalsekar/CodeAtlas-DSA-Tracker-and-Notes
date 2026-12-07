@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { Logo } from "../components/ui";
+import { ThemeToggle } from "../components/ThemeToggle";
 
 const REPO = "https://github.com/Hemant-Mhalsekar/CodeAtlas-DSA-Tracker-and-Notes";
 const UPDATED = "December 7, 2026";
@@ -18,10 +19,10 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 export function PrivacyPage() {
   return (
     <div className="min-h-screen bg-canvas">
-      <header className="border-b border-line bg-white">
+      <header className="border-b border-line bg-surface">
         <div className="mx-auto flex max-w-[760px] items-center justify-between px-5 py-4">
           <Link to="/" aria-label="CodeAtlas home"><Logo /></Link>
-          <Link to="/login" className="text-[14px] font-semibold text-primary hover:underline">Log in</Link>
+          <div className="flex items-center gap-3"><ThemeToggle /><Link to="/login" className="text-[14px] font-semibold text-primary hover:underline">Log in</Link></div>
         </div>
       </header>
       <main className="mx-auto max-w-[760px] px-5 py-12 animate-rise">

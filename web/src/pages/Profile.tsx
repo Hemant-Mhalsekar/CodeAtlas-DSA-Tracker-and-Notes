@@ -7,6 +7,7 @@ import { Avatar, DifficultyBadge, EmptyState, Skeleton } from "../components/ui"
 import { useMe, useProfile } from "../hooks/queries";
 import { errorMessage } from "../lib/api";
 import { CountUp } from "../components/Motion";
+import { EarnedBadges, MyAchievements } from "../components/Achievements";
 import { formatDate, problemLabel, timeAgo } from "../lib/format";
 
 export function ProfilePage() {
@@ -89,6 +90,8 @@ export function ProfilePage() {
           )}
         </section>
       </div>
+
+      {data.relation.status === "self" ? <MyAchievements /> : <EarnedBadges list={data.achievements ?? []} />}
 
       {data.sharedNotes.length > 0 && (
         <section className="card p-6">

@@ -36,7 +36,7 @@ export function LeaderboardPage() {
     next.set(k, v);
     setParams(next, { replace: true });
   };
-  const tab = (active: boolean) => clsx("h-9 rounded-lg px-4 text-[13px] font-medium", active ? "bg-white text-ink shadow-sm" : "text-ink-2 hover:text-ink");
+  const tab = (active: boolean) => clsx("h-9 rounded-lg px-4 text-[13px] font-medium", active ? "bg-surface text-ink shadow-sm" : "text-ink-2 hover:text-ink");
   const metric = period === "week" ? "this week" : "solved";
 
   return (
@@ -59,7 +59,7 @@ export function LeaderboardPage() {
       </div>
 
       {data && !data.eligible && (
-        <div className="mb-5 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-white px-5 py-3.5">
+        <div className="mb-5 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface px-5 py-3.5">
           <ShieldAlert className="size-5 text-medium" />
           <p className="flex-1 text-ink-2">You're not on the global board yet: it shows verified LeetCode accounts with a public profile.</p>
           <Link to="/settings" className="text-[13px] font-medium text-primary hover:underline">Check settings</Link>

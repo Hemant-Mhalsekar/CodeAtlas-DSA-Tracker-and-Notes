@@ -1,3 +1,4 @@
+import { earnedAchievements } from "../services/achievements.js";
 import { Router } from "express";
 import { and, desc, eq, gte, ilike, inArray, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -106,7 +107,8 @@ socialRouter.get("/users/:username", optionalAuth, async (req, res) => {
     .from(userProblems).innerJoin(problems, eq(problems.id, userProblems.problemId))
     .where(and(eq(userProblems.userId, u.id), inArray(userProblems.shareMode, modes), sql`(${userProblems.note} <> '{}'::jsonb or coalesce(${userProblems.notes}, '') <> '')`))
     .orderBy(desc(userProblems.updatedAt)).limit(20);
-  res.json({ user: { ...userCard(u), createdAt: u.createdAt }, relation: rel, summary: summaries.get(u.id), heatmap, topTags, recent, sharedNotes });
+  const achievements = (await earnedAchievements([u.id])).get(u.id) ?? [];
+  res.json({ user: { ...userCard(u), createdAt: u.createdAt }, relation: rel, summary: summaries.get(u.id), heatmap, topTags, recent, sharedNotes, achievements });
 });
 
 // Everything below needs a logged-in user.

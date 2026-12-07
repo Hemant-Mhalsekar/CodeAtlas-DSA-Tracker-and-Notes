@@ -65,3 +65,29 @@ a.stat:hover { background: #f1edff; }
 .setting input { accent-color: #6440d6; }
 .footer { display: flex; justify-content: space-between; align-items: center; padding: 2px 4px; }
 .footer a { font-weight: 600; text-decoration: none; }
+
+/* Dark theme, following the browser/OS setting. */
+@media (prefers-color-scheme: dark) {
+  :root { color-scheme: dark; }
+  body { color: #ececf1; background: #0f0f14; }
+  header { background: #18181e; border-color: #2a2a34; }
+  a, .link, .footer a, .kicker { color: #a78bfa; }
+  .muted, .stat span, .footer .link.quiet, .setting { color: #aeaebb; }
+  .good { color: #3ecf7a; } .bad { color: #ff6b6b; }
+  .box { background: #18181e; border-color: #2a2a34; }
+  .notice { background: #231a14; border-color: #4a2f1c; }
+  .good-box { background: #10221a; border-color: #1f4a32; }
+  .avatar { background: #262044; color: #ddd2ff; }
+  .stat, .note { background: #1f1f27; }
+  a.stat:hover { background: #262044; }
+  .stat.warn b { color: #f0a440; }
+  .stat.skel { background: linear-gradient(90deg, #1f1f27 25%, #2a2a34 50%, #1f1f27 75%); background-size: 200% 100%; }
+  .plan li a, .plan li > span:nth-child(2) { color: #ececf1; }
+  .plan li.done a, .plan li.done > span:nth-child(2) { color: #81818f; }
+  .check { border-color: #43434f; }
+  .diff.easy { color: #3ecf7a; background: #10291b; } .diff.medium { color: #f0a440; background: #2e2112; } .diff.hard { color: #ff6b6b; background: #351719; }
+  .tag { background: #262044; color: #ddd2ff; }
+  .primary { background: #7c5cf0; } .primary:hover { background: #8b6cf6; }
+  .ghost { background: #18181e; border-color: #2a2a34; color: #ececf1; }
+  .bar { background: #2a2a34; }
+}

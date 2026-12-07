@@ -196,6 +196,7 @@ export function problemSlugFromPath(path: string): string | null {
 
 /** Shown in the popup right after an update to that version. */
 export const WHATS_NEW: Record<string, string[]> = {
+  "0.2.1": ["Dark mode for the popup and the note box (follows LeetCode's theme)"],
   "0.2.0": [
     "Today at a glance: solves, streak, revisions due and your plan",
     "A CodeAtlas button on LeetCode problems shows your saved note",

@@ -9,7 +9,7 @@ import { TryDemoButton } from "../components/Demo";
 
 function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
   return (
-    <div className="grid min-h-screen bg-white lg:grid-cols-2">
+    <div className="grid min-h-screen bg-surface lg:grid-cols-2">
       <div className="flex flex-col px-6 py-8 sm:px-12">
         <Link to="/" className="self-start" aria-label="CodeAtlas home"><Logo /></Link>
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">

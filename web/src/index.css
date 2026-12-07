@@ -20,6 +20,7 @@
   --color-line: #ececf1;
   --color-line-strong: #c6c5d0;
   --color-canvas: #f7f7fa;
+  --color-surface: #ffffff;
   --color-surface-2: #f1effb;
   --color-easy: #008a3b;
   --color-easy-soft: #e6f7ed;
@@ -68,8 +69,44 @@
   --shadow-card: 0 1px 2px rgb(23 23 29 / 0.04), 0 1px 3px rgb(23 23 29 / 0.03);
 }
 
+/* `dark:` utilities follow the chosen theme (data-theme on <html>, set by /theme-init.js). */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Dark theme: the same tokens, re-pointed. Components use tokens, so most need no dark: classes. */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-primary: #8467f2;
+  --color-primary-hover: #9479f5;
+  --color-brand: #8b6cf6;
+  --color-brand-soft: #b9a3ff;
+  --color-primary-container: #262044;
+  --color-on-primary-container: #ddd2ff;
+  --color-ink: #ececf1;
+  --color-ink-2: #aeaebb;
+  --color-muted: #81818f;
+  --color-line: #2a2a34;
+  --color-line-strong: #43434f;
+  --color-canvas: #0f0f14;
+  --color-surface: #18181e;
+  --color-surface-2: #1f1c2e;
+  --color-easy: #3ecf7a;
+  --color-easy-soft: #10291b;
+  --color-medium: #f0a440;
+  --color-medium-soft: #2e2112;
+  --color-hard: #ff6b6b;
+  --color-hard-soft: #351719;
+  --color-heat-0: #24242c;
+  --color-heat-1: #33295e;
+  --color-heat-2: #4b3a99;
+  --color-heat-3: #6d52d6;
+  --color-heat-4: #a78bfa;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 0 0 1px rgb(255 255 255 / 0.02);
+}
+
 @layer base {
-  html { -webkit-font-smoothing: antialiased; }
+  html { -webkit-font-smoothing: antialiased; color-scheme: light; }
+  /* Smooth the switch between themes (not on first paint: the class is added after load). */
+  html.theme-anim, html.theme-anim * { transition: background-color .25s ease, border-color .25s ease, color .25s ease !important; }
   body { @apply bg-canvas text-ink font-sans text-sm; }
   h1, h2, h3 { @apply font-display; }
   :focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
@@ -86,7 +123,7 @@
   }
 }
 
-@utility card { @apply bg-white border border-line rounded-[var(--radius-card)] shadow-[var(--shadow-card)]; }
+@utility card { @apply bg-surface border border-line rounded-[var(--radius-card)] shadow-[var(--shadow-card)]; }
 /* Progress bar fill that grows from the left when it appears. */
 @utility bar-grow { @apply origin-left animate-grow; }
 /* Children rise in one after another (first 12 staggered, the rest together). */
@@ -105,11 +142,18 @@
   & > *:nth-child(12) { animation-delay: 440ms; }
   & > *:nth-child(n + 13) { animation-delay: 480ms; }
 }
+/* Confetti in the achievement celebration: falls and spins from where it starts. */
+.confetti { animation: confetti-fall 1.6s cubic-bezier(.2,.7,.4,1) both; }
+@keyframes confetti-fall {
+  0% { transform: translate(0, 0) rotate(0); opacity: 0; }
+  10% { opacity: 1; }
+  100% { transform: translate(var(--drift), 260px) rotate(calc(var(--rot) + 540deg)); opacity: 0; }
+}
 /* Lift on hover for clickable cards. */
 @utility lift { @apply transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_30px_-12px_rgba(64,32,160,0.25)]; }
 @utility btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 h-10 text-sm font-medium transition-[color,background-color,border-color,transform,box-shadow] duration-150 cursor-pointer active:scale-[0.97] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100; }
 @utility btn-primary { @apply btn bg-primary text-white hover:bg-primary-hover; }
-@utility btn-secondary { @apply btn bg-white border border-line text-ink hover:bg-canvas; }
+@utility btn-secondary { @apply btn bg-surface border border-line text-ink hover:bg-canvas; }
 @utility btn-ghost { @apply btn text-ink-2 hover:bg-canvas; }
-@utility input { @apply w-full h-10 rounded-xl border border-line bg-white px-3 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15; }
+@utility input { @apply w-full h-10 rounded-xl border border-line bg-surface px-3 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15; }
 @utility label { @apply block text-[13px] font-medium text-ink-2 mb-1.5; }

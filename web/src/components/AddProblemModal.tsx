@@ -82,7 +82,7 @@ export function AddProblemModal({ open, onClose }: { open: boolean; onClose: () 
       <div className="mb-5 grid grid-cols-2 rounded-xl bg-canvas p-1">
         {([["leetcode", "From LeetCode"], ["other", "Other platform or book"]] as const).map(([m, label]) => (
           <button key={m} type="button" onClick={() => { setMode(m); create.reset(); }}
-            className={clsx("h-9 rounded-lg text-[13px] font-medium", mode === m ? "bg-white text-ink shadow-sm" : "text-ink-2")}>{label}</button>
+            className={clsx("h-9 rounded-lg text-[13px] font-medium", mode === m ? "bg-surface text-ink shadow-sm" : "text-ink-2")}>{label}</button>
         ))}
       </div>
       <form id="add-problem" onSubmit={submit} className="space-y-4" noValidate>
