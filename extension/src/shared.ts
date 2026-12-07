@@ -91,6 +91,19 @@ export interface Summary {
   plan: { id: string; kind: string; title: string; difficulty: Difficulty | null; done: boolean; url: string | null }[];
   planTotal: number;
   planDone: number;
+  daily: DailyQuestion | null;
+}
+
+export interface DailyQuestion {
+  date: string;
+  slug: string;
+  title: string;
+  frontendId: string;
+  difficulty: Difficulty;
+  url: string;
+  solved: boolean;
+  solvedToday: boolean;
+  planned: boolean;
 }
 
 export interface NoteUpdate {
@@ -117,6 +130,7 @@ export type Message =
   | { type: "POPUP_GET_SUMMARY"; today: string; offset: number }
   | { type: "POPUP_GET_PROBLEM"; slug: string }
   | { type: "POPUP_CHECK_UPDATE" }
+  | { type: "POPUP_ADD_DAILY"; today: string }
   | { type: "POPUP_SEEN_UPDATE" }
   | { type: "POPUP_RELOAD" }
   | { type: "PANEL_OPEN" };
@@ -196,6 +210,7 @@ export function problemSlugFromPath(path: string): string | null {
 
 /** Shown in the popup right after an update to that version. */
 export const WHATS_NEW: Record<string, string[]> = {
+  "0.2.2": ["LeetCode's daily question in the popup, with one click to add it to today's plan"],
   "0.2.1": ["Dark mode for the popup and the note box (follows LeetCode's theme)"],
   "0.2.0": [
     "Today at a glance: solves, streak, revisions due and your plan",

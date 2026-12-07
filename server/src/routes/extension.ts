@@ -9,7 +9,8 @@ import { newExtensionToken, hashToken } from "../lib/tokens.js";
 import { publicUser } from "../lib/users.js";
 import { currentUser, requireAuth, requireCookieSession } from "../middleware/requireAuth.js";
 import { claimLeetCodeAccount, upsertSolves } from "../services/importer.js";
-import { getPlan, isDay } from "../services/planning.js";
+import { clientToday, getPlan } from "../services/planning.js";
+import { addDailyToPlan, dailyFor } from "../services/daily.js";
 import { getSummaries } from "../services/summaries.js";
 
 export const extensionRouter = Router();
@@ -137,18 +138,18 @@ extensionRouter.post("/submission", async (req, res) => {
 extensionRouter.get("/summary", async (req, res) => {
   const user = currentUser(req);
   const now = new Date();
-  const asked = typeof req.query.today === "string" ? req.query.today : "";
-  const today = isDay(asked) && Math.abs(Date.parse(asked + "T12:00:00Z") - now.getTime()) < 2 * 864e5 ? asked : now.toISOString().slice(0, 10);
+  const today = clientToday(req.query.today, now);
   // Solves since the start of the user's day (their offset in minutes, as from Date#getTimezoneOffset).
   const offset = Math.max(-840, Math.min(840, Number(req.query.offset) || 0));
   const dayStart = new Date(Date.parse(today + "T00:00:00Z") + offset * 60_000);
 
-  const [summary, [solved], [due], plan] = await Promise.all([
+  const [summary, [solved], [due], plan, daily] = await Promise.all([
     getSummaries([user.id], now).then((m) => m.get(user.id)!),
     db.select({ n: sql<number>`count(*)::int` }).from(userProblems).where(and(eq(userProblems.userId, user.id), gte(userProblems.solvedAt, dayStart))),
     db.select({ n: sql<number>`count(*)::int` }).from(userProblems)
       .where(and(eq(userProblems.userId, user.id), isNotNull(userProblems.nextReviewAt), lte(userProblems.nextReviewAt, now))),
     getPlan(user.id, today, today),
+    dailyFor(user.id, today).catch(() => null),
   ]);
   res.json({
     today,
@@ -161,6 +162,7 @@ extensionRouter.get("/summary", async (req, res) => {
     plan: plan.slice(0, 6).map((p) => ({ id: p.id, kind: p.kind, title: p.title, difficulty: p.difficulty, done: p.done, url: p.url })),
     planTotal: plan.length,
     planDone: plan.filter((p) => p.done).length,
+    daily,
   });
 });
 
@@ -184,4 +186,11 @@ extensionRouter.get("/problem/:slug", async (req, res) => {
       patterns: row.patterns, favorite: row.favorite, nextReviewAt: row.nextReviewAt, lastReviewedAt: row.lastReviewedAt, reviewCount: row.reviewCount,
     },
   });
+});
+
+/** Adds LeetCode's daily question to today's plan (from the popup). */
+extensionRouter.post("/daily/plan", async (req, res) => {
+  const user = currentUser(req);
+  await addDailyToPlan(user.id, clientToday(req.body?.today));
+  res.status(201).json(await dailyFor(user.id, clientToday(req.body?.today)));
 });

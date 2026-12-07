@@ -431,3 +431,19 @@ export interface Achievement extends Omit<EarnedAchievement, "earnedAt"> {
   seen: boolean;
   progress: { current: number; target: number };
 }
+
+export interface DailyQuestion {
+  date: string;
+  slug: string;
+  title: string;
+  frontendId: string;
+  difficulty: Difficulty;
+  tags: string[];
+  topic: string | null;
+  url: string;
+  videoUrl: string | null;
+  userProblemId: string | null;
+  solved: boolean;
+  solvedToday: boolean;
+  planned: boolean;
+}

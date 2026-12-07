@@ -1,3 +1,4 @@
+import { _resetDailyCache } from "../src/services/daily.js";
 import request from "supertest";
 import { sql } from "drizzle-orm";
 import { createApp } from "../src/app.js";
@@ -28,6 +29,7 @@ export interface FakeLeetCode extends LeetCodeClient {
   questions: Record<string, LeetCodeQuestion>;
   contests: Record<string, LeetCodeContests>;
   upcoming: UpcomingContest[] | Error;
+  daily: { date: string; question: LeetCodeQuestion } | null | Error;
   calls: string[];
 }
 
@@ -38,7 +40,13 @@ export function installFakeLeetCode(): FakeLeetCode {
     questions: {},
     contests: {},
     upcoming: [],
+    daily: null,
     calls: [],
+    async getDailyQuestion() {
+      fake.calls.push("daily");
+      if (fake.daily instanceof Error) throw fake.daily;
+      return fake.daily;
+    },
     async getContests(username) {
       fake.calls.push(`contests:${username}`);
       const c = fake.contests[username.toLowerCase()];
@@ -69,6 +77,7 @@ export function installFakeLeetCode(): FakeLeetCode {
     },
   };
   setLeetCodeClient(fake);
+  _resetDailyCache();
   return fake;
 }
 

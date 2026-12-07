@@ -199,6 +199,8 @@ async function handle(msg: Message, sender: chrome.runtime.MessageSender): Promi
     case "POPUP_GET_PROBLEM":
     case "LC_GET_PROBLEM":
       return ok((await api<{ entry: ProblemEntry | null }>(`/extension/problem/${encodeURIComponent(msg.slug)}`)).entry);
+    case "POPUP_ADD_DAILY":
+      return ok(await api(`/extension/daily/plan`, { method: "POST", body: JSON.stringify({ today: msg.today }) }));
     case "POPUP_CHECK_UPDATE":
       return ok(await checkForUpdate(true));
     case "POPUP_SEEN_UPDATE":
