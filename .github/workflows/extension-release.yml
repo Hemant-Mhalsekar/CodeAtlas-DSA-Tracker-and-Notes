@@ -27,9 +27,16 @@ jobs:
             echo "Tag $GITHUB_REF_NAME doesn't match extension version $VERSION"; exit 1
           fi
       - run: npm run zip -w extension
+      - run: npm run zip:store -w extension
       - uses: softprops/action-gh-release@v2
         with:
           name: CodeAtlas extension ${{ github.ref_name }}
-          files: extension/codeatlas-extension.zip
+          files: |
+            extension/codeatlas-extension.zip
+            extension/codeatlas-extension-store.zip
           body: |
-            **Install:** download `codeatlas-extension.zip`, unzip it, open `chrome://extensions`, turn on Developer mode, click **Load unpacked** and choose the unzipped folder. Then open CodeAtlas → Settings → **Connect extension**.
+            **Install:** download `codeatlas-extension.zip`, unzip it into a folder you'll keep, open `chrome://extensions`, turn on Developer mode, click **Load unpacked** and choose the folder. Then open CodeAtlas → Settings → **Connect extension**.
+
+            **Update:** unzip into the same folder (replace the files), then press **Reload CodeAtlas** in the extension's popup. Loading a new folder with **Load unpacked** also works: it replaces the installed version and keeps you connected.
+
+            `codeatlas-extension-store.zip` is the Chrome Web Store upload (same code, without the fixed key).

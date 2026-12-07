@@ -37,11 +37,66 @@ export interface ImportState {
   finishedAt?: number;
 }
 
+export interface Settings {
+  /** Show the CodeAtlas button on LeetCode problem pages. */
+  showButton: boolean;
+}
+export const DEFAULT_SETTINGS: Settings = { showButton: true };
+
+export interface UpdateInfo {
+  /** Newest released version, or null when we couldn't tell. */
+  latest: string | null;
+  downloadUrl: string | null;
+  notesUrl: string | null;
+  checkedAt: number;
+}
+
+export interface JustUpdated {
+  from: string;
+  to: string;
+}
+
 export interface StoredState {
   token?: string;
   apiBase?: string;
   user?: CodeAtlasUser;
   importState?: ImportState;
+  settings?: Settings;
+  update?: UpdateInfo;
+  justUpdated?: JustUpdated;
+}
+
+/** The user's CodeAtlas entry for one LeetCode problem. */
+export interface ProblemEntry {
+  id: string;
+  solvedAt: string | null;
+  status: ProblemStatus;
+  notes: string | null;
+  approach: string | null;
+  patterns: string[];
+  favorite: boolean;
+  nextReviewAt: string | null;
+  lastReviewedAt: string | null;
+  reviewCount: number;
+}
+
+export interface Summary {
+  today: string;
+  solvedToday: number;
+  totalSolved: number;
+  thisWeek: number;
+  currentStreak: number;
+  longestStreak: number;
+  revisionsDue: number;
+  plan: { id: string; kind: string; title: string; difficulty: Difficulty | null; done: boolean; url: string | null }[];
+  planTotal: number;
+  planDone: number;
+}
+
+export interface NoteUpdate {
+  notes: string;
+  status: ProblemStatus;
+  patterns: string[];
 }
 
 // ---- Messages ----
@@ -57,7 +112,14 @@ export type Message =
   | { type: "LC_IMPORT_PROGRESS"; state: ImportState }
   | { type: "LC_IMPORT_CHUNK"; leetcodeUsername: string; problems: SolvedProblem[]; relink?: boolean }
   | { type: "LC_CAPTURE"; leetcodeUsername: string; problem: SolvedProblem }
-  | { type: "LC_SAVE_NOTE"; id: string; notes: string; status: ProblemStatus };
+  | { type: "LC_SAVE_NOTE"; id: string; update: NoteUpdate }
+  | { type: "LC_GET_PROBLEM"; slug: string }
+  | { type: "POPUP_GET_SUMMARY"; today: string; offset: number }
+  | { type: "POPUP_GET_PROBLEM"; slug: string }
+  | { type: "POPUP_CHECK_UPDATE" }
+  | { type: "POPUP_SEEN_UPDATE" }
+  | { type: "POPUP_RELOAD" }
+  | { type: "PANEL_OPEN" };
 
 export type Reply<T = unknown> = { ok: true; data: T } | { ok: false; error: string; code?: string; status?: number };
 
@@ -86,3 +148,58 @@ export function toMillis(v: unknown): number | null {
   const d = Date.parse(String(v));
   return Number.isNaN(d) ? null : d;
 }
+
+/** "0.1.10" > "0.1.9". Non-numeric parts count as 0. */
+export function compareVersions(a: string, b: string): number {
+  const pa = a.split(".").map((n) => parseInt(n, 10) || 0);
+  const pb = b.split(".").map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d) return d > 0 ? 1 : -1;
+  }
+  return 0;
+}
+
+/** Picks the newest extension release from GitHub's releases list. */
+export function latestExtensionRelease(releases: { tag_name?: string; draft?: boolean; prerelease?: boolean; html_url?: string; assets?: { name?: string; browser_download_url?: string }[] }[]) {
+  let best: { version: string; downloadUrl: string | null; notesUrl: string | null } | null = null;
+  for (const r of releases) {
+    const m = /^extension-v(\d+(?:\.\d+){0,3})$/.exec(r.tag_name ?? "");
+    if (!m || r.draft || r.prerelease) continue;
+    if (best && compareVersions(m[1], best.version) <= 0) continue;
+    const zip = r.assets?.find((a) => a.name === "codeatlas-extension.zip")?.browser_download_url ?? null;
+    best = { version: m[1], downloadUrl: zip, notesUrl: r.html_url ?? null };
+  }
+  return best;
+}
+
+export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+/** Local calendar date (YYYY-MM-DD) and the browser's UTC offset in minutes. */
+export function localToday(now = new Date()) {
+  const d = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
+  return { today: d.toISOString().slice(0, 10), offset: now.getTimezoneOffset() };
+}
+
+export function shortDate(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const sameYear = d.getFullYear() === new Date().getFullYear();
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric", ...(sameYear ? {} : { year: "numeric" }) });
+}
+
+export const STATUS_LABEL: Record<ProblemStatus, string> = { SOLVED: "Solved", NEED_REVISION: "Needs revision", HARD_CONCEPT: "Hard concept" };
+
+export function problemSlugFromPath(path: string): string | null {
+  return path.match(/^\/problems\/([a-z0-9-]+)/)?.[1] ?? null;
+}
+
+/** Shown in the popup right after an update to that version. */
+export const WHATS_NEW: Record<string, string[]> = {
+  "0.2.0": [
+    "Today at a glance: solves, streak, revisions due and your plan",
+    "A CodeAtlas button on LeetCode problems shows your saved note",
+    "Patterns, status and Markdown preview in the note box",
+    "Update alerts, and new versions replace the old one",
+  ],
+};

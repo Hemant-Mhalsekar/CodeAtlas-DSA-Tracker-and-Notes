@@ -1,4 +1,7 @@
-import { send, type CodeAtlasUser, type ImportState } from "./shared";
+import {
+  DEFAULT_SETTINGS, STATUS_LABEL, WHATS_NEW, esc, localToday, problemSlugFromPath, send, shortDate,
+  type CodeAtlasUser, type ImportState, type JustUpdated, type ProblemEntry, type Settings, type Summary, type UpdateInfo,
+} from "./shared";
 
 interface State {
   connected: boolean;
@@ -6,17 +9,115 @@ interface State {
   importState: ImportState | null;
   siteUrl: string;
   version: string;
+  update: (UpdateInfo & { available: boolean; autoUpdates: boolean }) | null;
+  justUpdated: JustUpdated | null;
+  extensionId: string;
+}
+
+interface CurrentProblem {
+  tabId: number;
+  slug: string;
+  title: string;
+  entry: ProblemEntry | null | undefined;
 }
 
 const root = document.getElementById("app")!;
 let state: State | null = null;
+let summary: Summary | null = null;
+let summaryError = "";
+let current: CurrentProblem | null = null;
+let settings: Settings = DEFAULT_SETTINGS;
+let showUpdateHelp = false;
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const ago = (t?: number) => {
   if (!t) return "";
   const m = Math.round((Date.now() - t) / 60000);
   return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`;
 };
+/** A short plain-text version of a Markdown note. */
+const snippet = (md: string, max = 160) => {
+  const t = md.replace(/```[\s\S]*?(```|$)/g, " ").replace(/^\s*[-*]\s+/gm, "• ").replace(/[*`]/g, "").replace(/\n{2,}/g, "\n").trim();
+  return t.length > max ? t.slice(0, max).trimEnd() + "…" : t;
+};
+const site = (path: string) => `${state?.siteUrl ?? ""}${path}`;
+const ext = (href: string, label: string, cls = "") => `<a class="${cls}" href="${esc(href)}" target="_blank" rel="noreferrer">${label}</a>`;
+
+function updateSection(s: State): string {
+  if (s.update?.available) {
+    const u = s.update;
+    return `<div class="box notice">
+      <p class="strong">Update available: v${esc(u.latest!)}</p>
+      <p class="muted small">You have v${esc(s.version)}.${u.notesUrl ? ` ${ext(u.notesUrl, "What's new")}` : ""}</p>
+      <div class="btns">
+        ${u.downloadUrl ? ext(u.downloadUrl, "Download update", "primary") : ext(u.notesUrl ?? "https://github.com/Hemant-Mhalsekar/CodeAtlas-DSA-Tracker-and-Notes/releases", "Get the update", "primary")}
+        <button class="ghost" id="update-help">${showUpdateHelp ? "Hide steps" : "How to install"}</button>
+      </div>
+      ${showUpdateHelp ? `<ol class="steps small">
+        <li>Unzip the download.</li>
+        <li>Copy its files into the folder you installed CodeAtlas from, replacing the old ones.</li>
+        <li>Press <b>Reload CodeAtlas</b> below. You stay connected.</li>
+      </ol>
+      <p class="muted small">Installed from a different folder? Use <b>Load unpacked</b> on the new folder in <button class="link" id="open-ext">chrome://extensions</button>: it replaces this version, since every release has the same ID.</p>
+      <button class="ghost wide" id="reload">Reload CodeAtlas</button>` : ""}
+    </div>`;
+  }
+  if (s.justUpdated) {
+    return `<div class="box good-box">
+      <p class="strong">Updated to v${esc(s.justUpdated.to)} ✓</p>
+      ${WHATS_NEW[s.justUpdated.to] ? `<ul class="steps small">${WHATS_NEW[s.justUpdated.to].map((w) => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}
+      <p class="small">${ext(`https://github.com/Hemant-Mhalsekar/CodeAtlas-DSA-Tracker-and-Notes/releases/tag/extension-v${encodeURIComponent(s.justUpdated.to)}`, "Release notes")}</p>
+      <button class="link" id="seen">Got it</button>
+    </div>`;
+  }
+  return "";
+}
+
+function todaySection(): string {
+  if (summaryError) return `<div class="box"><p class="bad small">${esc(summaryError)}</p></div>`;
+  if (!summary) return `<div class="box"><div class="stats"><div class="stat skel"></div><div class="stat skel"></div><div class="stat skel"></div></div></div>`;
+  const s = summary;
+  const plan = s.plan.length
+    ? `<ul class="plan">${s.plan.map((p) => `<li class="${p.done ? "done" : ""}">
+        <span class="check">${p.done ? "✓" : ""}</span>
+        ${p.url ? ext(p.url, esc(p.title)) : `<span>${esc(p.title)}</span>`}
+        ${p.difficulty ? `<span class="diff ${p.difficulty.toLowerCase()}">${p.difficulty[0] + p.difficulty.slice(1).toLowerCase()}</span>` : ""}
+      </li>`).join("")}</ul>
+      ${s.planTotal > s.plan.length ? `<p class="muted small">+${s.planTotal - s.plan.length} more in ${ext(site("/planner"), "your planner")}</p>` : ""}`
+    : `<p class="muted small">Nothing planned for today. ${ext(site("/planner"), "Plan your day")}</p>`;
+  return `<div class="box">
+    <div class="stats">
+      <div class="stat"><b>${s.solvedToday}</b><span>solved today</span></div>
+      <div class="stat"><b>${s.currentStreak}</b><span>day streak</span></div>
+      ${ext(site("/revision"), `<b>${s.revisionsDue}</b><span>${s.revisionsDue === 1 ? "revision due" : "revisions due"}</span>`, `stat${s.revisionsDue ? " warn" : ""}`)}
+    </div>
+    <div class="row-head"><p class="strong">Today's plan</p>${s.planTotal ? `<span class="muted small">${s.planDone}/${s.planTotal} done</span>` : ""}</div>
+    ${plan}
+  </div>`;
+}
+
+function problemSection(): string {
+  if (!current) return "";
+  const e = current.entry;
+  let body: string;
+  if (e === undefined) body = `<p class="muted small">Loading…</p>`;
+  else if (e === null) body = `<p class="muted small">Not in CodeAtlas yet. It's added when you get Accepted.</p>`;
+  else {
+    const due = e.nextReviewAt && new Date(e.nextReviewAt) <= new Date();
+    body = `<p class="small"><span class="tag">${esc(STATUS_LABEL[e.status])}</span>
+        ${e.solvedAt ? ` · last solved ${esc(shortDate(e.solvedAt))}` : ""}${e.nextReviewAt ? ` · ${due ? `<span class="bad">revision due</span>` : `revise ${esc(shortDate(e.nextReviewAt))}`}` : ""}</p>
+      ${e.notes ? `<p class="note">${esc(snippet(e.notes))}</p>` : `<p class="muted small">No note yet.</p>`}
+      ${e.patterns.length ? `<p class="small">${e.patterns.slice(0, 5).map((p) => `<span class="tag">${esc(p)}</span>`).join(" ")}</p>` : ""}`;
+  }
+  return `<div class="box">
+    <p class="kicker">On this page</p>
+    <p class="strong">${esc(current.title)}</p>
+    ${body}
+    <div class="btns">
+      <button class="primary" id="open-panel">${e ? "Edit note" : "Open note box"}</button>
+      ${e ? ext(site(`/problems/${encodeURIComponent(e.id)}`), "Open in CodeAtlas", "ghost") : ""}
+    </div>
+  </div>`;
+}
 
 function importSection(s: State): string {
   const st = s.importState;
@@ -31,17 +132,18 @@ function importSection(s: State): string {
   }
   let result = "";
   if (st?.phase === "done") {
-    result = `<p class="good">✓ ${esc(st.message)} <span class="muted">${ago(st.finishedAt)}</span></p>`;
+    result = `<p class="good small">✓ ${esc(st.message)} <span class="muted">${ago(st.finishedAt)}</span></p>`;
   } else if (st?.phase === "error") {
     const mismatch = st.errorCode === "leetcode_mismatch";
-    result = `<p class="bad">${esc(st.message)}</p>${mismatch ? `<button class="link" id="relink">Switch CodeAtlas to this LeetCode account</button>` : ""}`;
+    result = `<p class="bad small">${esc(st.message)}</p>${mismatch ? `<button class="link" id="relink">Switch CodeAtlas to this LeetCode account</button>` : ""}`;
   }
-  return `<div class="box">
-    <p class="strong">Import your LeetCode history</p>
-    <p class="muted">Adds every problem you've solved, with dates. Make sure you're logged in to leetcode.com in this browser.</p>
+  const done = st?.phase === "done";
+  return `<details class="box" ${done ? "" : "open"}>
+    <summary class="strong">Import LeetCode history</summary>
+    <p class="muted small">Adds every problem you've solved, with dates. Make sure you're logged in to leetcode.com in this browser. New Accepted solves are saved automatically.</p>
     ${result}
-    <button class="primary" id="import">${st?.phase === "done" ? "Import again" : "Import history"}</button>
-  </div>`;
+    <button class="${done ? "ghost wide" : "primary"}" id="import">${done ? "Import again" : "Import history"}</button>
+  </details>`;
 }
 
 function render() {
@@ -51,35 +153,66 @@ function render() {
   }
   const s = state;
   if (!s.connected || !s.user) {
-    root.innerHTML = `
+    root.innerHTML = `${updateSection(s)}
       <div class="box">
         <p class="strong">Connect to CodeAtlas</p>
         <p class="muted">Log in to CodeAtlas and press <b>Connect extension</b> in Settings.</p>
-        <a class="primary" href="${esc(s.siteUrl)}/settings" target="_blank" rel="noreferrer">Open CodeAtlas settings</a>
-      </div>`;
+        ${ext(site("/settings"), "Open CodeAtlas settings", "primary")}
+      </div>
+      <div class="footer"><span class="muted small">v${esc(s.version)}</span></div>`;
     return;
   }
   const u = s.user;
   root.innerHTML = `
+    ${updateSection(s)}
     <div class="who">
       <div class="avatar">${esc((u.displayName || u.username).slice(0, 1).toUpperCase())}</div>
       <div class="who-text">
         <p class="strong">${esc(u.displayName || u.username)}</p>
-        <p class="muted small">@${esc(u.username)}${u.leetcodeUsername ? ` · LeetCode: ${esc(u.leetcodeUsername)}` : ""}</p>
+        <p class="muted small">@${esc(u.username)}${u.leetcodeUsername ? ` · LeetCode: ${esc(u.leetcodeUsername)}${u.leetcodeVerified ? "" : ` (${ext(site("/connect"), "verify")})`}` : ""}</p>
       </div>
     </div>
+    ${problemSection()}
+    ${todaySection()}
     ${importSection(s)}
-    <div class="box muted small">New “Accepted” solves on LeetCode are saved automatically, with a box for a quick note.</div>
+    <label class="setting"><input type="checkbox" id="show-button" ${settings.showButton ? "checked" : ""}/> Show the CodeAtlas button on LeetCode problems</label>
     <div class="footer">
-      <a href="${esc(s.siteUrl)}/dashboard" target="_blank" rel="noreferrer">Open CodeAtlas</a>
-      <button class="link" id="disconnect">Disconnect</button>
+      ${ext(site("/dashboard"), "Open CodeAtlas")}
+      <span class="muted small">v${esc(s.version)}</span>
+      <button class="link quiet" id="disconnect">Disconnect</button>
     </div>`;
 }
 
+async function loadSummary() {
+  const { today, offset } = localToday();
+  const r = await send<Summary>({ type: "POPUP_GET_SUMMARY", today, offset });
+  if (r.ok) {
+    summary = r.data;
+    summaryError = "";
+  } else summaryError = r.error;
+  render();
+}
+
+async function loadCurrentProblem() {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true }).catch(() => []);
+  // We can only see the URL of leetcode.com tabs (our host permission), which is all we need.
+  const url = tab?.url ? new URL(tab.url) : null;
+  const slug = url?.origin === "https://leetcode.com" ? problemSlugFromPath(url.pathname) : null;
+  if (!tab?.id || !slug) return;
+  const title = (tab.title ?? "").replace(/\s*-\s*LeetCode\s*$/i, "") || slug.replace(/-/g, " ");
+  current = { tabId: tab.id, slug, title, entry: undefined };
+  render();
+  const r = await send<ProblemEntry | null>({ type: "POPUP_GET_PROBLEM", slug });
+  if (current?.slug === slug) current.entry = r.ok ? r.data : null;
+  render();
+}
+
 async function load() {
-  const r = await send<State>({ type: "POPUP_GET_STATE" });
+  const [r, stored] = await Promise.all([send<State>({ type: "POPUP_GET_STATE" }), chrome.storage.local.get("settings")]);
+  settings = { ...DEFAULT_SETTINGS, ...((stored as { settings?: Settings }).settings ?? {}) };
   if (r.ok) state = r.data;
   render();
+  if (state?.connected) void Promise.all([loadSummary(), loadCurrentProblem()]);
 }
 
 root.addEventListener("click", async (e) => {
@@ -92,7 +225,32 @@ root.addEventListener("click", async (e) => {
     }
   } else if (id === "disconnect") {
     await send({ type: "POPUP_DISCONNECT" });
+    summary = null;
+    current = null;
     await load();
+  } else if (id === "open-panel" && current) {
+    await chrome.tabs.sendMessage(current.tabId, { type: "PANEL_OPEN" }).catch(() => chrome.tabs.reload(current!.tabId));
+    window.close();
+  } else if (id === "update-help") {
+    showUpdateHelp = !showUpdateHelp;
+    render();
+  } else if (id === "open-ext") {
+    void chrome.tabs.create({ url: `chrome://extensions/?id=${state?.extensionId ?? ""}` });
+  } else if (id === "reload") {
+    await send({ type: "POPUP_RELOAD" });
+    window.close();
+  } else if (id === "seen") {
+    await send({ type: "POPUP_SEEN_UPDATE" });
+    if (state) state.justUpdated = null;
+    render();
+  }
+});
+
+root.addEventListener("change", async (e) => {
+  const t = e.target as HTMLInputElement;
+  if (t.id === "show-button") {
+    settings = { ...settings, showButton: t.checked };
+    await chrome.storage.local.set({ settings });
   }
 });
 
@@ -101,8 +259,9 @@ chrome.storage.onChanged.addListener((changes) => {
   if (changes.importState) state.importState = (changes.importState.newValue as ImportState | undefined) ?? null;
   if (changes.user) state.user = (changes.user.newValue as CodeAtlasUser | undefined) ?? null;
   if (changes.token) state.connected = Boolean(changes.token.newValue);
-  render();
+  if (changes.importState || changes.user || changes.token) render();
 });
 
+root.classList.add("intro");
 render();
-void load();
+void load().finally(() => setTimeout(() => root.classList.remove("intro"), 400));

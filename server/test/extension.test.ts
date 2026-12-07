@@ -161,3 +161,43 @@ describe("live capture", () => {
     expect(dash.recent[0].title).toBe("Two Sum");
   });
 });
+
+describe("extension views", () => {
+  it("summarises today for the popup", async () => {
+    const { agent, ext } = await connected();
+    const now = Date.now();
+    await ext(request(app).post("/api/extension/submission")).send({ leetcodeUsername: "hemant", ...P("two-sum", "Two Sum", "EASY", now - 60_000) }).expect(201);
+    const today = new Date().toISOString().slice(0, 10);
+    await agent.post("/api/plan").send({ date: today, kind: "PROBLEM", problemSlug: "two-sum" }).expect(201);
+    await agent.post("/api/plan").send({ date: today, kind: "CUSTOM", title: "Read about tries" }).expect(201);
+
+    const { body } = await ext(request(app).get(`/api/extension/summary?today=${today}&offset=0`)).expect(200);
+    expect(body.today).toBe(today);
+    expect(body.solvedToday).toBe(1);
+    expect(body.currentStreak).toBeGreaterThanOrEqual(1);
+    expect(body.revisionsDue).toBe(0);
+    expect(body.planTotal).toBe(2);
+    expect(body.planDone).toBe(1); // two-sum was solved minutes ago, which counts as done
+    expect(body.plan.map((p: { title: string }) => p.title)).toContain("Read about tries");
+
+    // A far-off "today" is ignored rather than trusted.
+    const odd = await ext(request(app).get("/api/extension/summary?today=2001-01-01")).expect(200);
+    expect(odd.body.today).toBe(today);
+  });
+
+  it("returns the user's own entry for a problem page, and nobody else's", async () => {
+    const { ext } = await connected();
+    const saved = await ext(request(app).post("/api/extension/submission")).send({ leetcodeUsername: "hemant", ...P("two-sum", "Two Sum", "EASY", Date.now()) }).expect(201);
+    expect(saved.body.patterns).toEqual([]);
+    await ext(request(app).patch(`/api/problems/${saved.body.id}`)).send({ notes: "hash map", status: "NEED_REVISION", patterns: ["Arrays & Hashing"] }).expect(200);
+
+    const mine = await ext(request(app).get("/api/extension/problem/two-sum")).expect(200);
+    expect(mine.body.entry).toMatchObject({ id: saved.body.id, notes: "hash map", status: "NEED_REVISION", patterns: ["Arrays & Hashing"] });
+    expect(mine.body.entry.nextReviewAt).not.toBeNull();
+
+    const other = await connected("alice");
+    const theirs = await other.ext(request(app).get("/api/extension/problem/two-sum")).expect(200);
+    expect(theirs.body.entry).toBeNull();
+    await ext(request(app).get("/api/extension/problem/Not%20A%20Slug")).expect(400);
+  });
+});

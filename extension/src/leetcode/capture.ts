@@ -6,7 +6,9 @@
  */
 import { send, type ProblemStatus } from "../shared";
 import { getLatestAccepted, getQuestion, getSignedInUser } from "./api";
-import { Overlay } from "./overlay";
+import { captureFailed, captureSaved, captureStarted, problemSlugFromPath, syncPage } from "./page";
+
+export { problemSlugFromPath };
 
 const RECENT_MS = 15 * 60 * 1000;
 const RESULT_SELECTORS = ['[data-e2e-locator="submission-result"]', '[data-cy="submission-result"]'];
@@ -14,10 +16,6 @@ const RESULT_SELECTORS = ['[data-e2e-locator="submission-result"]', '[data-cy="s
 const handled = new Set<string>();
 let username: string | null = null;
 let checking = false;
-
-export function problemSlugFromPath(path: string): string | null {
-  return path.match(/^\/problems\/([a-z0-9-]+)/)?.[1] ?? null;
-}
 
 export function isAcceptedText(text: string | null | undefined): boolean {
   return /^\s*Accepted\b/.test(text ?? "");
@@ -52,22 +50,17 @@ async function check() {
 
     const q = await getQuestion(slug);
     if (!q) return;
-    const overlay = new Overlay(q.frontendId ? `${q.frontendId}. ${q.title}` : q.title);
-    const reply = await send<{ id: string; isNew: boolean; notes: string | null; status: ProblemStatus }>({
+    captureStarted(q);
+    const reply = await send<{ id: string; isNew: boolean; notes: string | null; status: ProblemStatus; patterns: string[] }>({
       type: "LC_CAPTURE",
       leetcodeUsername: username,
       problem: { ...q, solvedAt: latest.timestamp },
     });
     if (!reply.ok) {
-      overlay.showError(reply.code === "not_connected" ? "Solve not saved: the CodeAtlas extension isn't connected." : reply.error, reply.code === "not_connected");
+      captureFailed(reply.code === "not_connected" ? "Solve not saved: the CodeAtlas extension isn't connected." : reply.error, reply.code === "not_connected");
       return;
     }
-    overlay.showSaved(reply.data, {
-      async onSave(notes, status) {
-        const r = await send({ type: "LC_SAVE_NOTE", id: reply.data.id, notes, status });
-        if (!r.ok) throw new Error(r.error);
-      },
-    });
+    captureSaved(reply.data, latest.timestamp);
   } catch {
     handled.delete(key); // allow a retry on the next change
   } finally {
@@ -79,7 +72,10 @@ export function startCapture() {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const schedule = () => {
     clearTimeout(timer);
-    timer = setTimeout(() => void check(), 400);
+    timer = setTimeout(() => {
+      syncPage();
+      void check();
+    }, 400);
   };
   new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
   schedule();

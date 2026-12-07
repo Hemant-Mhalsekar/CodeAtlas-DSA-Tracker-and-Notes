@@ -80,11 +80,12 @@ export function ExtensionCard({ showConnections = false }: { showConnections?: b
             <div className="mt-4 space-y-3">
               <a href={EXTENSION_DOWNLOAD_URL} className="btn-primary"><Download className="size-4" /> Download the extension</a>
               <ol className="list-decimal space-y-1 pl-5 text-[13px] text-ink-2">
-                <li>Unzip <code className="rounded bg-canvas px-1">codeatlas-extension.zip</code>.</li>
+                <li>Unzip <code className="rounded bg-canvas px-1">codeatlas-extension.zip</code> into a folder you'll keep (updates go into the same folder).</li>
                 <li>Open <code className="rounded bg-canvas px-1">chrome://extensions</code> and turn on <b className="font-medium text-ink">Developer mode</b> (top right).</li>
                 <li>Click <b className="font-medium text-ink">Load unpacked</b> and pick the unzipped folder.</li>
                 <li>Come back here and reload this page.</li>
               </ol>
+              <p className="text-[12px] text-muted">Had version 0.1.x installed? Remove it once in <code className="rounded bg-canvas px-1">chrome://extensions</code>. From 0.2 on, new versions replace the old one and the extension tells you when an update is out.</p>
             </div>
           ) : linked ? (
             <div className="mt-4 space-y-2">

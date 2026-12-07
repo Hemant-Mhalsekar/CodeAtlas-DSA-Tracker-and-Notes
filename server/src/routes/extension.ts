@@ -1,14 +1,16 @@
 import { Router } from "express";
 import { denyDemo } from "../lib/demo.js";
-import { and, desc, eq, isNull, notInArray } from "drizzle-orm";
+import { and, desc, eq, gte, isNotNull, isNull, lte, notInArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db/index.js";
-import { difficultyEnum, extensionTokens, userProblems } from "../db/schema.js";
+import { difficultyEnum, extensionTokens, problems, userProblems } from "../db/schema.js";
 import { notFound } from "../lib/http.js";
 import { newExtensionToken, hashToken } from "../lib/tokens.js";
 import { publicUser } from "../lib/users.js";
 import { currentUser, requireAuth, requireCookieSession } from "../middleware/requireAuth.js";
 import { claimLeetCodeAccount, upsertSolves } from "../services/importer.js";
+import { getPlan, isDay } from "../services/planning.js";
+import { getSummaries } from "../services/summaries.js";
 
 export const extensionRouter = Router();
 extensionRouter.use(requireAuth);
@@ -124,6 +126,62 @@ extensionRouter.post("/submission", async (req, res) => {
     isNew: added > 0,
     status: row?.status,
     notes: row?.notes ?? null,
+    patterns: row?.patterns ?? [],
   });
 });
 
+
+// ---- Read-only views for the popup and the LeetCode page ----
+
+/** Today at a glance for the popup. `today` is the browser's local date, so the plan matches the website. */
+extensionRouter.get("/summary", async (req, res) => {
+  const user = currentUser(req);
+  const now = new Date();
+  const asked = typeof req.query.today === "string" ? req.query.today : "";
+  const today = isDay(asked) && Math.abs(Date.parse(asked + "T12:00:00Z") - now.getTime()) < 2 * 864e5 ? asked : now.toISOString().slice(0, 10);
+  // Solves since the start of the user's day (their offset in minutes, as from Date#getTimezoneOffset).
+  const offset = Math.max(-840, Math.min(840, Number(req.query.offset) || 0));
+  const dayStart = new Date(Date.parse(today + "T00:00:00Z") + offset * 60_000);
+
+  const [summary, [solved], [due], plan] = await Promise.all([
+    getSummaries([user.id], now).then((m) => m.get(user.id)!),
+    db.select({ n: sql<number>`count(*)::int` }).from(userProblems).where(and(eq(userProblems.userId, user.id), gte(userProblems.solvedAt, dayStart))),
+    db.select({ n: sql<number>`count(*)::int` }).from(userProblems)
+      .where(and(eq(userProblems.userId, user.id), isNotNull(userProblems.nextReviewAt), lte(userProblems.nextReviewAt, now))),
+    getPlan(user.id, today, today),
+  ]);
+  res.json({
+    today,
+    solvedToday: solved?.n ?? 0,
+    totalSolved: summary.totalSolved,
+    thisWeek: summary.thisWeek,
+    currentStreak: summary.currentStreak,
+    longestStreak: summary.longestStreak,
+    revisionsDue: due?.n ?? 0,
+    plan: plan.slice(0, 6).map((p) => ({ id: p.id, kind: p.kind, title: p.title, difficulty: p.difficulty, done: p.done, url: p.url })),
+    planTotal: plan.length,
+    planDone: plan.filter((p) => p.done).length,
+  });
+});
+
+/** The user's entry for one LeetCode problem, shown on that problem's page. `entry` is null if they haven't logged it. */
+extensionRouter.get("/problem/:slug", async (req, res) => {
+  const user = currentUser(req);
+  const s = slug.parse(req.params.slug);
+  const [row] = await db
+    .select({
+      id: userProblems.id, solvedAt: userProblems.solvedAt, status: userProblems.status, notes: userProblems.notes, note: userProblems.note,
+      patterns: userProblems.patterns, favorite: userProblems.favorite, nextReviewAt: userProblems.nextReviewAt,
+      lastReviewedAt: userProblems.lastReviewedAt, reviewCount: userProblems.reviewCount,
+    })
+    .from(userProblems).innerJoin(problems, eq(problems.id, userProblems.problemId))
+    .where(and(eq(userProblems.userId, user.id), eq(problems.slug, s), eq(problems.source, "LEETCODE")))
+    .limit(1);
+  if (!row) return void res.json({ entry: null });
+  res.json({
+    entry: {
+      id: row.id, solvedAt: row.solvedAt, status: row.status, notes: row.notes, approach: row.note.approach ?? null,
+      patterns: row.patterns, favorite: row.favorite, nextReviewAt: row.nextReviewAt, lastReviewedAt: row.lastReviewedAt, reviewCount: row.reviewCount,
+    },
+  });
+});

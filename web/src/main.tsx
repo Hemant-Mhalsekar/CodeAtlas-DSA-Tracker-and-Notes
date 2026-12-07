@@ -26,6 +26,7 @@ import { ReportPage } from "./pages/Report";
 import { ChallengesPage } from "./pages/Challenges";
 import { SharedNotePage } from "./pages/SharedNote";
 import { LandingPage } from "./pages/Landing";
+import { PrivacyPage } from "./pages/Privacy";
 
 // Charts are heavy; load the dashboard bundle separately.
 const ContestsPage = lazy(() => import("./pages/Contests").then((m) => ({ default: m.ContestsPage })));
@@ -51,6 +52,7 @@ function NotFound() {
 
 const router = createBrowserRouter([
   { path: "/", element: <LandingPage /> },
+  { path: "/privacy", element: <PrivacyPage /> },
   { path: "/login", element: <LoginPage /> },
   { path: "/signup", element: <SignupPage /> },
   { path: "/revision/session", element: <RevisionSessionPage /> },

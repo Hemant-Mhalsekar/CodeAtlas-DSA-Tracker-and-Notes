@@ -1,13 +1,23 @@
 # CodeAtlas Chrome extension
 
-Imports every problem you've ever solved on LeetCode (with first-accepted dates) and saves each new **Accepted** to CodeAtlas with a quick note and status. Manifest V3, TypeScript, built with esbuild.
+Connects LeetCode to CodeAtlas. Manifest V3, TypeScript, built with esbuild.
+
+- **Import history:** every problem you've ever solved, with dates.
+- **Note on Accepted:** each new Accepted is saved automatically, and a box opens for a note, status (solved / needs revision / hard concept) and patterns, with Markdown preview.
+- **Notes on problem pages:** a CodeAtlas button on LeetCode problems shows when you solved it, when it's due for revision, and your note. It can be turned off in the popup.
+- **Popup:** solves today, streak, revisions due, today's plan, and the problem you're on.
+- **Update alerts:** copies installed from GitHub show a badge and a note in the popup when a new version is out.
 
 ## Install
 
-1. Download `codeatlas-extension.zip` from the [latest release](https://github.com/Hemant-Mhalsekar/CodeAtlas-DSA-Tracker-and-Notes/releases/latest) and unzip it.
-2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, and pick the unzipped folder.
+1. Download `codeatlas-extension.zip` from the [latest release](https://github.com/Hemant-Mhalsekar/CodeAtlas-DSA-Tracker-and-Notes/releases/latest) and unzip it into a folder you'll keep.
+2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, and pick that folder.
 3. In CodeAtlas, go to **Settings → Connect extension**.
 4. Click the CodeAtlas icon in Chrome's toolbar and press **Import history**.
+
+## Update
+
+Every GitHub build has the same extension ID (from the fixed key in `public-key.txt`), so a new version replaces the old one and you stay connected. Unzip the new version into the same folder and press **Reload CodeAtlas** in the popup, or use **Load unpacked** on the new folder. Versions before 0.2.0 had no fixed ID: remove them once.
 
 ## How it works
 
@@ -21,8 +31,8 @@ Imports every problem you've ever solved on LeetCode (with first-accepted dates)
 npm run watch -w extension     # rebuilds extension/dist on change
 ```
 
-Load `extension/dist` as an unpacked extension and reload it after changes. Watch mode also trusts the local site at `http://localhost:5173`; for a one-off local build use `CODEATLAS_DEV=1 npm run build -w extension`. Release builds only trust the live site.
+Load `extension/dist` as an unpacked extension and reload it after changes. Watch mode also trusts the local site at `http://localhost:5173`; for a one-off local build use `CODEATLAS_DEV=1 npm run build -w extension`. Release builds only trust the live site. `CODEATLAS_TEST=1` opens the note box's shadow root so automated UI tests can reach it; never ship that build.
 
 ## Release
 
-Bump the version in `extension/package.json`, then push a tag like `extension-v0.1.1`. The release workflow builds the zip and attaches it to a GitHub release.
+Bump the version in `extension/package.json` (and add a line to `WHATS_NEW` in `src/shared.ts`), then push a tag like `extension-v0.2.0`. The release workflow attaches `codeatlas-extension.zip` (GitHub install) and `codeatlas-extension-store.zip` (Chrome Web Store upload, no fixed key) to a GitHub release. Store listing text, permission notes and images: [STORE.md](STORE.md) and `store/`.
