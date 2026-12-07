@@ -10,7 +10,7 @@ function AuthShell({ title, subtitle, children }: { title: string; subtitle: str
   return (
     <div className="grid min-h-screen bg-white lg:grid-cols-2">
       <div className="flex flex-col px-6 py-8 sm:px-12">
-        <Logo />
+        <Link to="/" className="self-start" aria-label="CodeAtlas home"><Logo /></Link>
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">
           <h1 className="text-[28px] font-bold leading-tight tracking-tight">{title}</h1>
           <p className="mt-1.5 text-ink-2">{subtitle}</p>

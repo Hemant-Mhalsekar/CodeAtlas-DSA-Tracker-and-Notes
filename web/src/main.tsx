@@ -1,7 +1,7 @@
 import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { createBrowserRouter, Link, Navigate, RouterProvider } from "react-router";
+import { createBrowserRouter, Link, RouterProvider } from "react-router";
 import "./index.css";
 import { AppLayout } from "./components/Layout";
 import { LoginPage, SignupPage } from "./pages/Auth";
@@ -25,6 +25,7 @@ import { FocusPage } from "./pages/Focus";
 import { ReportPage } from "./pages/Report";
 import { ChallengesPage } from "./pages/Challenges";
 import { SharedNotePage } from "./pages/SharedNote";
+import { LandingPage } from "./pages/Landing";
 
 // Charts are heavy; load the dashboard bundle separately.
 const ContestsPage = lazy(() => import("./pages/Contests").then((m) => ({ default: m.ContestsPage })));
@@ -49,6 +50,7 @@ function NotFound() {
 }
 
 const router = createBrowserRouter([
+  { path: "/", element: <LandingPage /> },
   { path: "/login", element: <LoginPage /> },
   { path: "/signup", element: <SignupPage /> },
   { path: "/revision/session", element: <RevisionSessionPage /> },
@@ -57,7 +59,6 @@ const router = createBrowserRouter([
   {
     element: <AppLayout />,
     children: [
-      { index: true, element: <Navigate to="/dashboard" replace /> },
       { path: "/dashboard", element: <Suspense fallback={<div className="grid min-h-[50vh] place-items-center text-primary"><Spinner className="size-6" /></div>}><DashboardPage /></Suspense> },
       { path: "/problems", element: <ProblemsPage /> },
       { path: "/problems/:id", element: <ProblemDetailPage /> },
