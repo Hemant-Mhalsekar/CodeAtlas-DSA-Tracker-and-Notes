@@ -3,14 +3,16 @@ import bcrypt from "bcryptjs";
 import passport from "passport";
 import { Strategy as GoogleStrategy } from "passport-google-oauth20";
 import rateLimit, { ipKeyGenerator } from "express-rate-limit";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db/index.js";
 import { users, type User } from "../db/schema.js";
-import { env, googleEnabled } from "../env.js";
+import { env, googleEnabled, isProd } from "../env.js";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { clearSessionCookie, setSessionCookie } from "../lib/auth.js";
 import { conflict, HttpError } from "../lib/http.js";
 import { publicUser, slugifyUsername } from "../lib/users.js";
+import { clientKey } from "../middleware/security.js";
 import { cleanupDemoUsers, createDemoSandbox, liveDemoCount, MAX_LIVE_DEMOS } from "../services/demo.js";
 import { currentUser, requireAuth } from "../middleware/requireAuth.js";
 
@@ -64,16 +66,19 @@ authRouter.post("/signup", limiter, async (req, res) => {
       passwordHash: await bcrypt.hash(input.password, 12),
     })
     .returning();
-  setSessionCookie(res, user.id);
+  setSessionCookie(res, user);
   res.status(201).json({ user: publicUser(user) });
 });
 
 const loginSchema = z.object({ email: z.string().trim().toLowerCase(), password: z.string() });
 
+// Compared against when the email is unknown, so failed logins take the same time either way.
+const DUMMY_HASH = bcrypt.hashSync("codeatlas-timing-guard", 12);
+
 authRouter.post("/login", limiter, async (req, res) => {
   const input = loginSchema.parse(req.body);
   const user = await db.query.users.findFirst({ where: eq(users.email, input.email) });
-  const ok = user?.passwordHash ? await bcrypt.compare(input.password, user.passwordHash) : false;
+  const ok = await bcrypt.compare(input.password, user?.passwordHash ?? DUMMY_HASH) && Boolean(user?.passwordHash);
   if (!user || !ok) {
     throw new HttpError(
       401,
@@ -81,7 +86,7 @@ authRouter.post("/login", limiter, async (req, res) => {
       "invalid_credentials",
     );
   }
-  setSessionCookie(res, user.id);
+  setSessionCookie(res, user);
   res.json({ user: publicUser(user) });
 });
 
@@ -93,7 +98,7 @@ const demoLimiter = rateLimit({
   legacyHeaders: false,
   skip: () => env.NODE_ENV === "test",
   // Behind Vercel's proxy, the visitor's address is the first entry of X-Forwarded-For.
-  keyGenerator: (req) => ipKeyGenerator(String(req.headers["x-forwarded-for"] ?? req.ip ?? "unknown").split(",")[0].trim()),
+  keyGenerator: clientKey,
   message: { error: "You've started a few demos already. Try again in an hour, or create a free account.", code: "rate_limited" },
 });
 
@@ -102,11 +107,29 @@ authRouter.post("/demo", demoLimiter, async (_req, res) => {
   if ((await liveDemoCount()) >= MAX_LIVE_DEMOS) throw new HttpError(503, "The demo is busy right now. Please try again in a little while.", "demo_busy");
   const id = await createDemoSandbox();
   const user = (await db.query.users.findFirst({ where: eq(users.id, id) }))!;
-  setSessionCookie(res, user.id);
+  setSessionCookie(res, user);
   res.status(201).json({ user: publicUser(user) });
 });
 
 authRouter.post("/logout", (_req, res) => {
+  clearSessionCookie(res);
+  res.status(204).end();
+});
+
+/** Signs out every browser and device (including this one) by invalidating all existing sessions. */
+authRouter.post("/logout-all", requireAuth, async (req, res) => {
+  const user = currentUser(req);
+  await db.update(users).set({ sessionVersion: sql`${users.sessionVersion} + 1` }).where(eq(users.id, user.id));
+  clearSessionCookie(res);
+  res.status(204).end();
+});
+
+/** Permanently deletes the account and everything in it. The username must be typed to confirm. */
+authRouter.delete("/account", requireAuth, async (req, res) => {
+  const user = currentUser(req);
+  const { confirm } = z.object({ confirm: z.string().trim() }).parse(req.body);
+  if (confirm.toLowerCase() !== user.username.toLowerCase()) throw new HttpError(400, "Type your username exactly to confirm.", "confirm_mismatch");
+  await db.delete(users).where(eq(users.id, user.id));
   clearSessionCookie(res);
   res.status(204).end();
 });
@@ -137,7 +160,8 @@ if (googleEnabled) {
       },
       async (_at, _rt, profile, done) => {
         try {
-          const email = profile.emails?.find((e) => e.verified)?.value?.toLowerCase() ?? profile.emails?.[0]?.value?.toLowerCase();
+          // Only a Google-verified email may create an account or attach to an existing one.
+          const email = profile.emails?.find((e) => (e as { verified?: boolean | string }).verified === true || (e as { verified?: boolean | string }).verified === "true")?.value?.toLowerCase();
           if (!email) return done(null, false);
           let user: User | undefined = await db.query.users.findFirst({ where: eq(users.googleId, profile.id) });
           if (!user) {
@@ -165,13 +189,29 @@ if (googleEnabled) {
     ),
   );
 
-  authRouter.get("/google", passport.authenticate("google", { scope: ["profile", "email"], session: false }));
+  // OAuth `state`: a random value kept in a short-lived cookie and checked on the way back, so another
+  // site can't complete a Google login in your browser (login CSRF).
+  const STATE_COOKIE = "ca_oauth_state";
+  const stateCookie = { httpOnly: true, secure: isProd, sameSite: "lax" as const, path: "/api/auth/google", maxAge: 10 * 60 * 1000 };
+  authRouter.get("/google", (req, res, next) => {
+    const state = randomBytes(24).toString("base64url");
+    res.cookie(STATE_COOKIE, state, stateCookie);
+    passport.authenticate("google", { scope: ["profile", "email"], session: false, state })(req, res, next);
+  });
   authRouter.get(
     "/google/callback",
+    (req, res, next) => {
+      const expected = req.cookies?.[STATE_COOKIE];
+      const given = typeof req.query.state === "string" ? req.query.state : "";
+      res.clearCookie(STATE_COOKIE, { ...stateCookie, maxAge: undefined });
+      const ok = expected && given && expected.length === given.length && timingSafeEqual(Buffer.from(expected), Buffer.from(given));
+      if (!ok) return res.redirect(`${env.CLIENT_URL}/login?error=google`);
+      next();
+    },
     passport.authenticate("google", { session: false, failureRedirect: `${env.CLIENT_URL}/login?error=google` }),
     (req, res) => {
       const user = req.user as User;
-      setSessionCookie(res, user.id);
+      setSessionCookie(res, user);
       res.redirect(`${env.CLIENT_URL}${user.leetcodeUsername ? "/dashboard" : "/connect"}`);
     },
   );

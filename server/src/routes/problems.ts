@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { Router } from "express";
 import { and, arrayContains, asc, desc, eq, ilike, isNotNull, lte, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
@@ -119,7 +119,7 @@ const createSchema = z
     title: z.string().trim().min(1).max(200).optional(),
     difficulty: difficulty.optional(),
     tags: z.array(z.string().trim().min(1).max(60)).max(15).default([]),
-    url: z.url().optional().or(z.literal("").transform(() => undefined)),
+    url: z.url({ protocol: /^https?$/, error: "Use a link starting with http:// or https://" }).max(500).optional().or(z.literal("").transform(() => undefined)),
     source: z.enum(["MANUAL", "OTHER"]).default("MANUAL"),
     solvedAt: z.coerce.date().optional(),
     status: status.default("SOLVED"),
@@ -144,7 +144,10 @@ problemsRouter.post("/", async (req, res) => {
       throw badRequest("Couldn't load that problem from LeetCode. Add its title and difficulty and try again.", "leetcode_lookup_failed");
     }
   } else {
-    const slug = `${input.source.toLowerCase()}-${slugify(input.title!)}`;
+    // Same title (and same link, if any) → same catalog row, so friends' notes line up. A different
+    // link gets its own row, so nobody's link ever shows up on someone else's problem.
+    const linkTag = input.url ? `-${createHash("sha256").update(input.url).digest("hex").slice(0, 10)}` : "";
+    const slug = `${input.source.toLowerCase()}-${slugify(input.title!)}${linkTag}`;
     [problem] = await db
       .insert(problems)
       .values({ slug, title: input.title!, difficulty: input.difficulty!, tags: input.tags, url: input.url, source: input.source })

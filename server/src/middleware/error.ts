@@ -16,6 +16,10 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     res.status(err.status).json({ error: err.message, code: err.code });
     return;
   }
+  // Malformed or oversized request bodies (from express.json) are the client's mistake, not a server error.
+  const type = (err as { type?: string })?.type;
+  if (type === "entity.parse.failed") return void res.status(400).json({ error: "That request couldn't be read.", code: "bad_json" });
+  if (type === "entity.too.large") return void res.status(413).json({ error: "That request is too large.", code: "too_large" });
   console.error(err);
   res.status(500).json({ error: "Something went wrong on our side.", code: "internal" });
 }

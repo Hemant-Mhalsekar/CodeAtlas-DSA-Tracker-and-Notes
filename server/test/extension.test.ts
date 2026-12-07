@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
+import { eq } from "drizzle-orm";
+import { db } from "../src/db/index.js";
+import { users } from "../src/db/schema.js";
 import { app, installFakeLeetCode, profile, resetDb, signedInAgent } from "./helpers.js";
 
 beforeEach(async () => {
@@ -57,7 +60,7 @@ describe("extension tokens", () => {
 });
 
 describe("history import", () => {
-  it("links + verifies the LeetCode account and imports problems idempotently", async () => {
+  it("links the LeetCode account (unverified) and imports problems idempotently", async () => {
     const { agent, ext } = await connected();
     const first = await ext(request(app).post("/api/extension/import")).send({
       leetcodeUsername: "Hemant_M",
@@ -70,7 +73,8 @@ describe("history import", () => {
     expect(first.body).toEqual({ received: 3, added: 3, updated: 0 });
 
     const me = await agent.get("/api/auth/me").expect(200);
-    expect(me.body.user).toMatchObject({ leetcodeUsername: "Hemant_M", leetcodeVerified: true });
+    // The username comes from the browser, so it's linked but only the website's profile-code check verifies it.
+    expect(me.body.user).toMatchObject({ leetcodeUsername: "Hemant_M", leetcodeVerified: false });
 
     // Second run: a date for LRU Cache shows up, an earlier date for Two Sum wins, tags get filled.
     const second = await ext(request(app).post("/api/extension/import")).send({
@@ -108,6 +112,8 @@ describe("history import", () => {
   it("refuses an account another user already verified", async () => {
     const a = await connected("alice");
     await a.ext(request(app).post("/api/extension/import")).send({ leetcodeUsername: "shared", problems: [] }).expect(200);
+    // Alice proves ownership on the website (profile-code check)
+    await db.update(users).set({ leetcodeVerified: true }).where(eq(users.username, "alice"));
     const b = await connected("bob");
     const res = await b.ext(request(app).post("/api/extension/import")).send({ leetcodeUsername: "SHARED", problems: [] });
     expect(res.status).toBe(409);

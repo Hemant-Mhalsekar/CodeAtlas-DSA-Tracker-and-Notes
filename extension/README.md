@@ -21,7 +21,7 @@ Imports every problem you've ever solved on LeetCode (with first-accepted dates)
 npm run watch -w extension     # rebuilds extension/dist on change
 ```
 
-Load `extension/dist` as an unpacked extension and reload it after changes. To point it at a local site: `CODEATLAS_URL=http://localhost:5173 npm run build -w extension` (localhost is always allowed too).
+Load `extension/dist` as an unpacked extension and reload it after changes. Watch mode also trusts the local site at `http://localhost:5173`; for a one-off local build use `CODEATLAS_DEV=1 npm run build -w extension`. Release builds only trust the live site.
 
 ## Release
 

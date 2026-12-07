@@ -4,6 +4,7 @@ import { db } from "../db/index.js";
 import { users } from "../db/schema.js";
 import { env } from "../env.js";
 import { syncUser } from "../services/sync.js";
+import { verifyCatalog } from "../services/catalog.js";
 
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -20,6 +21,8 @@ export async function syncAllUsers() {
     await pause(1500); // be gentle with LeetCode
   }
   console.log(`[sync] ${ok}/${linked.length} users synced`);
+  const catalog = await verifyCatalog().catch(() => null);
+  if (catalog) console.log(`[catalog] checked ${catalog.checked} imported problems`);
 }
 
 export function startJobs() {

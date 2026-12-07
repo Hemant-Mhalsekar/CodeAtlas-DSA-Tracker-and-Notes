@@ -3,7 +3,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { extensionTokens, users, type User } from "../db/schema.js";
 import { AUTH_COOKIE, verifySession } from "../lib/auth.js";
-import { unauthorized } from "../lib/http.js";
+import { HttpError, unauthorized } from "../lib/http.js";
 import { EXTENSION_TOKEN_PREFIX, hashToken } from "../lib/tokens.js";
 
 declare module "express-serve-static-core" {
@@ -30,17 +30,30 @@ async function userFromExtensionToken(req: Request, token: string): Promise<User
   return user;
 }
 
+/**
+ * The Chrome extension's token only reaches what the extension needs: its own routes and saving a
+ * quick note on a problem. Everything else (sharing, friends, settings…) needs the website's cookie.
+ */
+function extensionMayCall(req: Request) {
+  const path = req.originalUrl.split("?")[0];
+  return path.startsWith("/api/extension/") || (req.method === "PATCH" && /^\/api\/problems\/[^/]+$/.test(path));
+}
+
 /** Accepts the website's session cookie, or `Authorization: Bearer cae_…` from the Chrome extension. */
 export async function requireAuth(req: Request, _res: Response, next: NextFunction) {
   const header = req.headers.authorization;
   let user: User | null | undefined = null;
   if (header?.startsWith(`Bearer ${EXTENSION_TOKEN_PREFIX}`)) {
+    if (!extensionMayCall(req)) throw new HttpError(403, "Not available to the extension.", "extension_forbidden");
     user = await userFromExtensionToken(req, header.slice(7).trim());
     if (!user) throw unauthorized("This extension connection was removed. Reconnect it from CodeAtlas settings.");
   } else {
     const token = req.cookies?.[AUTH_COOKIE];
-    const userId = token ? verifySession(token) : null;
-    if (userId) user = await db.query.users.findFirst({ where: eq(users.id, userId) });
+    const session = token ? verifySession(token) : null;
+    if (session) {
+      user = await db.query.users.findFirst({ where: eq(users.id, session.userId) });
+      if (user && user.sessionVersion !== session.version) user = null; // logged out everywhere
+    }
   }
   if (!user) throw unauthorized();
   req.user = user;

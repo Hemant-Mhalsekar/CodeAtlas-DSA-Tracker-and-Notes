@@ -4,6 +4,7 @@ import cookieParser from "cookie-parser";
 import passport from "passport";
 import { env } from "./env.js";
 import { errorHandler, notFoundHandler } from "./middleware/error.js";
+import { apiLimiter, securityHeaders } from "./middleware/security.js";
 import { authRouter } from "./routes/auth.js";
 import { leetcodeRouter } from "./routes/leetcode.js";
 import { problemsRouter } from "./routes/problems.js";
@@ -24,6 +25,8 @@ export function createApp() {
   const app = express();
   app.set("trust proxy", 1);
   app.disable("x-powered-by");
+  app.use(securityHeaders);
+  app.use(apiLimiter);
   app.use(cors({ origin: env.CLIENT_URL, credentials: true }));
   app.use(express.json({ limit: "1mb" }));
   app.use(cookieParser());
