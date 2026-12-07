@@ -1,5 +1,6 @@
 import { mmss, useFocus } from "./FocusTimer";
 import { RemindersBell } from "./Reminders";
+import { DemoBanner } from "./Demo";
 import { clsx } from "clsx";
 import {
   BookOpen, CalendarDays, Compass, FileBarChart, History, Medal, Mic, Layers, LayoutDashboard, ListChecks, LogOut, Map, Menu, RefreshCw,
@@ -215,11 +216,12 @@ export function AppLayout({ allowGuest = false }: { allowGuest?: boolean }) {
         <SearchBox />
         <div className="ml-auto flex items-center gap-2">
           <MiniTimer />
-          <SyncButton />
+          {!user.isDemo && <SyncButton />}
           <RemindersBell />
           <UserMenu />
         </div>
       </header>
+      <DemoBanner user={user} />
       <main className="mx-auto max-w-[1240px] px-4 py-7 sm:px-7">
         <Outlet />
       </main>

@@ -27,6 +27,9 @@ It connects to your **public** LeetCode profile. It never asks for your LeetCode
 
 ### Available now
 
+> **Try it without signing up:** open the [live site](https://codeatlas-dsa-tracker-and-notes.vercel.app) and click **Try the demo**. You get a private sample account (deleted after 24 hours) with progress, notes, a planner, mock interviews and friends already filled in.
+
+
 - **Accounts:** sign up with email and password, or continue with Google
 - **LeetCode connection:** link your username and prove you own it with a one-time code in your LeetCode profile summary
 - **Automatic sync:** solved counts, your daily submission calendar and recent accepted problems, refreshed every 6 hours

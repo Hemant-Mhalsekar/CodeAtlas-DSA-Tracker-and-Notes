@@ -11,6 +11,7 @@ import { env, googleEnabled } from "../env.js";
 import { clearSessionCookie, setSessionCookie } from "../lib/auth.js";
 import { conflict, HttpError } from "../lib/http.js";
 import { publicUser, slugifyUsername } from "../lib/users.js";
+import { cleanupDemoUsers, createDemoSandbox, liveDemoCount, MAX_LIVE_DEMOS } from "../services/demo.js";
 import { currentUser, requireAuth } from "../middleware/requireAuth.js";
 
 export const authRouter = Router();
@@ -82,6 +83,27 @@ authRouter.post("/login", limiter, async (req, res) => {
   }
   setSessionCookie(res, user.id);
   res.json({ user: publicUser(user) });
+});
+
+// "Try the demo": a private sample account for this visitor, deleted after 24 hours.
+const demoLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 6,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  skip: () => env.NODE_ENV === "test",
+  // Behind Vercel's proxy, the visitor's address is the first entry of X-Forwarded-For.
+  keyGenerator: (req) => ipKeyGenerator(String(req.headers["x-forwarded-for"] ?? req.ip ?? "unknown").split(",")[0].trim()),
+  message: { error: "You've started a few demos already. Try again in an hour, or create a free account.", code: "rate_limited" },
+});
+
+authRouter.post("/demo", demoLimiter, async (_req, res) => {
+  await cleanupDemoUsers();
+  if ((await liveDemoCount()) >= MAX_LIVE_DEMOS) throw new HttpError(503, "The demo is busy right now. Please try again in a little while.", "demo_busy");
+  const id = await createDemoSandbox();
+  const user = (await db.query.users.findFirst({ where: eq(users.id, id) }))!;
+  setSessionCookie(res, user.id);
+  res.status(201).json({ user: publicUser(user) });
 });
 
 authRouter.post("/logout", (_req, res) => {

@@ -66,10 +66,13 @@ export const users = pgTable("users", {
   timezone: text("timezone").notNull().default("UTC"),
   lastDigestDate: text("last_digest_date"),
   lastWeeklyDate: text("last_weekly_date"),
+  // Demo sandboxes (Try the demo): sample accounts deleted after demoExpiresAt.
+  isDemo: boolean("is_demo").notNull().default(false),
+  demoExpiresAt: timestamp("demo_expires_at", { withTimezone: true }),
   verifyToken: text("verify_token"),
   verifyExpiresAt: timestamp("verify_expires_at", { withTimezone: true }),
   createdAt: createdAt(),
-}, (t) => [index("users_leetcode_username_idx").on(t.leetcodeUsername)]);
+}, (t) => [index("users_leetcode_username_idx").on(t.leetcodeUsername), index("users_demo_idx").on(t.isDemo, t.demoExpiresAt)]);
 
 // Shared catalog: one row per problem, whoever solved it.
 export const problems = pgTable("problems", {

@@ -5,6 +5,7 @@ import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react
 import { api, errorMessage, fieldErrors, type User } from "../lib/api";
 import { keys, useAuthConfig, useMe } from "../hooks/queries";
 import { Alert, Field, Logo, Spinner } from "../components/ui";
+import { TryDemoButton } from "../components/Demo";
 
 function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
   return (
@@ -96,6 +97,7 @@ export function LoginPage() {
         </button>
       </form>
       <p className="mt-6 text-center text-ink-2">New to CodeAtlas? <Link to="/signup" className="font-medium text-primary hover:underline">Create an account</Link></p>
+      <div className="mt-3 text-center text-[13px] text-ink-2">Just looking around? <TryDemoButton className="inline-flex items-center gap-1 font-medium text-primary hover:underline [&>svg]:size-3.5" label="Try the demo" /></div>
     </AuthShell>
   );
 }

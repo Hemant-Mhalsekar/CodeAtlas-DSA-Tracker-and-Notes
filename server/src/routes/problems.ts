@@ -5,6 +5,7 @@ import { z } from "zod";
 import { db } from "../db/index.js";
 import { difficultyEnum, problemStatusEnum, problems, reviews, userProblems } from "../db/schema.js";
 import { badRequest, conflict, notFound } from "../lib/http.js";
+import { denyDemo } from "../lib/demo.js";
 import { currentUser, requireAuth } from "../middleware/requireAuth.js";
 import { ensureLeetCodeProblem, parseLeetCodeSlug, slugify } from "../services/problems.js";
 import { previewIntervals } from "../services/revision.js";
@@ -242,6 +243,7 @@ problemsRouter.put("/:id/share", async (req, res) => {
   const user = currentUser(req);
   const id = String(req.params.id);
   const { mode } = z.object({ mode: z.enum(["PRIVATE", "FRIENDS", "PUBLIC"]) }).parse(req.body);
+  if (mode === "PUBLIC") denyDemo(user, "Public links");
   const current = await loadOwned(user.id, id);
   const set: Partial<typeof userProblems.$inferInsert> = { shareMode: mode };
   if (mode !== "PRIVATE") {

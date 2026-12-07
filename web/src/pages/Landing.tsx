@@ -6,6 +6,7 @@ import {
 import type { ReactNode } from "react";
 import { Link, Navigate } from "react-router";
 import { Logo } from "../components/ui";
+import { TryDemoButton } from "../components/Demo";
 import { useMe } from "../hooks/queries";
 
 const REPO = "https://github.com/Hemant-Mhalsekar/CodeAtlas-DSA-Tracker-and-Notes";
@@ -89,9 +90,10 @@ export function LandingPage() {
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               <Link to="/signup" className="btn-primary h-12 px-6 text-[15px]">Start free <ArrowRight className="size-4" /></Link>
-              <a href="#how" className="btn-secondary h-12 px-6 text-[15px]">See how it works</a>
+              <TryDemoButton className="btn-secondary h-12 px-6 text-[15px]" />
             </div>
-            <p className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-[13px] text-ink-2">
+            <p className="mt-3 text-[13px] text-ink-2">The demo opens a private sample account. No sign-up, deleted after 24 hours.</p>
+            <p className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-[13px] text-ink-2">
               <span className="inline-flex items-center gap-1.5"><Check className="size-3.5 text-easy" /> Free</span>
               <span className="inline-flex items-center gap-1.5"><Check className="size-3.5 text-easy" /> Uses your public LeetCode profile</span>
               <span className="inline-flex items-center gap-1.5"><Check className="size-3.5 text-easy" /> Never asks for your LeetCode password</span>
@@ -211,7 +213,7 @@ export function LandingPage() {
             <p className="mt-4 text-[17px] text-ink-2">Connect LeetCode in a minute and see everything you've solved, organised.</p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               <Link to="/signup" className="btn-primary h-12 px-6 text-[15px]">Create your free account <ChevronRight className="size-4" /></Link>
-              <Link to="/login" className="btn-ghost h-12 px-5 text-[15px]">I already have one</Link>
+              <TryDemoButton className="btn-secondary h-12 px-6 text-[15px]" label="Look around first" />
             </div>
           </div>
         </section>

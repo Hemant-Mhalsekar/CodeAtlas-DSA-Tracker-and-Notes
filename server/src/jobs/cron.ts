@@ -1,5 +1,5 @@
 import cron from "node-cron";
-import { isNotNull } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { users } from "../db/schema.js";
 import { env } from "../env.js";
@@ -8,7 +8,7 @@ import { syncUser } from "../services/sync.js";
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function syncAllUsers() {
-  const linked = await db.select({ id: users.id }).from(users).where(isNotNull(users.leetcodeUsername));
+  const linked = await db.select({ id: users.id }).from(users).where(and(isNotNull(users.leetcodeUsername), eq(users.isDemo, false)));
   let ok = 0;
   for (const u of linked) {
     try {
