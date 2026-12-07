@@ -225,6 +225,7 @@ export function LandingPage() {
           <Logo />
           <span>Built by Hemant Mhalsekar</span>
           <a href={REPO} target="_blank" rel="noreferrer" className="hover:text-ink">Source on GitHub</a>
+          <Link to="/privacy" className="hover:text-ink">Privacy</Link>
           <span className="sm:ml-auto">Roadmap and videos from NeetCode. Not affiliated with LeetCode.</span>
         </div>
       </footer>

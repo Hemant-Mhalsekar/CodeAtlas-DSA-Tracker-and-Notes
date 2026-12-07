@@ -1,10 +1,10 @@
 // Service worker: holds the CodeAtlas connection, talks to the CodeAtlas API, and coordinates
 // history imports running in a leetcode.com tab.
-import { ALLOWED_SITES, SITE_URL, VERSION, type CodeAtlasUser, type ImportState, type Message, type Reply, type StoredState } from "./shared";
+import { ALLOWED_SITES, SITE_URL, VERSION, compareVersions, latestExtensionRelease, type CodeAtlasUser, type ImportState, type Message, type ProblemEntry, type Reply, type StoredState, type Summary, type UpdateInfo } from "./shared";
 
 const store = {
   async get(): Promise<StoredState> {
-    return (await chrome.storage.local.get(["token", "apiBase", "user", "importState"])) as StoredState;
+    return (await chrome.storage.local.get(["token", "apiBase", "user", "importState", "update", "justUpdated"])) as StoredState;
   },
   set: (v: Partial<StoredState>) => chrome.storage.local.set(v),
   clearConnection: () => chrome.storage.local.remove(["token", "apiBase", "user"]),
@@ -103,6 +103,57 @@ async function refreshUser(): Promise<CodeAtlasUser | undefined> {
   return user;
 }
 
+// ---- Updates ----
+// Web Store installs update themselves. Installs from the GitHub zip ("development" install type)
+// check GitHub's releases a few times a day and show a badge + a note in the popup when a newer
+// version is out.
+
+const RELEASES_URL = "https://api.github.com/repos/Hemant-Mhalsekar/CodeAtlas-DSA-Tracker-and-Notes/releases?per_page=20";
+const CHECK_EVERY_MS = 6 * 3600_000;
+
+async function selfUpdates(): Promise<boolean> {
+  const self = await chrome.management.getSelf().catch(() => null);
+  return self?.installType === "normal"; // from the Chrome Web Store
+}
+
+async function checkForUpdate(force = false): Promise<(UpdateInfo & { available: boolean; autoUpdates: boolean }) | null> {
+  const autoUpdates = await selfUpdates();
+  const s = await store.get();
+  let info = s.update;
+  if (!autoUpdates && (force || !info || Date.now() - info.checkedAt > CHECK_EVERY_MS)) {
+    try {
+      const res = await fetch(RELEASES_URL, { headers: { Accept: "application/vnd.github+json" } });
+      if (res.ok) {
+        const best = latestExtensionRelease(await res.json());
+        info = { latest: best?.version ?? null, downloadUrl: best?.downloadUrl ?? null, notesUrl: best?.notesUrl ?? null, checkedAt: Date.now() };
+        await store.set({ update: info });
+      }
+    } catch {
+      // Offline or GitHub unreachable; try again next time.
+    }
+  }
+  await updateBadge();
+  if (!info) return null;
+  return { ...info, available: !autoUpdates && !!info.latest && compareVersions(info.latest, VERSION) > 0, autoUpdates };
+}
+
+async function updateBadge() {
+  const s = await store.get();
+  const available = !!s.update?.latest && compareVersions(s.update.latest, VERSION) > 0 && !(await selfUpdates());
+  if (available) {
+    await chrome.action.setBadgeText({ text: "UP" });
+    await chrome.action.setBadgeBackgroundColor({ color: "#d9480f" });
+    await chrome.action.setTitle({ title: `CodeAtlas: version ${s.update!.latest} is available` });
+  } else if (s.justUpdated) {
+    await chrome.action.setBadgeText({ text: "NEW" });
+    await chrome.action.setBadgeBackgroundColor({ color: "#008a3b" });
+    await chrome.action.setTitle({ title: `CodeAtlas: updated to ${VERSION}` });
+  } else {
+    await chrome.action.setBadgeText({ text: "" });
+    await chrome.action.setTitle({ title: "CodeAtlas" });
+  }
+}
+
 // ---- Message handling ----
 
 function senderSite(sender: chrome.runtime.MessageSender): string | null {
@@ -138,8 +189,26 @@ async function handle(msg: Message, sender: chrome.runtime.MessageSender): Promi
       const s = await store.get();
       if (s.token) await refreshUser().catch(() => undefined);
       const fresh = await store.get();
-      return ok({ connected: Boolean(fresh.token), user: fresh.user ?? null, importState: fresh.importState ?? null, siteUrl: fresh.apiBase ?? SITE_URL, version: VERSION });
+      return ok({
+        connected: Boolean(fresh.token), user: fresh.user ?? null, importState: fresh.importState ?? null, siteUrl: fresh.apiBase ?? SITE_URL, version: VERSION,
+        update: await checkForUpdate(), justUpdated: fresh.justUpdated ?? null, extensionId: chrome.runtime.id,
+      });
     }
+    case "POPUP_GET_SUMMARY":
+      return ok(await api<Summary>(`/extension/summary?today=${encodeURIComponent(msg.today)}&offset=${encodeURIComponent(String(msg.offset))}`));
+    case "POPUP_GET_PROBLEM":
+    case "LC_GET_PROBLEM":
+      return ok((await api<{ entry: ProblemEntry | null }>(`/extension/problem/${encodeURIComponent(msg.slug)}`)).entry);
+    case "POPUP_CHECK_UPDATE":
+      return ok(await checkForUpdate(true));
+    case "POPUP_SEEN_UPDATE":
+      await chrome.storage.local.remove("justUpdated");
+      await updateBadge();
+      return ok(null);
+    case "POPUP_RELOAD":
+      // After the user unzips a new version over the installed folder, this loads it.
+      setTimeout(() => chrome.runtime.reload(), 100);
+      return ok(null);
     case "POPUP_START_IMPORT":
       await startImport(msg.relink);
       return ok(null);
@@ -159,7 +228,10 @@ async function handle(msg: Message, sender: chrome.runtime.MessageSender): Promi
     case "LC_CAPTURE":
       return ok(await api("/extension/submission", { method: "POST", body: JSON.stringify({ leetcodeUsername: msg.leetcodeUsername, ...msg.problem }) }));
     case "LC_SAVE_NOTE":
-      return ok(await api(`/problems/${encodeURIComponent(msg.id)}`, { method: "PATCH", body: JSON.stringify({ notes: msg.notes || null, status: msg.status }) }));
+      return ok(await api(`/problems/${encodeURIComponent(msg.id)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ notes: msg.update.notes || null, status: msg.update.status, patterns: msg.update.patterns.slice(0, 20) }),
+      }));
     default:
       return { ok: false, error: "Unknown message." };
   }
@@ -170,7 +242,13 @@ chrome.runtime.onMessage.addListener((msg: Message, sender, sendResponse) => {
   return true; // reply asynchronously
 });
 
-// First install: open CodeAtlas settings so the user can connect straight away.
-chrome.runtime.onInstalled.addListener((details) => {
+chrome.runtime.onInstalled.addListener(async (details) => {
+  // First install: open CodeAtlas settings so the user can connect straight away.
   if (details.reason === "install") void chrome.tabs.create({ url: `${SITE_URL}/settings?extension=installed` });
+  // Updated: say so in the popup (and the badge) until the user has seen it.
+  if (details.reason === "update" && details.previousVersion && compareVersions(VERSION, details.previousVersion) > 0) {
+    await store.set({ justUpdated: { from: details.previousVersion, to: VERSION } });
+  }
+  void checkForUpdate();
 });
+chrome.runtime.onStartup.addListener(() => void checkForUpdate());

@@ -2,11 +2,16 @@
 import type { Message } from "./shared";
 import { startCapture } from "./leetcode/capture";
 import { runImport } from "./leetcode/importer";
+import { openPanel, startPage } from "./leetcode/page";
 
 let importing = false;
 
-chrome.runtime.onMessage.addListener((msg: Message, _sender, reply) => {
-  if (msg.type === "LC_RUN_IMPORT") {
+chrome.runtime.onMessage.addListener((msg: Message, sender, reply) => {
+  if (sender.id !== chrome.runtime.id) return false;
+  if (msg.type === "PANEL_OPEN") {
+    void openPanel();
+    reply({ ok: true, data: null });
+  } else if (msg.type === "LC_RUN_IMPORT") {
     if (!importing) {
       importing = true;
       void runImport(msg.relink).finally(() => {
@@ -19,4 +24,5 @@ chrome.runtime.onMessage.addListener((msg: Message, _sender, reply) => {
 });
 
 void chrome.runtime.sendMessage({ type: "LC_READY" } satisfies Message).catch(() => undefined);
+void startPage();
 startCapture();
