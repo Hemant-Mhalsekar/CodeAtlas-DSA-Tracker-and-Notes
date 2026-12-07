@@ -42,13 +42,13 @@ export function ChallengesPage() {
           {data.invites.length > 0 && (
             <section>
               <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-2">Invites</h2>
-              <div className="grid gap-4 lg:grid-cols-2">{data.invites.map((c) => <InviteCard key={c.id} c={c} />)}</div>
+              <div className="stagger grid gap-4 lg:grid-cols-2">{data.invites.map((c) => <InviteCard key={c.id} c={c} />)}</div>
             </section>
           )}
           <section>
             <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-2">Active</h2>
             {data.active.length ? (
-              <div className="grid items-start gap-6 lg:grid-cols-2">{data.active.map((c) => <ChallengeCard key={c.id} c={c} />)}</div>
+              <div className="stagger grid items-start gap-6 lg:grid-cols-2">{data.active.map((c) => <ChallengeCard key={c.id} c={c} />)}</div>
             ) : (
               <EmptyState icon={<Swords className="size-5" />} title="No challenges running" body="Start one with a friend: a few Medium problems this week, or a topic sprint before an interview."
                 action={<button className="btn-primary" onClick={() => setCreating(true)}><Plus className="size-4" /> New challenge</button>} />
@@ -102,7 +102,7 @@ function ChallengeCard({ c }: { c: Challenge }) {
         <span className={clsx("shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold", c.status === "upcoming" ? "bg-canvas text-ink-2" : "bg-primary-container text-primary")}>{timeLeft(c)}</span>
       </div>
       {someoneDone && <p className="mt-3 flex items-center gap-2 rounded-xl bg-medium/10 px-3 py-2 text-[13px] font-medium text-medium"><Crown className="size-4" /> {name(someoneDone)} won by reaching {c.target} first.</p>}
-      <ol className="mt-4 space-y-3">
+      <ol className="stagger mt-4 space-y-3">
         {c.members.map((m) => (
           <li key={m.userId} className="flex items-center gap-3">
             <span className="w-4 text-center text-xs font-semibold text-ink-2">{m.rank}</span>
@@ -113,7 +113,7 @@ function ChallengeCard({ c }: { c: Challenge }) {
                 <span><b>{Math.min(m.count, c.target)}</b><span className="text-ink-2"> / {c.target}</span></span>
               </div>
               <div className="mt-1 h-2 overflow-hidden rounded-full bg-canvas">
-                <div className={clsx("h-full rounded-full transition-all", m.completedAt ? "bg-easy" : m.me ? "bg-primary" : "bg-heat-3")} style={{ width: `${Math.min(100, (m.count / c.target) * 100)}%` }} />
+                <div className={clsx("bar-grow h-full rounded-full transition-all", m.completedAt ? "bg-easy" : m.me ? "bg-primary" : "bg-heat-3")} style={{ width: `${Math.min(100, (m.count / c.target) * 100)}%` }} />
               </div>
             </div>
           </li>

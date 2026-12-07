@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { Link, Navigate } from "react-router";
 import { Logo } from "../components/ui";
 import { TryDemoButton } from "../components/Demo";
+import { Reveal } from "../components/Motion";
 import { useMe } from "../hooks/queries";
 
 const REPO = "https://github.com/Hemant-Mhalsekar/CodeAtlas-DSA-Tracker-and-Notes";
@@ -25,15 +26,15 @@ function Shot({ src, alt, className, eager = false }: { src: string; alt: string
 function Feature({ eyebrow, icon, title, body, points, img, alt, flip }: { eyebrow: string; icon: ReactNode; title: string; body: string; points: string[]; img: string; alt: string; flip?: boolean }) {
   return (
     <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
-      <div className={clsx(flip && "lg:order-2")}>
+      <Reveal className={clsx(flip && "lg:order-2")}>
         <p className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-wide text-primary">{icon}{eyebrow}</p>
         <h3 className="mt-3 font-display text-[28px] font-bold leading-tight tracking-tight sm:text-[32px]">{title}</h3>
         <p className="mt-3 text-[16px] leading-relaxed text-ink-2">{body}</p>
         <ul className="mt-5 space-y-2.5">
           {points.map((p) => <li key={p} className="flex gap-2.5 text-[15px]"><Check className="mt-0.5 size-4 shrink-0 text-primary" />{p}</li>)}
         </ul>
-      </div>
-      <Shot src={img} alt={alt} className={clsx(flip && "lg:order-1")} />
+      </Reveal>
+      <Reveal delay={120} className={clsx(flip && "lg:order-1")}><Shot src={img} alt={alt} className="lift" /></Reveal>
     </div>
   );
 }
@@ -77,30 +78,30 @@ export function LandingPage() {
       <main>
         {/* Hero */}
         <section className="relative overflow-hidden">
-          <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-40 h-[560px] bg-[radial-gradient(60%_60%_at_50%_30%,rgba(118,85,233,0.16),transparent)]" />
+          <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-40 h-[560px] animate-glow bg-[radial-gradient(60%_60%_at_50%_30%,rgba(118,85,233,0.16),transparent)]" />
           <div className="relative mx-auto max-w-[1200px] px-5 pb-16 pt-16 text-center sm:pt-24">
-            <p className="mx-auto inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary-container/60 px-3 py-1 text-[13px] font-medium text-primary">
+            <p className="mx-auto inline-flex animate-rise items-center gap-2 rounded-full border border-primary/20 bg-primary-container/60 px-3 py-1 text-[13px] font-medium text-primary">
               <BookOpenCheck className="size-4" /> For anyone preparing for coding interviews
             </p>
-            <h1 className="mx-auto mt-6 max-w-[820px] font-display text-[40px] font-bold leading-[1.08] tracking-tight sm:text-[58px]">
+            <h1 style={{ animationDelay: "80ms" }} className="mx-auto mt-6 max-w-[820px] animate-rise font-display text-[40px] font-bold leading-[1.08] tracking-tight sm:text-[58px]">
               Turn LeetCode grinding into <span className="text-primary">interview readiness</span>
             </h1>
-            <p className="mx-auto mt-5 max-w-[640px] text-[17px] leading-relaxed text-ink-2 sm:text-[19px]">
+            <p style={{ animationDelay: "160ms" }} className="mx-auto mt-5 max-w-[640px] animate-rise text-[17px] leading-relaxed text-ink-2 sm:text-[19px]">
               CodeAtlas syncs every problem you solve, keeps your notes and mistakes in one place, and brings problems back for revision right before you'd forget them.
             </p>
-            <div className="mt-8 flex flex-wrap justify-center gap-3">
+            <div style={{ animationDelay: "240ms" }} className="mt-8 flex animate-rise flex-wrap justify-center gap-3">
               <Link to="/signup" className="btn-primary h-12 px-6 text-[15px]">Start free <ArrowRight className="size-4" /></Link>
               <TryDemoButton className="btn-secondary h-12 px-6 text-[15px]" />
             </div>
-            <p className="mt-3 text-[13px] text-ink-2">The demo opens a private sample account. No sign-up, deleted after 24 hours.</p>
-            <p className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-[13px] text-ink-2">
+            <p style={{ animationDelay: "300ms" }} className="mt-3 animate-rise text-[13px] text-ink-2">The demo opens a private sample account. No sign-up, deleted after 24 hours.</p>
+            <p style={{ animationDelay: "340ms" }} className="mt-4 flex animate-rise flex-wrap items-center justify-center gap-x-5 gap-y-1 text-[13px] text-ink-2">
               <span className="inline-flex items-center gap-1.5"><Check className="size-3.5 text-easy" /> Free</span>
               <span className="inline-flex items-center gap-1.5"><Check className="size-3.5 text-easy" /> Uses your public LeetCode profile</span>
               <span className="inline-flex items-center gap-1.5"><Check className="size-3.5 text-easy" /> Never asks for your LeetCode password</span>
             </p>
             <img src="/landing/mobile.webp" alt="CodeAtlas dashboard on a phone" width={390} height={844} fetchPriority="high"
-              className="mx-auto mt-12 block w-[250px] rounded-[32px] border-[7px] border-ink shadow-[0_30px_80px_-20px_rgba(64,32,160,0.45)] sm:hidden" />
-            <div className="relative mx-auto mt-14 hidden max-w-[1080px] sm:block">
+              style={{ animationDelay: "420ms" }} className="mx-auto mt-12 block w-[250px] animate-rise rounded-[32px] border-[7px] border-ink shadow-[0_30px_80px_-20px_rgba(64,32,160,0.45)] sm:hidden" />
+            <div style={{ animationDelay: "420ms" }} className="relative mx-auto mt-14 hidden max-w-[1080px] animate-rise sm:block">
               <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-[0_40px_100px_-30px_rgba(64,32,160,0.35)]">
                 <div className="flex items-center gap-1.5 border-b border-line bg-canvas px-4 py-2.5" aria-hidden>
                   <span className="size-2.5 rounded-full bg-[#ff5f57]" /><span className="size-2.5 rounded-full bg-[#febc2e]" /><span className="size-2.5 rounded-full bg-[#28c840]" />
@@ -108,7 +109,7 @@ export function LandingPage() {
                 <img src="/landing/dashboard.webp" alt="CodeAtlas dashboard with solved counts, streak heatmap, revision queue and today's plan" width={1600} height={1000} fetchPriority="high" className="block h-auto w-full" />
               </div>
               <img src="/landing/mobile.webp" alt="CodeAtlas dashboard on a phone" width={390} height={844} loading="lazy"
-                className="absolute -bottom-10 -right-4 hidden w-[170px] rounded-[28px] border-[6px] border-ink shadow-2xl lg:block xl:-right-12" />
+                className="absolute -bottom-10 -right-4 hidden w-[170px] animate-float rounded-[28px] border-[6px] border-ink shadow-2xl lg:block xl:-right-12" />
             </div>
           </div>
         </section>
@@ -124,18 +125,18 @@ export function LandingPage() {
         {/* How it works */}
         <section id="how" className="scroll-mt-20 py-20 sm:py-24">
           <div className="mx-auto max-w-[1200px] px-5">
-            <div className="mx-auto max-w-[640px] text-center">
+            <Reveal className="mx-auto max-w-[640px] text-center">
               <h2 className="font-display text-[32px] font-bold tracking-tight sm:text-[40px]">How it works</h2>
               <p className="mt-3 text-[17px] text-ink-2">Set it up once. After that, it keeps up with you.</p>
-            </div>
+            </Reveal>
             <ol className="mt-12 grid gap-6 md:grid-cols-3">
               {STEPS.map((s, i) => (
-                <li key={s.title} className="card relative p-7">
+                <Reveal as="li" key={s.title} delay={i * 110} className="card lift relative p-7">
                   <span className="absolute right-6 top-6 font-display text-4xl font-bold text-primary/15">{i + 1}</span>
                   <span className="grid size-11 place-items-center rounded-xl bg-primary-container text-primary"><s.icon className="size-5" /></span>
                   <h3 className="mt-5 text-lg font-semibold">{s.title}</h3>
                   <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{s.body}</p>
-                </li>
+                </Reveal>
               ))}
             </ol>
           </div>
@@ -174,14 +175,14 @@ export function LandingPage() {
         {/* Extras */}
         <section className="py-20 sm:py-24">
           <div className="mx-auto max-w-[1200px] px-5">
-            <h2 className="text-center font-display text-[32px] font-bold tracking-tight sm:text-[40px]">And the rest of the toolkit</h2>
+            <Reveal><h2 className="text-center font-display text-[32px] font-bold tracking-tight sm:text-[40px]">And the rest of the toolkit</h2></Reveal>
             <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {EXTRAS.map((e) => (
-                <div key={e.title} className="card p-6">
+              {EXTRAS.map((e, i) => (
+                <Reveal key={e.title} delay={(i % 3) * 90} className="card lift p-6">
                   <e.icon className="size-5 text-primary" />
                   <h3 className="mt-4 font-semibold">{e.title}</h3>
                   <p className="mt-1.5 text-[14px] leading-relaxed text-ink-2">{e.body}</p>
-                </div>
+                </Reveal>
               ))}
             </div>
           </div>
@@ -189,7 +190,7 @@ export function LandingPage() {
 
         {/* Extension */}
         <section id="extension" className="scroll-mt-20 px-5">
-          <div className="mx-auto grid max-w-[1200px] items-center gap-8 rounded-3xl bg-ink px-7 py-12 text-white sm:px-12 lg:grid-cols-[1.2fr_1fr]">
+          <Reveal className="mx-auto grid max-w-[1200px] items-center gap-8 rounded-3xl bg-ink px-7 py-12 text-white sm:px-12 lg:grid-cols-[1.2fr_1fr]">
             <div>
               <p className="text-[13px] font-semibold uppercase tracking-wide text-brand-soft">Chrome extension</p>
               <h2 className="mt-3 font-display text-[28px] font-bold leading-tight tracking-tight sm:text-[34px]">Your whole LeetCode history, in one click</h2>
@@ -203,19 +204,19 @@ export function LandingPage() {
                 <li key={p} className="flex gap-3 rounded-xl bg-white/5 px-4 py-3"><Check className="mt-0.5 size-4 shrink-0 text-brand-soft" />{p}</li>
               ))}
             </ul>
-          </div>
+          </Reveal>
         </section>
 
         {/* Final CTA */}
         <section className="py-24 text-center">
-          <div className="mx-auto max-w-[680px] px-5">
+          <Reveal className="mx-auto max-w-[680px] px-5">
             <h2 className="font-display text-[34px] font-bold tracking-tight sm:text-[44px]">Your next interview is closer than it looks</h2>
             <p className="mt-4 text-[17px] text-ink-2">Connect LeetCode in a minute and see everything you've solved, organised.</p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               <Link to="/signup" className="btn-primary h-12 px-6 text-[15px]">Create your free account <ChevronRight className="size-4" /></Link>
               <TryDemoButton className="btn-secondary h-12 px-6 text-[15px]" label="Look around first" />
             </div>
-          </div>
+          </Reveal>
         </section>
       </main>
 

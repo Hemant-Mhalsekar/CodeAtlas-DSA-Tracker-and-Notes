@@ -27,7 +27,7 @@ export function DiscoverPage() {
       {isLoading || !data ? (
         <div className="grid gap-6 lg:grid-cols-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-64" />)}</div>
       ) : (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div className="stagger grid grid-cols-1 gap-6 lg:grid-cols-2">
           <Section title="Strengthen weak spots" icon={<Sparkles className="size-4 text-brand" />} hint="Problems from the open topics where you've solved the least so far."
             empty={!data.weak.length && <p className="py-4 text-[13px] text-ink-2">You're strong across every open topic. Check the skill map for what's next.</p>}>
             {data.weak.map((p) => <LearnProblemRow key={p.slug} p={p} reason={p.reason} />)}

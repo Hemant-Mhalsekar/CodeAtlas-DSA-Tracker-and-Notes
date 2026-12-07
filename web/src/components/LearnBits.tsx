@@ -28,7 +28,7 @@ export function LearnProblemRow({ p, reason, dense }: { p: LearnProblem; reason?
 export function ProgressBar({ value, total, className }: { value: number; total: number; className?: string }) {
   return (
     <div className={clsx("h-2 overflow-hidden rounded-full bg-line", className)} role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={total}>
-      <div className="h-full rounded-full bg-brand transition-all" style={{ width: `${total ? Math.min(100, (value / total) * 100) : 0}%` }} />
+      <div className="bar-grow h-full rounded-full bg-brand transition-all" style={{ width: `${total ? Math.min(100, (value / total) * 100) : 0}%` }} />
     </div>
   );
 }

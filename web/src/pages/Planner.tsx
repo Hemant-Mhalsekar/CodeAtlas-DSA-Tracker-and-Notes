@@ -135,7 +135,7 @@ function TaskCard({ item, m }: { item: PlanItem; m: ReturnType<typeof usePlanMut
         <button className={clsx("mt-0.5 grid size-4 shrink-0 place-items-center rounded border", done ? "border-easy bg-easy text-white" : "border-line-strong hover:border-primary")}
           onClick={() => m.patch.mutate({ id: item.id, done: !item.done })} disabled={item.autoDone && !item.done}
           aria-label={done ? "Mark not done" : "Mark done"} title={item.autoDone ? "Done automatically from your activity" : undefined}>
-          {done && <Check className="size-3" />}
+          {done && <Check className="size-3 animate-pop" />}
         </button>
         <div className="min-w-0 flex-1">
           {href ? <Link to={href} className={clsx("block text-[13px] font-medium leading-snug hover:text-primary", done && "line-through")}>{item.title}</Link>
@@ -349,7 +349,7 @@ export function GoalCard({ today, compact = false }: { today: string; compact?: 
                 <p className="text-[13px]"><span className="font-semibold">{g.current}</span><span className="text-ink-2"> / {g.target}</span></p>
               </div>
               <div className="relative mt-1.5 h-2 overflow-hidden rounded-full bg-canvas">
-                <div className={clsx("h-full rounded-full", g.status === "behind" ? "bg-medium" : "bg-primary")} style={{ width: `${Math.min(100, (g.current / g.target) * 100)}%` }} />
+                <div className={clsx("bar-grow h-full rounded-full", g.status === "behind" ? "bg-medium" : "bg-primary")} style={{ width: `${Math.min(100, (g.current / g.target) * 100)}%` }} />
                 <div className="absolute inset-y-0 w-0.5 bg-ink/30" style={{ left: `${Math.min(100, (g.expected / g.target) * 100)}%` }} title={`Expected by today: ${g.expected}`} />
               </div>
               <div className="mt-1 flex items-center justify-between text-[11px] text-ink-2">

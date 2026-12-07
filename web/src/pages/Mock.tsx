@@ -7,6 +7,7 @@ import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YA
 import { Alert, DifficultyBadge, EmptyState, Modal, Skeleton } from "../components/ui";
 import { useInvalidatePlanning, useMe, useMock, useMocks, useSkillMap } from "../hooks/queries";
 import { api, errorMessage, type Mock, type MockLevel, type MockOutcome, type MockRatings, type MocksResponse } from "../lib/api";
+import { CountUp } from "../components/Motion";
 import { addDays, localDay } from "../lib/dates";
 
 const LEVEL_LABEL: Record<MockLevel, string> = { EASY_MEDIUM: "Easy → Medium", MEDIUM: "Medium", MEDIUM_HARD: "Medium + Hard", HARD: "Hard" };
@@ -103,9 +104,9 @@ function Home({ data }: { data: MocksResponse }) {
             {s.count ? (
               <>
                 <div className="mt-4 grid grid-cols-3 gap-3 text-center">
-                  <div className="rounded-2xl bg-canvas p-3"><p className="font-display text-2xl font-bold">{s.count}</p><p className="text-xs text-ink-2">done</p></div>
-                  <div className="rounded-2xl bg-canvas p-3"><p className={clsx("font-display text-2xl font-bold", scoreTone(s.avgScore ?? 0))}>{s.avgScore}</p><p className="text-xs text-ink-2">avg score</p></div>
-                  <div className="rounded-2xl bg-canvas p-3"><p className="font-display text-2xl font-bold text-primary">{s.bestScore}</p><p className="text-xs text-ink-2">best</p></div>
+                  <div className="rounded-2xl bg-canvas p-3"><p className="font-display text-2xl font-bold"><CountUp value={s.count} /></p><p className="text-xs text-ink-2">done</p></div>
+                  <div className="rounded-2xl bg-canvas p-3"><p className={clsx("font-display text-2xl font-bold", scoreTone(s.avgScore ?? 0))}><CountUp value={s.avgScore ?? 0} /></p><p className="text-xs text-ink-2">avg score</p></div>
+                  <div className="rounded-2xl bg-canvas p-3"><p className="font-display text-2xl font-bold text-primary"><CountUp value={s.bestScore ?? 0} /></p><p className="text-xs text-ink-2">best</p></div>
                 </div>
                 {s.trend.length > 1 && (
                   <div className="mt-4 h-40">
@@ -120,11 +121,11 @@ function Home({ data }: { data: MocksResponse }) {
                     </ResponsiveContainer>
                   </div>
                 )}
-                <ul className="mt-4 space-y-2 text-[13px]">
+                <ul className="stagger mt-4 space-y-2 text-[13px]">
                   {s.byDifficulty.filter((d) => d.attempted).map((d) => (
                     <li key={d.difficulty} className="flex items-center gap-3">
                       <span className="w-16"><DifficultyBadge value={d.difficulty} /></span>
-                      <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-canvas"><span className="block h-full rounded-full bg-primary" style={{ width: `${(d.solved / d.attempted) * 100}%` }} /></span>
+                      <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-canvas"><span className="block bar-grow h-full rounded-full bg-primary" style={{ width: `${(d.solved / d.attempted) * 100}%` }} /></span>
                       <span className="w-28 text-right text-ink-2">{d.solved}/{d.attempted} solved{d.avgSolveSec ? ` · ${Math.round(d.avgSolveSec / 60)}m` : ""}</span>
                     </li>
                   ))}
@@ -306,6 +307,13 @@ export function MockResultPage() {
   const navigate = useNavigate();
   const invalidatePlan = useInvalidatePlanning();
   const [planned, setPlanned] = useState(false);
+  // Start the score ring empty, then fill it on the next frame so it animates.
+  const [ringReady, setRingReady] = useState(false);
+  useEffect(() => {
+    if (!m) return;
+    const raf = requestAnimationFrame(() => setRingReady(true));
+    return () => cancelAnimationFrame(raf);
+  }, [m]);
   const missed = m?.problems.filter((p) => p.outcome !== "SOLVED") ?? [];
   const plan = useMutation({
     mutationFn: async () => { for (const p of missed) await api.post("/plan", { date: addDays(localDay(), 1), kind: "PROBLEM", problemSlug: p.slug }); },
@@ -316,6 +324,7 @@ export function MockResultPage() {
   if (error || !m) return <EmptyState icon={<Flag className="size-5" />} title="Mock interview not found" body="It may have been deleted." action={<Link to="/mock" className="btn-primary">Back to mock interviews</Link>} />;
   if (m.status === "ACTIVE") return <EmptyState icon={<Play className="size-5" />} title="This mock is still running" body="Head back to finish it." action={<Link to="/mock" className="btn-primary">Continue</Link>} />;
   const score = m.score ?? 0;
+  const shownScore = ringReady ? score : 0;
   return (
     <>
       <Link to="/mock" className="mb-5 inline-flex items-center gap-1.5 text-[13px] text-ink-2 hover:text-ink"><ArrowLeft className="size-4" /> Mock interviews</Link>
@@ -323,8 +332,8 @@ export function MockResultPage() {
         <section className="card flex flex-col items-center p-6 text-center lg:col-span-4">
           <p className="text-[13px] text-ink-2">{new Date(m.startedAt).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}</p>
           <div className="relative mt-4 grid size-40 place-items-center">
-            <svg viewBox="0 0 120 120" className="absolute inset-0 -rotate-90" aria-hidden><circle cx="60" cy="60" r="52" fill="none" stroke="var(--color-line)" strokeWidth="10" /><circle cx="60" cy="60" r="52" fill="none" stroke={score >= 75 ? "var(--color-easy)" : score >= 50 ? "var(--color-medium)" : "var(--color-hard)"} strokeWidth="10" strokeLinecap="round" strokeDasharray={2 * Math.PI * 52} strokeDashoffset={2 * Math.PI * 52 * (1 - score / 100)} /></svg>
-            <div><p className={clsx("font-display text-5xl font-bold", scoreTone(score))}>{score}</p><p className="text-xs text-ink-2">out of 100</p></div>
+            <svg viewBox="0 0 120 120" className="absolute inset-0 -rotate-90" aria-hidden><circle cx="60" cy="60" r="52" fill="none" stroke="var(--color-line)" strokeWidth="10" /><circle cx="60" cy="60" r="52" fill="none" stroke={score >= 75 ? "var(--color-easy)" : score >= 50 ? "var(--color-medium)" : "var(--color-hard)"} strokeWidth="10" strokeLinecap="round" strokeDasharray={2 * Math.PI * 52} strokeDashoffset={2 * Math.PI * 52 * (1 - shownScore / 100)} className="transition-[stroke-dashoffset] duration-[1200ms] ease-[cubic-bezier(0.22,1,0.36,1)]" /></svg>
+            <div><p className={clsx("font-display text-5xl font-bold", scoreTone(score))}><CountUp value={score} duration={1200} /></p><p className="text-xs text-ink-2">out of 100</p></div>
           </div>
           <p className="mt-4 text-[13px] text-ink-2">{LEVEL_LABEL[m.level]} · {m.problems.length} problem{m.problems.length > 1 ? "s" : ""} · {m.usedSec ? fmtDuration(m.usedSec) : "–"} of {m.minutes} min</p>
           <p className="mt-1 text-xs text-muted">60% from what you solved, 40% from your self-review</p>

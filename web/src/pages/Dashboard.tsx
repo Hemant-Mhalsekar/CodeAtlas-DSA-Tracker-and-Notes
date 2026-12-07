@@ -11,21 +11,22 @@ import { GoalCard } from "./Planner";
 import { useDashboard, useInvalidatePlanning, useMe, usePlan } from "../hooks/queries";
 import { api } from "../lib/api";
 import { localDay } from "../lib/dates";
+import { CountUp, stagger } from "../components/Motion";
 import type { Dashboard } from "../lib/api";
 import { greeting, problemLabel, relativeDay, timeAgo } from "../lib/format";
 
-function StatCard({ label, value, sub, bar, barClass, icon, iconClass }: {
-  label: string; value: number; sub: ReactNode; bar?: number; barClass: string; icon: ReactNode; iconClass: string;
+function StatCard({ label, value, sub, bar, barClass, icon, iconClass, index = 0 }: {
+  label: string; value: number; sub: ReactNode; bar?: number; barClass: string; icon: ReactNode; iconClass: string; index?: number;
 }) {
   return (
-    <div className="card p-5">
+    <div className="card animate-rise p-5" style={stagger(index, 70)}>
       <div className="flex items-center justify-between">
         <p className="font-medium text-ink-2">{label}</p>
         <span className={clsx("grid size-8 place-items-center rounded-lg", iconClass)}>{icon}</span>
       </div>
-      <p className="mt-3 flex items-baseline gap-1.5"><span className="font-display text-[32px] font-bold leading-none tracking-tight">{value}</span><span className="text-[13px] text-ink-2">problems</span></p>
+      <p className="mt-3 flex items-baseline gap-1.5"><span className="font-display text-[32px] font-bold leading-none tracking-tight"><CountUp value={value} /></span><span className="text-[13px] text-ink-2">problems</span></p>
       <div className="mt-4 flex items-center gap-3">
-        {bar === undefined ? <span className="flex-1" /> : <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-line"><div className={clsx("h-full rounded-full", barClass)} style={{ width: `${Math.min(100, bar)}%` }} /></div>}
+        {bar === undefined ? <span className="flex-1" /> : <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-line"><div className={clsx("bar-grow h-full rounded-full", barClass)} style={{ width: `${Math.min(100, bar)}%` }} /></div>}
         <span className="text-xs text-ink-2">{sub}</span>
       </div>
     </div>
@@ -39,9 +40,9 @@ function Stats({ d }: { d: Dashboard }) {
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <StatCard label="Total Solved" value={d.totals.total} barClass="bg-brand" icon={<CheckCircle2 className="size-4" />} iconClass="bg-primary-container text-primary"
         sub={<span className={delta > 0 ? "text-easy" : undefined}>{d.thisWeek} this week{delta !== 0 && ` (${delta > 0 ? "+" : ""}${delta})`}</span>} />
-      <StatCard label="Easy" value={d.totals.easy} bar={pct(d.totals.easy)} barClass="bg-easy" icon={<Leaf className="size-4" />} iconClass="bg-easy-soft text-easy" sub={`${pct(d.totals.easy)}% of total`} />
-      <StatCard label="Medium" value={d.totals.medium} bar={pct(d.totals.medium)} barClass="bg-medium" icon={<TrendingUp className="size-4" />} iconClass="bg-medium-soft text-medium" sub={`${pct(d.totals.medium)}% of total`} />
-      <StatCard label="Hard" value={d.totals.hard} bar={pct(d.totals.hard)} barClass="bg-hard" icon={<Zap className="size-4" />} iconClass="bg-hard-soft text-hard" sub={`${pct(d.totals.hard)}% of total`} />
+      <StatCard index={1} label="Easy" value={d.totals.easy} bar={pct(d.totals.easy)} barClass="bg-easy" icon={<Leaf className="size-4" />} iconClass="bg-easy-soft text-easy" sub={`${pct(d.totals.easy)}% of total`} />
+      <StatCard index={2} label="Medium" value={d.totals.medium} bar={pct(d.totals.medium)} barClass="bg-medium" icon={<TrendingUp className="size-4" />} iconClass="bg-medium-soft text-medium" sub={`${pct(d.totals.medium)}% of total`} />
+      <StatCard index={3} label="Hard" value={d.totals.hard} bar={pct(d.totals.hard)} barClass="bg-hard" icon={<Zap className="size-4" />} iconClass="bg-hard-soft text-hard" sub={`${pct(d.totals.hard)}% of total`} />
     </div>
   );
 }
@@ -161,7 +162,7 @@ function MistakesCard({ d }: { d: Dashboard }) {
               <Link to={`/problems?mistake=${encodeURIComponent(m.tag)}`} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 rounded-lg hover:opacity-80">
                 <span className="truncate text-[13px] font-medium">{m.tag}</span>
                 <span className="text-xs text-ink-2">{m.count}</span>
-                <span className="col-span-2 h-1.5 overflow-hidden rounded-full bg-line"><span className="block h-full rounded-full bg-hard/70" style={{ width: `${(m.count / max) * 100}%` }} /></span>
+                <span className="col-span-2 h-1.5 overflow-hidden rounded-full bg-line"><span className="block bar-grow h-full rounded-full bg-hard/70" style={{ width: `${(m.count / max) * 100}%` }} /></span>
               </Link>
             </li>
           ))}
@@ -223,7 +224,7 @@ function TodayPlanCard() {
             return (
               <li key={i.id} className="flex items-center gap-3 rounded-xl border border-line p-3">
                 <button className={clsx("grid size-5 shrink-0 place-items-center rounded border", isDone ? "border-easy bg-easy text-white" : "border-line-strong hover:border-primary")}
-                  disabled={i.autoDone && !i.done} onClick={() => toggle(i.id, !i.done)} aria-label={isDone ? "Mark not done" : "Mark done"}>{isDone && <Check className="size-3.5" />}</button>
+                  disabled={i.autoDone && !i.done} onClick={() => toggle(i.id, !i.done)} aria-label={isDone ? "Mark not done" : "Mark done"}>{isDone && <Check className="size-3.5 animate-pop" />}</button>
                 <Link to={i.kind === "REVISION" ? "/revision" : i.userProblemId ? `/problems/${i.userProblemId}` : "/planner"} className={clsx("min-w-0 flex-1 truncate text-[13px] font-medium hover:text-primary", isDone && "text-ink-2 line-through")}>{i.title}</Link>
                 {i.difficulty && <DifficultyBadge value={i.difficulty} />}
                 {i.userProblemId && !isDone && <Link to={`/focus?problem=${i.userProblemId}&label=${encodeURIComponent(i.title)}`} className="text-muted hover:text-primary" aria-label={`Focus on ${i.title}`}><Timer className="size-4" /></Link>}
@@ -275,12 +276,12 @@ export function DashboardPage() {
       ) : (
         <div className="space-y-6">
           <Stats d={d} />
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="grid animate-rise grid-cols-1 gap-6 lg:grid-cols-12" style={stagger(4, 70)}>
             <div className="min-w-0 lg:col-span-7"><RevisionCard d={d} /></div>
             <div className="min-w-0 lg:col-span-5"><TodayPlanCard /></div>
           </div>
-          <Streak d={d} />
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="animate-rise" style={stagger(5, 70)}><Streak d={d} /></div>
+          <div className="grid animate-rise grid-cols-1 gap-6 lg:grid-cols-12" style={stagger(6, 70)}>
             <section className="card min-w-0 p-6 lg:col-span-7">
               <div className="flex items-start justify-between">
                 <div>
@@ -297,7 +298,7 @@ export function DashboardPage() {
               <div className="mt-6"><DifficultyDonut totals={d.totals} /></div>
             </section>
           </div>
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="grid animate-rise grid-cols-1 gap-6 lg:grid-cols-12" style={stagger(7, 70)}>
             <div className="min-w-0 lg:col-span-7"><Recent d={d} onAdd={() => setAdding(true)} /></div>
             <div className="min-w-0 space-y-6 lg:col-span-5"><GoalCard today={localDay()} compact /><MistakesCard d={d} /></div>
           </div>

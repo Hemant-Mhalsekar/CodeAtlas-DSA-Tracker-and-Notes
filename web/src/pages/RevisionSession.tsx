@@ -98,8 +98,8 @@ export function RevisionSessionPage() {
             <Link to="/dashboard" className="btn-primary mt-6">Back to dashboard</Link>
           </div>
         ) : done ? (
-          <div className="card w-full max-w-md p-8 text-center">
-            <PartyPopper className="mx-auto size-10 text-brand" />
+          <div className="card w-full max-w-md animate-scale-in p-8 text-center">
+            <PartyPopper className="mx-auto size-10 animate-pop text-brand" />
             <h1 className="mt-3 text-xl font-bold">Session complete</h1>
             <p className="mt-1 text-ink-2">You revised {results.length} problem{results.length === 1 ? "" : "s"}.</p>
             <div className="mt-6 grid grid-cols-3 gap-3">
@@ -113,7 +113,7 @@ export function RevisionSessionPage() {
             </div>
           </div>
         ) : current ? (
-          <article className="card w-full max-w-2xl p-6 sm:p-8">
+          <article key={current.id} className="card w-full max-w-2xl animate-scale-in p-6 sm:p-8">
             <div className="flex flex-wrap items-center gap-2">
               <DifficultyBadge value={current.problem.difficulty} />
               {[...current.patterns, ...current.problem.tags].slice(0, 3).map((t) => <span key={t} className="rounded-full bg-primary-container px-2.5 py-0.5 text-xs text-on-primary-container">{t}</span>)}
