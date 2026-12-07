@@ -75,7 +75,7 @@ export function PlannerPage() {
             {anchor !== today && <button className="text-[13px] font-medium text-primary hover:underline" onClick={() => setAnchor(today)}>Today</button>}
             <div className="ml-auto flex rounded-xl bg-canvas p-1" role="tablist">
               {(["week", "month"] as const).map((v) => (
-                <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)} className={clsx("h-8 rounded-lg px-3 text-[13px] font-medium capitalize", view === v ? "bg-white text-primary shadow-sm" : "text-ink-2")}>{v === "week" ? "Weekly" : "Monthly"}</button>
+                <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)} className={clsx("h-8 rounded-lg px-3 text-[13px] font-medium capitalize", view === v ? "bg-surface text-primary shadow-sm" : "text-ink-2")}>{v === "week" ? "Weekly" : "Monthly"}</button>
               ))}
             </div>
           </div>
@@ -117,7 +117,7 @@ function WeekGrid({ from, today, byDay, onAdd, m }: { from: string; today: strin
             <div className="flex flex-1 flex-col gap-2">
               {items.map((i) => <TaskCard key={i.id} item={i} m={m} />)}
             </div>
-            <button className="mt-2 flex h-8 items-center justify-center gap-1 rounded-lg text-xs text-ink-2 hover:bg-white hover:text-primary" onClick={() => onAdd(d)} aria-label={`Add task on ${fmtDay(d)}`}><Plus className="size-3.5" /> Add</button>
+            <button className="mt-2 flex h-8 items-center justify-center gap-1 rounded-lg text-xs text-ink-2 hover:bg-surface hover:text-primary" onClick={() => onAdd(d)} aria-label={`Add task on ${fmtDay(d)}`}><Plus className="size-3.5" /> Add</button>
           </div>
         );
       })}
@@ -130,7 +130,7 @@ function TaskCard({ item, m }: { item: PlanItem; m: ReturnType<typeof usePlanMut
   const href = item.kind === "REVISION" ? "/revision" : item.userProblemId ? `/problems/${item.userProblemId}` : null;
   return (
     <div draggable onDragStart={(e) => e.dataTransfer.setData("text/plan-item", item.id)}
-      className={clsx("group relative cursor-grab rounded-xl border border-line bg-white p-2.5 shadow-sm active:cursor-grabbing", done && "opacity-60")}>
+      className={clsx("group relative cursor-grab rounded-xl border border-line bg-surface p-2.5 shadow-sm active:cursor-grabbing", done && "opacity-60")}>
       <div className="flex items-start gap-2">
         <button className={clsx("mt-0.5 grid size-4 shrink-0 place-items-center rounded border", done ? "border-easy bg-easy text-white" : "border-line-strong hover:border-primary")}
           onClick={() => m.patch.mutate({ id: item.id, done: !item.done })} disabled={item.autoDone && !item.done}
@@ -147,7 +147,7 @@ function TaskCard({ item, m }: { item: PlanItem; m: ReturnType<typeof usePlanMut
           </div>
         </div>
       </div>
-      <div className="mt-1.5 flex justify-end gap-1 sm:absolute sm:right-1 sm:top-1 sm:mt-0 sm:rounded-lg sm:bg-white sm:p-0.5 sm:opacity-0 sm:shadow-sm sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+      <div className="mt-1.5 flex justify-end gap-1 sm:absolute sm:right-1 sm:top-1 sm:mt-0 sm:rounded-lg sm:bg-surface sm:p-0.5 sm:opacity-0 sm:shadow-sm sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
         {item.url && <a href={item.url} target="_blank" rel="noreferrer" className="grid size-6 place-items-center rounded text-muted hover:bg-canvas hover:text-ink" aria-label="Open on LeetCode"><ExternalLink className="size-3.5" /></a>}
         {item.userProblemId && <Link to={`/focus?problem=${item.userProblemId}&label=${encodeURIComponent(item.title)}`} className="grid size-6 place-items-center rounded text-muted hover:bg-canvas hover:text-ink" aria-label="Focus on this"><Timer className="size-3.5" /></Link>}
         <button className="grid size-6 place-items-center rounded text-muted hover:bg-canvas hover:text-hard" onClick={() => m.remove.mutate(item.id)} aria-label="Delete task"><Trash2 className="size-3.5" /></button>
@@ -166,7 +166,7 @@ function MonthGrid({ from, to, month, today, byDay, onPick }: { from: string; to
           const items = byDay.get(d) ?? [];
           const done = items.filter((i) => i.done || i.autoDone).length;
           return (
-            <button key={d} onClick={() => onPick(d)} className={clsx("min-h-20 rounded-xl border p-1.5 text-left hover:border-primary", d.startsWith(month) ? "bg-white" : "bg-canvas text-muted", d === today ? "border-primary" : "border-line")}>
+            <button key={d} onClick={() => onPick(d)} className={clsx("min-h-20 rounded-xl border p-1.5 text-left hover:border-primary", d.startsWith(month) ? "bg-surface" : "bg-canvas text-muted", d === today ? "border-primary" : "border-line")}>
               <p className={clsx("text-xs font-semibold", d === today && "text-primary")}>{parseDay(d).getDate()}</p>
               {items.slice(0, 2).map((i) => <p key={i.id} className={clsx("mt-1 truncate rounded bg-primary-container/60 px-1 text-[10px] text-primary", (i.done || i.autoDone) && "line-through opacity-60")}>{i.title}</p>)}
               {items.length > 2 && <p className="mt-1 text-[10px] text-ink-2">+{items.length - 2} more</p>}
@@ -232,7 +232,7 @@ function AddTaskModal({ date, onClose }: { date: string | null; onClose: () => v
       <div className="space-y-4">
         <div className="grid grid-cols-4 gap-1 rounded-xl bg-canvas p-1">
           {(["PROBLEM", "TOPIC", "REVISION", "CUSTOM"] as const).map((k) => (
-            <button key={k} onClick={() => { setKind(k); setValue(""); }} className={clsx("h-8 rounded-lg text-xs font-medium", kind === k ? "bg-white text-primary shadow-sm" : "text-ink-2")}>{k === "PROBLEM" ? "Problem" : k === "TOPIC" ? "Topic" : k === "REVISION" ? "Revision" : "Custom"}</button>
+            <button key={k} onClick={() => { setKind(k); setValue(""); }} className={clsx("h-8 rounded-lg text-xs font-medium", kind === k ? "bg-surface text-primary shadow-sm" : "text-ink-2")}>{k === "PROBLEM" ? "Problem" : k === "TOPIC" ? "Topic" : k === "REVISION" ? "Revision" : "Custom"}</button>
           ))}
         </div>
         <Field label="Date"><input type="date" className="input" value={day} onChange={(e) => setDay(e.target.value)} /></Field>

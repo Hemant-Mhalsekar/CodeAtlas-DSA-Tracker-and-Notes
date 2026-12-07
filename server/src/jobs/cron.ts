@@ -1,3 +1,4 @@
+import { syncAchievements } from "../services/achievements.js";
 import cron from "node-cron";
 import { and, eq, isNotNull } from "drizzle-orm";
 import { db } from "../db/index.js";
@@ -21,6 +22,9 @@ export async function syncAllUsers() {
     await pause(1500); // be gentle with LeetCode
   }
   console.log(`[sync] ${ok}/${linked.length} users synced`);
+  // Record achievements for everyone, so profiles and stats cards stay current even for people
+  // who haven't opened the app lately.
+  for (const u of linked) await syncAchievements(u.id).catch(() => undefined);
   const catalog = await verifyCatalog().catch(() => null);
   if (catalog) console.log(`[catalog] checked ${catalog.checked} imported problems`);
 }

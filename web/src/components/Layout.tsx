@@ -1,8 +1,11 @@
 import { mmss, useFocus } from "./FocusTimer";
 import { RemindersBell } from "./Reminders";
 import { DemoBanner } from "./Demo";
+import { ThemeToggle } from "./ThemeToggle";
+import { AchievementCelebration } from "./Achievements";
 import { clsx } from "clsx";
 import {
+  Award,
   BookOpen, CalendarDays, Compass, FileBarChart, History, Medal, Mic, Layers, LayoutDashboard, ListChecks, LogOut, Map, Menu, RefreshCw,
   Search, Settings, Swords, Timer, Trophy, UserRound, Users, X, type LucideIcon,
 } from "lucide-react";
@@ -135,7 +138,7 @@ function UserMenu() {
   };
   return (
     <div className="relative">
-      <button className="flex items-center gap-2 rounded-full border border-line bg-white py-1 pl-1 pr-3 hover:bg-canvas" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}>
+      <button className="flex items-center gap-2 rounded-full border border-line bg-surface py-1 pl-1 pr-3 hover:bg-canvas" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}>
         <Avatar name={user.displayName || user.username} src={user.avatarUrl} size={28} />
         <span className="hidden text-[13px] font-medium sm:inline">{user.displayName || user.username}</span>
       </button>
@@ -144,6 +147,7 @@ function UserMenu() {
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
           <div role="menu" className="card absolute right-0 z-20 mt-2 w-52 origin-top-right animate-scale-in p-1.5">
             <Link role="menuitem" to={`/u/${user.username}`} onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 hover:bg-canvas"><UserRound className="size-4" /> Your profile</Link>
+            <Link role="menuitem" to={`/u/${user.username}#achievements`} onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 hover:bg-canvas"><Award className="size-4" /> Achievements</Link>
             <Link role="menuitem" to="/settings" onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 hover:bg-canvas"><Settings className="size-4" /> Settings</Link>
             <button role="menuitem" onClick={logout} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-hard hover:bg-hard-soft"><LogOut className="size-4" /> Log out</button>
           </div>
@@ -189,9 +193,9 @@ export function AppLayout({ allowGuest = false }: { allowGuest?: boolean }) {
   if (!user && allowGuest) {
     return (
       <div className="min-h-screen">
-        <header className="flex h-16 items-center gap-3 border-b border-line bg-white px-4 sm:px-7">
+        <header className="flex h-16 items-center gap-3 border-b border-line bg-surface px-4 sm:px-7">
           <Link to="/" aria-label="CodeAtlas home"><Logo /></Link>
-          <div className="ml-auto flex gap-2"><Link to="/login" className="btn-ghost">Log in</Link><Link to="/signup" className="btn-primary">Sign up free</Link></div>
+          <div className="ml-auto flex gap-2"><ThemeToggle /><Link to="/login" className="btn-ghost">Log in</Link><Link to="/signup" className="btn-primary">Sign up free</Link></div>
         </header>
         <main key={location.pathname} className="mx-auto max-w-[1100px] animate-page px-4 py-7 sm:px-7"><Outlet /></main>
       </div>
@@ -201,27 +205,29 @@ export function AppLayout({ allowGuest = false }: { allowGuest?: boolean }) {
 
   return (
     <div className="min-h-screen lg:pl-64">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-line bg-white lg:block"><Sidebar /></aside>
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-line bg-surface lg:block"><Sidebar /></aside>
       {mobileNav && (
         <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 animate-fade-in bg-ink/30" onClick={() => setMobileNav(false)} />
-          <aside className="absolute inset-y-0 left-0 w-72 animate-slide-in bg-white shadow-xl">
+          <div className="absolute inset-0 animate-fade-in bg-black/45" onClick={() => setMobileNav(false)} />
+          <aside className="absolute inset-y-0 left-0 w-72 animate-slide-in bg-surface shadow-xl">
             <button className="btn-ghost absolute right-3 top-4 h-8 px-2" onClick={() => setMobileNav(false)} aria-label="Close menu"><X className="size-4" /></button>
             <Sidebar onNavigate={() => setMobileNav(false)} />
           </aside>
         </div>
       )}
-      <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-line bg-white/90 px-4 backdrop-blur sm:px-7">
+      <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-line bg-surface/90 px-4 backdrop-blur sm:px-7">
         <button className="btn-ghost h-9 px-2 lg:hidden" onClick={() => setMobileNav(true)} aria-label="Open menu"><Menu className="size-5" /></button>
         <SearchBox />
         <div className="ml-auto flex items-center gap-2">
           <MiniTimer />
           {!user.isDemo && <SyncButton />}
+          <ThemeToggle className="hidden sm:grid" />
           <RemindersBell />
           <UserMenu />
         </div>
       </header>
       <DemoBanner user={user} />
+      <AchievementCelebration />
       {/* Keyed by path so each page eases in when you switch. */}
       <main key={location.pathname} className="mx-auto max-w-[1240px] animate-page px-4 py-7 sm:px-7">
         <Outlet />

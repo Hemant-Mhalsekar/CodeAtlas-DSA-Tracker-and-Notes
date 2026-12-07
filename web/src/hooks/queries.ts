@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type Mock, type MocksResponse, type FriendNote, type SharedNote, type ChallengesResponse, type Contests, type WeeklyReport, type FocusStats, type Goal, type PlanItem, type PlanSuggestion, type Reminder, type Discover, type ProblemLearning, type SheetDetail, type SheetSummary, type SkillMap, type ActivityItem, type FriendsResponse, type Leaderboard, type PublicProfile, type Dashboard, type LeetCodeStatus, type ProblemDetail, type ProblemItem, type ProblemList, type ReviewRating, type RevisionQueue, type User } from "../lib/api";
+import { api, type Achievement, type Mock, type MocksResponse, type FriendNote, type SharedNote, type ChallengesResponse, type Contests, type WeeklyReport, type FocusStats, type Goal, type PlanItem, type PlanSuggestion, type Reminder, type Discover, type ProblemLearning, type SheetDetail, type SheetSummary, type SkillMap, type ActivityItem, type FriendsResponse, type Leaderboard, type PublicProfile, type Dashboard, type LeetCodeStatus, type ProblemDetail, type ProblemItem, type ProblemList, type ReviewRating, type RevisionQueue, type User } from "../lib/api";
 
 export const keys = {
   me: ["me"] as const,
@@ -78,7 +78,7 @@ export function useInvalidateProgress() {
     qc.invalidateQueries({ queryKey: ["weekly-report"] });
     qc.invalidateQueries({ queryKey: ["contests"] });
     qc.invalidateQueries({ queryKey: ["challenges"] });
-    for (const k of ["plan", "goals", "reminders"]) qc.invalidateQueries({ queryKey: [k] });
+    for (const k of ["plan", "goals", "reminders", "achievements"]) qc.invalidateQueries({ queryKey: [k] });
   }, [qc]);
 }
 
@@ -229,3 +229,12 @@ export const useFriendNotes = (userProblemId: string) =>
 
 export const useMocks = () => useQuery({ queryKey: ["mocks"], queryFn: async () => (await api.get<MocksResponse>("/mocks")).data });
 export const useMock = (id: string) => useQuery({ queryKey: ["mock", id], queryFn: async () => (await api.get<Mock>(`/mocks/${id}`)).data, retry: false });
+
+export function useAchievements(enabled = true) {
+  return useQuery({
+    queryKey: ["achievements"],
+    queryFn: async () => (await api.get<{ achievements: Achievement[]; earned: number; total: number }>("/achievements")).data,
+    enabled,
+    staleTime: 60_000,
+  });
+}

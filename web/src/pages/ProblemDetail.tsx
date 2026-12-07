@@ -159,7 +159,7 @@ function NoteBlock({ value, placeholder, onChange, onFocus, mono, rows = 3, clas
         onBlur={() => setEditing(false)}
         onChange={(e) => onChange(e.target.value)}
         className={clsx(
-          "block w-full resize-none rounded-xl border border-transparent bg-transparent px-3 py-2 -mx-3 leading-relaxed text-ink-2 placeholder:text-muted/80 hover:border-line focus:border-primary focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/15",
+          "block w-full resize-none rounded-xl border border-transparent bg-transparent px-3 py-2 -mx-3 leading-relaxed text-ink-2 placeholder:text-muted/80 hover:border-line focus:border-primary focus:bg-surface focus:outline-none focus:ring-2 focus:ring-primary/15",
           mono && "font-mono text-[13px]",
           className,
         )}

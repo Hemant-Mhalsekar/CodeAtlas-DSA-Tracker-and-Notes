@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link, Navigate } from "react-router";
+import { ThemeToggle } from "../components/ThemeToggle";
 import { Logo } from "../components/ui";
 import { TryDemoButton } from "../components/Demo";
 import { Reveal } from "../components/Motion";
@@ -14,7 +15,7 @@ const REPO = "https://github.com/Hemant-Mhalsekar/CodeAtlas-DSA-Tracker-and-Note
 
 function Shot({ src, alt, className, eager = false }: { src: string; alt: string; className?: string; eager?: boolean }) {
   return (
-    <div className={clsx("overflow-hidden rounded-2xl border border-line bg-white shadow-[0_24px_60px_-20px_rgba(64,32,160,0.25)]", className)}>
+    <div className={clsx("overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_24px_60px_-20px_rgba(64,32,160,0.25)]", className)}>
       <div className="flex items-center gap-1.5 border-b border-line bg-canvas px-4 py-2.5" aria-hidden>
         <span className="size-2.5 rounded-full bg-[#ff5f57]" /><span className="size-2.5 rounded-full bg-[#febc2e]" /><span className="size-2.5 rounded-full bg-[#28c840]" />
       </div>
@@ -58,8 +59,8 @@ export function LandingPage() {
   const { data: me } = useMe();
   if (me) return <Navigate to="/dashboard" replace />;
   return (
-    <div className="min-h-screen bg-white text-ink">
-      <header className="sticky top-0 z-30 border-b border-line/70 bg-white/85 backdrop-blur">
+    <div className="min-h-screen bg-surface text-ink">
+      <header className="sticky top-0 z-30 border-b border-line/70 bg-surface/85 backdrop-blur">
         <nav className="mx-auto flex h-16 max-w-[1200px] items-center gap-6 px-5" aria-label="Main">
           <Link to="/" aria-label="CodeAtlas home"><Logo /></Link>
           <div className="hidden items-center gap-6 text-[14px] text-ink-2 md:flex">
@@ -69,6 +70,7 @@ export function LandingPage() {
             <a href={REPO} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:text-ink">GitHub <ExternalLink className="size-3.5" /></a>
           </div>
           <div className="ml-auto flex items-center gap-2">
+            <ThemeToggle />
             <Link to="/login" className="btn-ghost h-9 text-[14px]">Log in</Link>
             <Link to="/signup" className="btn-primary h-9 text-[14px]">Start free</Link>
           </div>
@@ -102,7 +104,7 @@ export function LandingPage() {
             <img src="/landing/mobile.webp" alt="CodeAtlas dashboard on a phone" width={390} height={844} fetchPriority="high"
               style={{ animationDelay: "420ms" }} className="mx-auto mt-12 block w-[250px] animate-rise rounded-[32px] border-[7px] border-ink shadow-[0_30px_80px_-20px_rgba(64,32,160,0.45)] sm:hidden" />
             <div style={{ animationDelay: "420ms" }} className="relative mx-auto mt-14 hidden max-w-[1080px] animate-rise sm:block">
-              <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-[0_40px_100px_-30px_rgba(64,32,160,0.35)]">
+              <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_40px_100px_-30px_rgba(64,32,160,0.35)]">
                 <div className="flex items-center gap-1.5 border-b border-line bg-canvas px-4 py-2.5" aria-hidden>
                   <span className="size-2.5 rounded-full bg-[#ff5f57]" /><span className="size-2.5 rounded-full bg-[#febc2e]" /><span className="size-2.5 rounded-full bg-[#28c840]" />
                 </div>
@@ -143,7 +145,7 @@ export function LandingPage() {
         </section>
 
         {/* Features */}
-        <section id="features" className="scroll-mt-20 bg-gradient-to-b from-canvas to-white py-20 sm:py-24">
+        <section id="features" className="scroll-mt-20 bg-gradient-to-b from-canvas to-surface py-20 sm:py-24">
           <div className="mx-auto max-w-[1200px] space-y-24 px-5 sm:space-y-28">
             <Feature eyebrow="Notes" icon={<NotebookPen className="size-4" />} title="Notes you can actually use later"
               body="Every problem gets a page: approach, complexity, key insights, pitfalls and your code, in a template that keeps you honest."
@@ -190,13 +192,13 @@ export function LandingPage() {
 
         {/* Extension */}
         <section id="extension" className="scroll-mt-20 px-5">
-          <Reveal className="mx-auto grid max-w-[1200px] items-center gap-8 rounded-3xl bg-ink px-7 py-12 text-white sm:px-12 lg:grid-cols-[1.2fr_1fr]">
+          <Reveal className="mx-auto grid max-w-[1200px] items-center gap-8 rounded-3xl bg-[#17171d] px-7 dark:bg-surface-2 dark:ring-1 dark:ring-line py-12 text-white sm:px-12 lg:grid-cols-[1.2fr_1fr]">
             <div>
               <p className="text-[13px] font-semibold uppercase tracking-wide text-brand-soft">Chrome extension</p>
               <h2 className="mt-3 font-display text-[28px] font-bold leading-tight tracking-tight sm:text-[34px]">Your whole LeetCode history, in one click</h2>
               <p className="mt-3 text-[16px] leading-relaxed text-white/70">LeetCode's public profile only shows your last 20 solves. The extension uses the session already in your browser to import everything you've ever solved, with dates, then saves each new Accepted as you go.</p>
               <div className="mt-6 flex flex-wrap gap-3">
-                <a href={`${REPO}/releases`} target="_blank" rel="noreferrer" className="btn h-11 bg-white px-5 text-[14px] font-semibold text-ink hover:bg-white/90">Download the extension <ExternalLink className="size-4" /></a>
+                <a href={`${REPO}/releases`} target="_blank" rel="noreferrer" className="btn h-11 bg-white px-5 text-[14px] font-semibold text-[#17171d] hover:bg-white/90">Download the extension <ExternalLink className="size-4" /></a>
               </div>
             </div>
             <ul className="space-y-3 text-[15px]">

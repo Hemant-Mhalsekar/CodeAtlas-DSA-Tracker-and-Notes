@@ -104,6 +104,7 @@ export interface PublicProfile {
   topTags: { tag: string; count: number }[];
   recent: { title: string; frontendId: string | null; difficulty: Difficulty; solvedAt: string }[] | null;
   sharedNotes: { token: string; mode: ShareMode; title: string; frontendId: string | null; difficulty: Difficulty; updatedAt: string }[];
+  achievements: EarnedAchievement[];
 }
 
 export type ReviewRating = "HARD" | "OK" | "EASY";
@@ -413,3 +414,20 @@ export interface MocksResponse {
 
 export interface NotificationSettings { reminderEmail: boolean; reminderPush: boolean; weeklyEmail: boolean; reminderHour: number; timezone: string; email: string }
 export interface NotificationsResponse { settings: NotificationSettings; emailAvailable: boolean; pushPublicKey: string | null; pushDevices: string[] }
+
+export type AchievementTier = "bronze" | "silver" | "gold";
+export interface EarnedAchievement {
+  id: string;
+  name: string;
+  description: string;
+  icon: string;
+  tier: AchievementTier;
+  earnedAt: string;
+}
+export interface Achievement extends Omit<EarnedAchievement, "earnedAt"> {
+  group: string;
+  earned: boolean;
+  earnedAt: string | null;
+  seen: boolean;
+  progress: { current: number; target: number };
+}

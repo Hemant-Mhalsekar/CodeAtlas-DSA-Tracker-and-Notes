@@ -88,6 +88,27 @@ a.link:hover { text-decoration: underline; }
 .msg { padding: 12px 14px; color: #5d5e67; }
 .msg a { color: #6440d6; font-weight: 600; }
 .err { color: #ba1a1a; }
+/* Dark theme: follows LeetCode's own theme (it sets class="dark" on <html>), else the OS setting. */
+:host(.dark) .wrap, :host(.dark) .pill { color: #ececf1; }
+:host(.dark) .pill { background: #18181e; border-color: #3a3150; box-shadow: 0 4px 14px rgba(0,0,0,.5); }
+:host(.dark) .pill .sub, :host(.dark) .meta, :host(.dark) .label, :host(.dark) .x, :host(.dark) .msg, :host(.dark) .tabs button, :host(.dark) .seg button, :host(.dark) .chip { color: #aeaebb; }
+:host(.dark) .meta b { color: #ececf1; }
+:host(.dark) .card { background: #18181e; border-color: #2a2a34; box-shadow: 0 12px 32px rgba(0,0,0,.55); }
+:host(.dark) .head { background: #262044; }
+:host(.dark) .kicker, :host(.dark) a.link, :host(.dark) .msg a, :host(.dark) .md-box a { color: #b9a3ff; }
+:host(.dark) .x:hover { background: rgba(255,255,255,.08); }
+:host(.dark) .seg button, :host(.dark) .chip { background: #18181e; border-color: #2a2a34; }
+:host(.dark) .seg button[aria-pressed="true"] { background: #262044; border-color: #8467f2; color: #ddd2ff; }
+:host(.dark) .chip[aria-pressed="true"] { background: #7c5cf0; border-color: #7c5cf0; color: #fff; }
+:host(.dark) .chip-input { background: #18181e; color: #ececf1; border-color: #8467f2; }
+:host(.dark) .tabs button[aria-selected="true"] { background: #262044; color: #ddd2ff; }
+:host(.dark) textarea { background: #0f0f14; border-color: #2a2a34; color: #ececf1; }
+:host(.dark) textarea:focus { border-color: #8467f2; box-shadow: 0 0 0 3px rgba(132,103,242,.25); }
+:host(.dark) .md-box { background: #0f0f14; border-color: #2a2a34; color: #ececf1; }
+:host(.dark) .md-box code { background: #2a2a34; }
+:host(.dark) .primary { background: #7c5cf0; } :host(.dark) .primary:hover { background: #8b6cf6; }
+:host(.dark) .hint { color: #81818f; }
+:host(.dark) .err { color: #ff6b6b; }
 `;
 
 const LOGO = `<svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><path d="M9 16a7 7 0 1 1 7 7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="16" cy="16" r="2.5" fill="#fff"/></svg>`;
@@ -120,7 +141,18 @@ export class Overlay {
     this.root.innerHTML = `<style>${CSS}</style><div class="wrap"></div>`;
     this.wrap = this.root.querySelector(".wrap")!;
     document.documentElement.appendChild(this.host);
+    this.syncTheme();
+    // LeetCode switches theme by toggling a class on <html>; follow it.
+    new MutationObserver(() => this.syncTheme()).observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme"] });
+    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => this.syncTheme());
     document.addEventListener("keydown", this.onKey, true);
+  }
+
+  private syncTheme() {
+    const html = document.documentElement;
+    const lc = html.classList.contains("dark") ? "dark" : html.classList.contains("light") ? "light" : html.dataset.theme;
+    const dark = lc ? lc === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+    this.host.classList.toggle("dark", dark);
   }
 
   setTitle(title: string) {

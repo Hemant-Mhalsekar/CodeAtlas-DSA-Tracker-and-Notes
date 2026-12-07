@@ -10,6 +10,8 @@ import { ConnectPage } from "./Connect";
 import { ExtensionCard } from "../components/ExtensionCard";
 import { NotificationSettings } from "../components/NotificationSettings";
 import { AccountSecurity } from "../components/AccountSecurity";
+import { StatsCardSettings } from "../components/StatsCardSettings";
+import { ThemeSelect } from "../components/ThemeToggle";
 
 function Toggle({ checked, onChange, label, hint }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint: string }) {
   return (
@@ -45,6 +47,7 @@ function ProfileSettings() {
         <Toggle checked={user.profilePublic} onChange={(v) => save.mutate({ profilePublic: v })} label="Public profile" hint="Anyone with the link can see your stats and heatmap, and you can appear on the global leaderboard (with a verified LeetCode account). Friends can always see your profile." />
         <Toggle checked={user.shareActivity} onChange={(v) => save.mutate({ shareActivity: v })} label="Share what I solve" hint="Show your recently solved problems in friends' activity feeds and on your profile." />
       </div>
+      <div className="mt-8"><StatsCardSettings user={user} onMakePublic={() => save.mutate({ profilePublic: true })} /></div>
     </section>
   );
 }
@@ -92,6 +95,14 @@ export function SettingsPage() {
             <p className="mt-0.5 text-xs text-muted">Member since {formatDate(user.createdAt)} · {user.hasPassword ? "Email and password" : "Google sign-in"}</p>
           </div>
           <button className="btn-secondary" onClick={logout}><LogOut className="size-4" /> Log out</button>
+        </div>
+      </section>
+
+      <section>
+        <h2 className="mb-3 text-base font-semibold">Appearance</h2>
+        <div className="card flex flex-wrap items-center justify-between gap-4 p-5">
+          <div><p className="font-medium">Theme</p><p className="text-[13px] text-ink-2">System follows your device's light or dark setting.</p></div>
+          <ThemeSelect />
         </div>
       </section>
 

@@ -6,6 +6,7 @@ import {
   jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -265,3 +266,12 @@ export type Difficulty = (typeof difficultyEnum.enumValues)[number];
 export type ProblemStatus = (typeof problemStatusEnum.enumValues)[number];
 export type ReviewRating = (typeof reviewRatingEnum.enumValues)[number];
 
+
+// Achievements a user has earned (definitions live in services/achievements.ts). `seen` is false
+// until the app has celebrated it.
+export const userAchievements = pgTable("user_achievements", {
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  achievementId: text("achievement_id").notNull(),
+  earnedAt: timestamp("earned_at", { withTimezone: true }).notNull().defaultNow(),
+  seen: boolean("seen").notNull().default(false),
+}, (t) => [primaryKey({ columns: [t.userId, t.achievementId] })]);

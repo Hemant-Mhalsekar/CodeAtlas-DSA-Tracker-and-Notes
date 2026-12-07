@@ -36,7 +36,7 @@ export function RemindersBell() {
 
   return (
     <div className="relative">
-      <button className="relative grid size-9 place-items-center rounded-full border border-line bg-white hover:bg-canvas" onClick={() => setOpen((o) => !o)} aria-label={`Reminders${items.length ? ` (${items.length})` : ""}`} aria-haspopup="menu" aria-expanded={open}>
+      <button className="relative grid size-9 place-items-center rounded-full border border-line bg-surface hover:bg-canvas" onClick={() => setOpen((o) => !o)} aria-label={`Reminders${items.length ? ` (${items.length})` : ""}`} aria-haspopup="menu" aria-expanded={open}>
         <Bell className="size-4 text-ink-2" />
         {items.length > 0 && <span key={items.length} className="animate-pop absolute -right-0.5 -top-0.5 grid size-4 place-items-center rounded-full bg-hard text-[10px] font-bold text-white">{items.length}</span>}
       </button>
