@@ -6,6 +6,13 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import * as webpush from "web-push";
 import { env, emailEnabled, pushEnabled } from "../env.js";
 
+/** Resend rejected the email; `message` is Resend's own explanation. */
+export class MailError extends Error {
+  constructor(message: string, public status: number) {
+    super(message);
+  }
+}
+
 export interface Email { to: string; subject: string; html: string; text: string; headers?: Record<string, string> }
 export interface Mailer { send(e: Email): Promise<void> }
 export interface PushTarget { endpoint: string; p256dh: string; auth: string }
@@ -21,7 +28,10 @@ const resendMailer: Mailer = {
       body: JSON.stringify({ from: env.EMAIL_FROM, to: [e.to], subject: e.subject, html: e.html, text: e.text, headers: e.headers }),
       signal: AbortSignal.timeout(15_000),
     });
-    if (!res.ok) throw new Error(`Resend responded ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as { message?: string; name?: string } | null;
+      throw new MailError(body?.message ?? `Resend responded with ${res.status}.`, res.status);
+    }
   },
 };
 

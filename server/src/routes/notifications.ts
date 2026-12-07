@@ -4,11 +4,11 @@ import { z } from "zod";
 import { db } from "../db/index.js";
 import { pushSubscriptions, users } from "../db/schema.js";
 import { env } from "../env.js";
-import { badRequest } from "../lib/http.js";
+import { badRequest, HttpError } from "../lib/http.js";
 import { isTimeZone, localParts, zonedMidnight } from "../lib/tz.js";
 import { currentUser, requireAuth } from "../middleware/requireAuth.js";
 import { digestEmail, digestPush, pushToUser } from "../services/digest.js";
-import { getMailer, getPusher, verifyUnsubscribe } from "../services/notify.js";
+import { getMailer, getPusher, MailError, verifyUnsubscribe } from "../services/notify.js";
 import { buildReminders } from "../services/reminders.js";
 
 export const notificationsRouter = Router();
@@ -92,7 +92,13 @@ notificationsRouter.post("/test", async (req, res) => {
   if (channel === "email") {
     const mailer = getMailer();
     if (!mailer) throw badRequest("Email isn't set up on this server yet.", "email_unavailable");
-    await mailer.send(digestEmail(user, list));
+    try {
+      await mailer.send(digestEmail(user, list));
+    } catch (err) {
+      // Show Resend's reason (wrong key, unverified sender, test-only recipient…) instead of a bare 500.
+      if (err instanceof MailError) throw new HttpError(502, `The email service refused it: ${err.message}`, "email_failed");
+      throw err;
+    }
     return res.json({ ok: true, sent: 1 });
   }
   if (!getPusher()) throw badRequest("Push isn't set up on this server yet.", "push_unavailable");

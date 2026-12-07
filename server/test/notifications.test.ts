@@ -5,7 +5,7 @@ import { db } from "../src/db/index.js";
 import { problems, userProblems, users } from "../src/db/schema.js";
 import { localParts, zonedMidnight } from "../src/lib/tz.js";
 import { sendDueNotifications } from "../src/services/digest.js";
-import { setNotifiers, unsubscribeUrl, type Email, type PushMessage, type PushTarget } from "../src/services/notify.js";
+import { MailError, setNotifiers, unsubscribeUrl, type Email, type PushMessage, type PushTarget } from "../src/services/notify.js";
 import { app, installFakeLeetCode, resetDb, signedInAgent } from "./helpers.js";
 
 let mail: Email[];
@@ -58,6 +58,13 @@ describe("notification settings and push devices", () => {
 
     await a.post("/api/notifications/push/unsubscribe").send({ endpoint: "https://push.example/abc" }).expect(200);
     expect((await a.get("/api/notifications")).body.settings.reminderPush).toBe(false);
+  });
+
+  it("shows the email service's reason when it refuses a test email", async () => {
+    const a = await signedInAgent("alice");
+    setNotifiers({ send: async () => { throw new MailError("You can only send testing emails to your own email address.", 403); } }, null);
+    const r = await a.post("/api/notifications/test").send({ channel: "email" }).expect(502);
+    expect(r.body).toMatchObject({ code: "email_failed", error: "The email service refused it: You can only send testing emails to your own email address." });
   });
 
   it("unsubscribe links work without logging in and can't be forged", async () => {
