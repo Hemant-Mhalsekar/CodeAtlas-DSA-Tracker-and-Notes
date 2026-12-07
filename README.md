@@ -37,6 +37,7 @@ LeetCode tells you *how many* problems you've solved. It doesn't help you rememb
 - **Practise under pressure:** timed mock interviews with a score history, plus LeetCode contest tracking.
 - **Better with friends:** leaderboards, challenges and shared notes.
 - **Show it off:** 28 achievements to unlock, and a live stats card for your GitHub README. Light and dark themes.
+- **Quick to use, easy to leave:** LeetCode's daily question on your dashboard, a ⌘K command palette, and one-click export of your notes (Markdown), problems (CSV) or everything (JSON).
 
 ## A quick look
 

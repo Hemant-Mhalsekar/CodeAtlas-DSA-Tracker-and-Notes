@@ -72,6 +72,20 @@ function updateSection(s: State): string {
   return "";
 }
 
+function dailyRow(s: Summary): string {
+  const d = s.daily;
+  if (!d) return "";
+  const status = d.solvedToday
+    ? `<span class="good small">✓ Solved</span>`
+    : d.planned ? `<span class="muted small">In plan</span>` : `<button class="link small" id="add-daily">+ Add to plan</button>`;
+  return `<div class="daily">
+    <span class="kicker">Daily</span>
+    ${ext(d.url, esc(`${d.frontendId}. ${d.title}`), "daily-title")}
+    <span class="diff ${d.difficulty.toLowerCase()}">${d.difficulty[0] + d.difficulty.slice(1).toLowerCase()}</span>
+    ${status}
+  </div>`;
+}
+
 function todaySection(): string {
   if (summaryError) return `<div class="box"><p class="bad small">${esc(summaryError)}</p></div>`;
   if (!summary) return `<div class="box"><div class="stats"><div class="stat skel"></div><div class="stat skel"></div><div class="stat skel"></div></div></div>`;
@@ -90,6 +104,7 @@ function todaySection(): string {
       <div class="stat"><b>${s.currentStreak}</b><span>day streak</span></div>
       ${ext(site("/revision"), `<b>${s.revisionsDue}</b><span>${s.revisionsDue === 1 ? "revision due" : "revisions due"}</span>`, `stat${s.revisionsDue ? " warn" : ""}`)}
     </div>
+    ${dailyRow(s)}
     <div class="row-head"><p class="strong">Today's plan</p>${s.planTotal ? `<span class="muted small">${s.planDone}/${s.planTotal} done</span>` : ""}</div>
     ${plan}
   </div>`;
@@ -231,6 +246,12 @@ root.addEventListener("click", async (e) => {
   } else if (id === "open-panel" && current) {
     await chrome.tabs.sendMessage(current.tabId, { type: "PANEL_OPEN" }).catch(() => chrome.tabs.reload(current!.tabId));
     window.close();
+  } else if (id === "add-daily") {
+    const r = await send<Summary["daily"]>({ type: "POPUP_ADD_DAILY", today: localToday().today });
+    if (r.ok && summary) {
+      summary.daily = r.data;
+      await loadSummary();
+    }
   } else if (id === "update-help") {
     showUpdateHelp = !showUpdateHelp;
     render();

@@ -6,6 +6,7 @@ import { Link } from "react-router";
 import { DifficultyDonut, HeatLegend, Heatmap, WeeklyChart } from "../components/charts";
 import { AddProblemModal } from "../components/AddProblemModal";
 import { ShareCard } from "../components/ShareCard";
+import { DailyQuestionCard } from "../components/DailyQuestion";
 import { DifficultyBadge, EmptyState, Skeleton } from "../components/ui";
 import { GoalCard } from "./Planner";
 import { useDashboard, useInvalidatePlanning, useMe, usePlan } from "../hooks/queries";
@@ -276,6 +277,7 @@ export function DashboardPage() {
       ) : (
         <div className="space-y-6">
           <Stats d={d} />
+          <div className="animate-rise" style={stagger(3, 70)}><DailyQuestionCard /></div>
           <div className="grid animate-rise grid-cols-1 gap-6 lg:grid-cols-12" style={stagger(4, 70)}>
             <div className="min-w-0 lg:col-span-7"><RevisionCard d={d} /></div>
             <div className="min-w-0 lg:col-span-5"><TodayPlanCard /></div>

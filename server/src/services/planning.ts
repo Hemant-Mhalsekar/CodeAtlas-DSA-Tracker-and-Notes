@@ -6,6 +6,11 @@ import { NEETCODE, topicsForProblem } from "./learn.js";
 
 const DAY = 864e5;
 export const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s + "T00:00:00Z"));
+/** The browser's local date when it's plausible (within two days of now), else today in UTC. */
+export function clientToday(asked: unknown, now = new Date()): string {
+  const s = typeof asked === "string" ? asked : "";
+  return isDay(s) && Math.abs(Date.parse(s + "T12:00:00Z") - now.getTime()) < 2 * 864e5 ? s : now.toISOString().slice(0, 10);
+}
 export const addDay = (d: string, n: number) => new Date(Date.parse(d + "T00:00:00Z") + n * DAY).toISOString().slice(0, 10);
 
 /** Plan items between two days, with "done" filled in automatically where we can tell. */

@@ -22,6 +22,8 @@ import { mocksRouter } from "./routes/mocks.js";
 import { notificationsRouter } from "./routes/notifications.js";
 import { achievementsRouter } from "./routes/achievements.js";
 import { cardRouter } from "./routes/card.js";
+import { dailyRouter } from "./routes/daily.js";
+import { exportRouter } from "./routes/export.js";
 
 export function createApp() {
   const app = express();
@@ -51,6 +53,8 @@ export function createApp() {
   app.use("/api/notifications", notificationsRouter);
   app.use("/api/achievements", achievementsRouter);
   app.use("/api/card", cardRouter);
+  app.use("/api/daily", dailyRouter);
+  app.use("/api/export", exportRouter);
   app.use("/api", insightsRouter);
   // socialRouter first: it serves public profiles to logged-out visitors before requiring auth.
   app.use("/api", socialRouter);

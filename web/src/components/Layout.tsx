@@ -4,45 +4,17 @@ import { DemoBanner } from "./Demo";
 import { ThemeToggle } from "./ThemeToggle";
 import { AchievementCelebration } from "./Achievements";
 import { clsx } from "clsx";
-import {
-  Award,
-  BookOpen, CalendarDays, Compass, FileBarChart, History, Medal, Mic, Layers, LayoutDashboard, ListChecks, LogOut, Map, Menu, RefreshCw,
-  Search, Settings, Swords, Timer, Trophy, UserRound, Users, X, type LucideIcon,
-} from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { Award, LogOut, Menu, RefreshCw, Search, Settings, Timer, UserRound, X } from "lucide-react";
+import { useState } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage } from "../lib/api";
 import { timeAgo } from "../lib/format";
 import { keys, useChallenges, useFriends, useLeetCodeStatus, useMe, useRevisionQueue, useSyncLeetCode } from "../hooks/queries";
 import { Avatar, Logo, Spinner } from "./ui";
+import { NAV } from "../lib/nav";
+import { CommandPaletteProvider, shortcutLabel, useCommandPalette } from "./CommandPalette";
 
-interface NavItem { to: string; label: string; icon: LucideIcon; soon?: boolean; badge?: "revision" | "friends" | "challenges" }
-const NAV: { group: string; items: NavItem[] }[] = [
-  { group: "Overview", items: [
-    { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { to: "/problems", label: "Problems", icon: ListChecks },
-    { to: "/notes", label: "Notes", icon: BookOpen },
-    { to: "/revision", label: "Revision", icon: History, badge: "revision" },
-  ] },
-  { group: "Learn", items: [
-    { to: "/skill-map", label: "Skill Map", icon: Map },
-    { to: "/sheets", label: "Problem Sheets", icon: Layers },
-    { to: "/discover", label: "Discover", icon: Compass },
-  ] },
-  { group: "Productivity", items: [
-    { to: "/planner", label: "Planner", icon: CalendarDays },
-    { to: "/focus", label: "Focus Timer", icon: Timer },
-    { to: "/mock", label: "Mock Interview", icon: Mic },
-    { to: "/report", label: "Weekly Report", icon: FileBarChart },
-  ] },
-  { group: "Community", items: [
-    { to: "/friends", label: "Friends", icon: Users, badge: "friends" },
-    { to: "/challenges", label: "Challenges", icon: Swords, badge: "challenges" },
-    { to: "/leaderboard", label: "Leaderboard", icon: Trophy },
-    { to: "/contests", label: "Contests", icon: Medal },
-  ] },
-];
 
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { data: user } = useMe();
@@ -157,18 +129,15 @@ function UserMenu() {
   );
 }
 
+/** Looks like a search box; opens the command palette (which also searches problems and notes). */
 function SearchBox() {
-  const navigate = useNavigate();
-  const [q, setQ] = useState("");
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    navigate(q.trim() ? `/problems?q=${encodeURIComponent(q.trim())}` : "/problems");
-  };
+  const palette = useCommandPalette();
   return (
-    <form onSubmit={submit} className="relative w-full max-w-md" role="search">
-      <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" />
-      <input value={q} onChange={(e) => setQ(e.target.value)} className="input h-10 rounded-full border-transparent bg-canvas pl-10" placeholder="Search problems and notes…" aria-label="Search problems and notes" />
-    </form>
+    <button onClick={palette.open} className="relative flex h-10 w-full max-w-md items-center gap-2.5 rounded-full bg-canvas pl-3.5 pr-2 text-left text-sm text-muted transition-colors hover:text-ink-2" aria-label="Search problems, notes and pages" aria-keyshortcuts={shortcutLabel.includes("⌘") ? "Meta+K" : "Control+K"}>
+      <Search className="size-4 shrink-0" />
+      <span className="min-w-0 flex-1 truncate">Search or jump to…</span>
+      <kbd className="hidden rounded-md border border-line bg-surface px-1.5 py-0.5 font-sans text-[11px] text-muted sm:inline">{shortcutLabel}</kbd>
+    </button>
   );
 }
 
@@ -204,6 +173,7 @@ export function AppLayout({ allowGuest = false }: { allowGuest?: boolean }) {
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
 
   return (
+    <CommandPaletteProvider>
     <div className="min-h-screen lg:pl-64">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-line bg-surface lg:block"><Sidebar /></aside>
       {mobileNav && (
@@ -233,5 +203,6 @@ export function AppLayout({ allowGuest = false }: { allowGuest?: boolean }) {
         <Outlet />
       </main>
     </div>
+    </CommandPaletteProvider>
   );
 }

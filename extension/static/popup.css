@@ -91,3 +91,13 @@ a.stat:hover { background: #f1edff; }
   .ghost { background: #18181e; border-color: #2a2a34; color: #ececf1; }
   .bar { background: #2a2a34; }
 }
+.daily { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; padding: 8px 10px; border-radius: 10px; background: #f7f5ff; min-width: 0; }
+.daily .kicker { margin: 0; flex: none; }
+.daily-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #17171d; font-weight: 600; text-decoration: none; }
+.daily-title:hover { color: #6440d6; }
+.daily .link, .daily .small { flex: none; white-space: nowrap; }
+@media (prefers-color-scheme: dark) {
+  .daily { background: #1f1c2e; }
+  .daily-title { color: #ececf1; }
+  .daily-title:hover { color: #b9a3ff; }
+}

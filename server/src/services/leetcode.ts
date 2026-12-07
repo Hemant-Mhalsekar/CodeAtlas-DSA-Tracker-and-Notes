@@ -85,6 +85,8 @@ export interface LeetCodeClient {
   getUpcomingContests?(): Promise<UpcomingContest[]>;
   getRecentAccepted(username: string, limit?: number): Promise<LeetCodeAcSubmission[]>;
   getQuestion(slug: string): Promise<LeetCodeQuestion | null>;
+  /** Today's LeetCode daily challenge (dates are UTC, like LeetCode's). */
+  getDailyQuestion?(): Promise<{ date: string; question: LeetCodeQuestion } | null>;
 }
 
 async function gql<T>(query: string, variables: Record<string, unknown>): Promise<T> {
@@ -146,6 +148,11 @@ const PROFILE_QUERY = `
 const RECENT_AC_QUERY = `
   query codeatlasRecentAc($username: String!, $limit: Int!) {
     recentAcSubmissionList(username: $username, limit: $limit) { title titleSlug timestamp }
+  }`;
+
+const DAILY_QUERY = `
+  query codeatlasDaily {
+    activeDailyCodingChallengeQuestion { date question { questionFrontendId title titleSlug difficulty topicTags { name } } }
   }`;
 
 const QUESTION_QUERY = `
@@ -227,6 +234,15 @@ export const httpLeetCodeClient: LeetCodeClient = {
     type Data = { upcomingContests: { title: string; titleSlug: string; startTime: number | string; duration: number }[] | null };
     const data = await gql<Data>(UPCOMING_QUERY, {});
     return (data.upcomingContests ?? []).map((c) => ({ title: c.title, slug: c.titleSlug, startTime: Number(c.startTime), duration: Number(c.duration) }));
+  },
+
+  async getDailyQuestion() {
+    type Q = { questionFrontendId: string; title: string; titleSlug: string; difficulty: string; topicTags: { name: string }[] };
+    const data = await gql<{ activeDailyCodingChallengeQuestion: null | { date: string; question: Q } }>(DAILY_QUERY, {});
+    const d = data.activeDailyCodingChallengeQuestion;
+    if (!d?.question) return null;
+    const q = d.question;
+    return { date: d.date, question: { frontendId: q.questionFrontendId, title: q.title, slug: q.titleSlug, difficulty: toDifficulty(q.difficulty), tags: q.topicTags.map((t) => t.name) } };
   },
 
   async getQuestion(slug) {
