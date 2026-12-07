@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { api, errorMessage, type NotificationSettings as Settings, type NotificationsResponse } from "../lib/api";
 import { currentEndpoint, disablePush, enablePush, pushSupported } from "../lib/push";
 import { Alert, Skeleton } from "./ui";
+import { useMe } from "../hooks/queries";
 
 const browserTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch { return "UTC"; } };
 const hourLabel = (h: number) => new Date(2000, 0, 1, h).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -21,6 +22,7 @@ function Switch({ checked, onChange, disabled, label, hint, icon }: { checked: b
 
 export function NotificationSettings() {
   const qc = useQueryClient();
+  const { data: me } = useMe();
   const { data, isLoading } = useQuery({ queryKey: ["notifications"], queryFn: async () => (await api.get<NotificationsResponse>("/notifications")).data });
   const [endpoint, setEndpoint] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -50,6 +52,8 @@ export function NotificationSettings() {
 
   if (isLoading || !data) return <Skeleton className="h-48" />;
   const s = data.settings;
+  const emailOk = data.emailAvailable && !me?.isDemo;
+  const emailOff = me?.isDemo ? "Email isn't available in the demo account." : "Email isn't set up on this server yet.";
   const thisDevice = Boolean(endpoint && data.pushDevices.includes(endpoint));
   const canPush = pushSupported() && Boolean(data.pushPublicKey);
   return (
@@ -57,10 +61,10 @@ export function NotificationSettings() {
       <h2 className="mb-3 text-base font-semibold">Notifications</h2>
       <div className="card px-5">
         <div className="divide-y divide-line">
-          <Switch icon={<Mail className="size-4" />} checked={s.reminderEmail} disabled={!data.emailAvailable || save.isPending} onChange={(v) => save.mutate({ reminderEmail: v })}
-            label="Daily email reminder" hint={data.emailAvailable ? <>One email at the time below, only on days with something to do: revisions due, today's plan, a streak at risk, goals, challenges. Sent to {s.email}.</> : "Email isn't set up on this server yet."} />
-          <Switch icon={<Mail className="size-4" />} checked={s.weeklyEmail} disabled={!data.emailAvailable || save.isPending} onChange={(v) => save.mutate({ weeklyEmail: v })}
-            label="Weekly report email" hint="Every Monday: last week's solves, revisions, focus time and highlights." />
+          <Switch icon={<Mail className="size-4" />} checked={s.reminderEmail} disabled={!emailOk || save.isPending} onChange={(v) => save.mutate({ reminderEmail: v })}
+            label="Daily email reminder" hint={emailOk ? <>One email at the time below, only on days with something to do: revisions due, today's plan, a streak at risk, goals, challenges. Sent to {s.email}.</> : emailOff} />
+          <Switch icon={<Mail className="size-4" />} checked={s.weeklyEmail} disabled={!emailOk || save.isPending} onChange={(v) => save.mutate({ weeklyEmail: v })}
+            label="Weekly report email" hint={emailOk ? "Every Monday: last week's solves, revisions, focus time and highlights." : emailOff} />
           <Switch icon={<Bell className="size-4" />} checked={thisDevice} disabled={!canPush || push.isPending} onChange={(v) => push.mutate(v)}
             label="Push notifications on this device" hint={!pushSupported() ? "This browser doesn't support push notifications. On iPhone, add CodeAtlas to your Home Screen first." : !data.pushPublicKey ? "Push isn't set up on this server yet." : `The same daily reminder as a notification.${data.pushDevices.length > (thisDevice ? 1 : 0) ? ` Also on ${data.pushDevices.length - (thisDevice ? 1 : 0)} other device${data.pushDevices.length - (thisDevice ? 1 : 0) > 1 ? "s" : ""}.` : ""}`} />
         </div>
@@ -72,7 +76,7 @@ export function NotificationSettings() {
           </label>
           <span className="text-ink-2">your time ({s.timezone === tz ? tz : <>{s.timezone}; <button className="font-medium text-primary hover:underline" onClick={() => save.mutate({})}>use {tz}</button></>})</span>
           <span className="ml-auto flex gap-2">
-            {data.emailAvailable && <button className="btn-ghost h-8 text-xs" disabled={test.isPending} onClick={() => test.mutate("email")}><Send className="size-3.5" /> Test email</button>}
+            {emailOk && <button className="btn-ghost h-8 text-xs" disabled={test.isPending} onClick={() => test.mutate("email")}><Send className="size-3.5" /> Test email</button>}
             {thisDevice && <button className="btn-ghost h-8 text-xs" disabled={test.isPending} onClick={() => test.mutate("push")}><Send className="size-3.5" /> Test push</button>}
           </span>
         </div>

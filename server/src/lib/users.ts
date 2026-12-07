@@ -14,6 +14,8 @@ export function publicUser(u: User) {
     profilePublic: u.profilePublic,
     shareActivity: u.shareActivity,
     interview: u.interviewDate ? { date: u.interviewDate, title: u.interviewTitle ?? "Interview", focus: u.interviewFocus } : null,
+    isDemo: u.isDemo,
+    demoExpiresAt: u.demoExpiresAt,
     createdAt: u.createdAt,
   };
 }

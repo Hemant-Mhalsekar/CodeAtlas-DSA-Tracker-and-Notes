@@ -69,7 +69,7 @@ socialRouter.get("/users/search", requireAuth, async (req, res) => {
   const q = z.string().trim().min(2, "Type at least 2 characters").max(40).parse(req.query.q ?? "");
   const like = `%${q.replace(/[%_\\]/g, "\\$&")}%`;
   const rows = await db.select().from(users)
-    .where(and(ne(users.id, me.id), or(ilike(users.username, like), ilike(users.displayName, like), and(eq(users.leetcodeVerified, true), ilike(users.leetcodeUsername, like)))))
+    .where(and(ne(users.id, me.id), eq(users.isDemo, false), or(ilike(users.username, like), ilike(users.displayName, like), and(eq(users.leetcodeVerified, true), ilike(users.leetcodeUsername, like)))))
     .orderBy(sql`(lower(${users.username}) = lower(${q})) desc`, users.username)
     .limit(10);
   const rel = await relationsWith(me.id, rows.map((r) => r.id));
@@ -81,6 +81,8 @@ socialRouter.get("/users/:username", optionalAuth, async (req, res) => {
   const me = req.user;
   const u = await db.query.users.findFirst({ where: sql`lower(${users.username}) = lower(${String(req.params.username)})` });
   if (!u) throw notFound("No CodeAtlas user with that username.");
+  // Demo accounts are only visible to themselves and their sample friends.
+  if (u.isDemo && (!me || (me.id !== u.id && !(await friendIds(me.id)).includes(u.id)))) throw notFound("No CodeAtlas user with that username.");
   const rel: Relation = me ? (await relationsWith(me.id, [u.id])).get(u.id)! : { status: "none" };
   if (!u.profilePublic && rel.status !== "self" && rel.status !== "friends") {
     throw new HttpError(403, me ? "This profile is private. Send a friend request to see it." : "This profile is private.", "private_profile");
@@ -146,6 +148,10 @@ socialRouter.post("/friends/requests", async (req, res) => {
   const other = await db.query.users.findFirst({ where: sql`lower(${users.username}) = lower(${username})` });
   if (!other) throw notFound("No CodeAtlas user with that username.");
   if (other.id === me.id) throw badRequest("You can't add yourself.", "self");
+  if (me.isDemo !== other.isDemo) {
+    if (me.isDemo) throw new HttpError(403, "Adding real people isn't available in the demo. Create a free account to use it.", "demo_restricted");
+    throw notFound("No CodeAtlas user with that username.");
+  }
 
   const rel = (await relationsWith(me.id, [other.id])).get(other.id)!;
   if (rel.status === "friends") throw conflict("You're already friends.", "already_friends");
@@ -226,7 +232,7 @@ socialRouter.get("/leaderboard", async (req, res) => {
     members = await db.select().from(users).where(inArray(users.id, ids));
   } else {
     // Global: verified LeetCode accounts with public profiles (cap keeps this cheap at small scale).
-    members = await db.select().from(users).where(and(eq(users.leetcodeVerified, true), eq(users.profilePublic, true))).limit(2000);
+    members = await db.select().from(users).where(and(eq(users.leetcodeVerified, true), eq(users.profilePublic, true), eq(users.isDemo, false))).limit(2000);
   }
   const summaries = await getSummaries(members.map((m) => m.id));
   const metric = (id: string) => (period === "week" ? summaries.get(id)!.thisWeek : summaries.get(id)!.totalSolved);

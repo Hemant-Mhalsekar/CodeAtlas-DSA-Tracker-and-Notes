@@ -5,6 +5,7 @@ import { db } from "../db/index.js";
 import { pushSubscriptions, users } from "../db/schema.js";
 import { env } from "../env.js";
 import { badRequest, HttpError } from "../lib/http.js";
+import { denyDemo } from "../lib/demo.js";
 import { isTimeZone, localParts, zonedMidnight } from "../lib/tz.js";
 import { currentUser, requireAuth } from "../middleware/requireAuth.js";
 import { digestEmail, digestPush, pushToUser } from "../services/digest.js";
@@ -59,6 +60,7 @@ notificationsRouter.put("/", async (req, res) => {
     reminderHour: z.number().int().min(0).max(23).optional(),
     timezone: z.string().refine(isTimeZone, "Unknown timezone").optional(),
   }).parse(req.body);
+  if (input.reminderEmail || input.weeklyEmail) denyDemo(user, "Email");
   const [row] = await db.update(users).set(input).where(eq(users.id, user.id)).returning();
   res.json({ settings: settingsOf(row) });
 });
@@ -90,6 +92,7 @@ notificationsRouter.post("/test", async (req, res) => {
   let list = await buildReminders(user, day, hour, zonedMidnight(day, user.timezone), now);
   if (!list.length) list = [{ id: "test", kind: "test", title: "Notifications are working", body: "Nothing due today. This is what a reminder looks like.", href: "/dashboard", tone: "success" }];
   if (channel === "email") {
+    denyDemo(user, "Email");
     const mailer = getMailer();
     if (!mailer) throw badRequest("Email isn't set up on this server yet.", "email_unavailable");
     try {

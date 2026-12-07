@@ -40,6 +40,8 @@ export interface User {
   profilePublic: boolean;
   shareActivity: boolean;
   interview: { date: string; title: string; focus: string[] } | null;
+  isDemo: boolean;
+  demoExpiresAt: string | null;
   createdAt: string;
 }
 

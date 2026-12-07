@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { denyDemo } from "../lib/demo.js";
 import { and, desc, eq, isNull, notInArray } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db/index.js";
@@ -17,6 +18,7 @@ const MAX_ACTIVE_TOKENS = 5;
 // ---- Managed from the website (cookie session only) ----
 
 extensionRouter.post("/token", requireCookieSession, async (req, res) => {
+  denyDemo(currentUser(req), "The Chrome extension");
   const user = currentUser(req);
   const { label } = z.object({ label: z.string().trim().min(1).max(60).optional() }).parse(req.body ?? {});
   const token = newExtensionToken();

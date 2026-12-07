@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { denyDemo } from "../lib/demo.js";
 import { randomBytes } from "node:crypto";
 import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
@@ -43,6 +44,7 @@ const linkSchema = z.object({
 
 /** Link (or re-link) a LeetCode username and get a fresh verification code. */
 leetcodeRouter.post("/link", async (req, res) => {
+  denyDemo(currentUser(req), "Linking LeetCode");
   const user = currentUser(req);
   const { username } = linkSchema.parse(req.body);
 
@@ -82,6 +84,7 @@ leetcodeRouter.post("/link", async (req, res) => {
 
 /** Checks the user's LeetCode profile summary ("About me") for the verification code. */
 leetcodeRouter.post("/verify", async (req, res) => {
+  denyDemo(currentUser(req), "Verifying LeetCode");
   const user = currentUser(req);
   if (!user.leetcodeUsername) throw badRequest("Link your LeetCode username first.", "not_linked");
   if (user.leetcodeVerified) return void res.json({ verified: true, user: publicUser(user) });
@@ -111,6 +114,7 @@ leetcodeRouter.post("/verify", async (req, res) => {
 });
 
 leetcodeRouter.post("/sync", async (req, res) => {
+  denyDemo(currentUser(req), "Syncing with LeetCode");
   const user = currentUser(req);
   if (!user.leetcodeUsername) throw badRequest("Link your LeetCode username first.", "not_linked");
   const snapshot = await db.query.leetcodeSnapshots.findFirst({ where: eq(leetcodeSnapshots.userId, user.id) });
@@ -122,6 +126,7 @@ leetcodeRouter.post("/sync", async (req, res) => {
 });
 
 leetcodeRouter.delete("/link", async (req, res) => {
+  denyDemo(currentUser(req), "Disconnecting LeetCode");
   const user = currentUser(req);
   await db
     .update(users)
