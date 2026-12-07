@@ -6,6 +6,7 @@ import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YA
 import { Avatar, EmptyState, Skeleton } from "../components/ui";
 import { useContests, useInvalidatePlanning } from "../hooks/queries";
 import { api, type Contests } from "../lib/api";
+import { CountUp } from "../components/Motion";
 import { localDay } from "../lib/dates";
 
 const fmtDate = (sec: number, opts: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", year: "numeric" }) => new Date(sec * 1000).toLocaleDateString("en-US", opts);
@@ -54,13 +55,13 @@ export function ContestsPage() {
 
 function Summary({ s }: { s: NonNullable<Contests["summary"]> }) {
   const tiles = [
-    { label: "Contest rating", value: s.rating.toLocaleString(), sub: s.lastChange !== null ? <span className={clsx("inline-flex items-center gap-1 font-medium", s.lastChange >= 0 ? "text-easy" : "text-hard")}>{s.lastChange >= 0 ? <TrendingUp className="size-3.5" /> : <TrendingDown className="size-3.5" />}{s.lastChange >= 0 ? "+" : ""}{s.lastChange} last contest</span> : s.badge ?? "" },
+    { label: "Contest rating", value: <CountUp value={s.rating} />, sub: s.lastChange !== null ? <span className={clsx("inline-flex items-center gap-1 font-medium", s.lastChange >= 0 ? "text-easy" : "text-hard")}>{s.lastChange >= 0 ? <TrendingUp className="size-3.5" /> : <TrendingDown className="size-3.5" />}{s.lastChange >= 0 ? "+" : ""}{s.lastChange} last contest</span> : s.badge ?? "" },
     { label: "Global rank", value: s.globalRanking ? `#${s.globalRanking.toLocaleString()}` : "–", sub: s.topPercentage !== null ? `Top ${s.topPercentage.toFixed(1)}%` : "" },
-    { label: "Contests", value: s.attended, sub: s.badge ? <span className="inline-flex items-center gap-1 font-medium text-medium"><Award className="size-3.5" /> {s.badge}</span> : "attended" },
-    { label: "Peak rating", value: s.peak.toLocaleString(), sub: s.bestRank ? `Best rank #${s.bestRank.ranking.toLocaleString()}` : "" },
+    { label: "Contests", value: <CountUp value={s.attended} />, sub: s.badge ? <span className="inline-flex items-center gap-1 font-medium text-medium"><Award className="size-3.5" /> {s.badge}</span> : "attended" },
+    { label: "Peak rating", value: <CountUp value={s.peak} />, sub: s.bestRank ? `Best rank #${s.bestRank.ranking.toLocaleString()}` : "" },
   ];
   return (
-    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <div className="stagger grid grid-cols-2 gap-4 lg:grid-cols-4">
       {tiles.map((t) => (
         <div key={t.label} className="card min-w-0 p-5">
           <p className="text-[13px] text-ink-2">{t.label}</p>
@@ -102,7 +103,7 @@ function History({ history }: { history: Contests["history"] }) {
       <div className="mt-3 overflow-x-auto">
         <table className="w-full min-w-[520px] text-[13px]">
           <thead><tr className="border-b border-line text-left text-xs text-ink-2"><th className="px-6 py-2 font-medium">Contest</th><th className="py-2 font-medium">Rank</th><th className="py-2 font-medium">Solved</th><th className="py-2 font-medium">Time</th><th className="px-6 py-2 text-right font-medium">Rating</th></tr></thead>
-          <tbody>
+          <tbody className="stagger">
             {rows.map((h, i) => {
               const prev = history[history.indexOf(h) + 1];
               const change = prev ? h.rating - prev.rating : null;
@@ -135,7 +136,7 @@ function Upcoming({ items }: { items: Contests["upcoming"] }) {
   return (
     <section className="card p-6">
       <h2 className="flex items-center gap-2 font-semibold"><Medal className="size-4 text-primary" /> Upcoming</h2>
-      <ul className="mt-3 space-y-3">
+      <ul className="stagger mt-3 space-y-3">
         {items.map((c) => (
           <li key={c.startTime} className="rounded-xl border border-line p-3">
             <div className="flex items-start justify-between gap-2">
@@ -161,7 +162,7 @@ function FriendsBoard({ friends }: { friends: Contests["friends"] }) {
   return (
     <section className="card p-6">
       <h2 className="flex items-center gap-2 font-semibold"><Trophy className="size-4 text-medium" /> Friends by rating</h2>
-      <ol className="mt-3 space-y-2">
+      <ol className="stagger mt-3 space-y-2">
         {friends.map((f, i) => (
           <li key={f.id} className={clsx("flex items-center gap-3 rounded-xl px-2 py-1.5 text-[13px]", f.me && "bg-primary-container/50")}>
             <span className="w-4 text-center text-xs font-semibold text-ink-2">{i + 1}</span>

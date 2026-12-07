@@ -30,7 +30,7 @@ export function RevisionPage() {
               <span className="rounded-full bg-primary-container px-2.5 py-0.5 text-xs font-medium text-on-primary-container">{data.due.length} due</span>
             </div>
             {data.due.length ? (
-              <ul className="divide-y divide-line">
+              <ul className="stagger divide-y divide-line">
                 {data.due.map((d) => (
                   <li key={d.id}>
                     <Link to={`/problems/${d.id}`} className="flex items-center gap-3 px-6 py-3.5 hover:bg-canvas/60">
@@ -62,7 +62,7 @@ export function RevisionPage() {
                   {data.upcoming.map((d) => (
                     <li key={d.day} className="grid grid-cols-[90px_1fr_24px] items-center gap-3 text-[13px]">
                       <span className="text-ink-2">{relativeDay(d.day + "T12:00:00")}</span>
-                      <span className="h-2 overflow-hidden rounded-full bg-line"><span className={clsx("block h-full rounded-full bg-brand-soft")} style={{ width: `${(d.count / maxDay) * 100}%` }} /></span>
+                      <span className="h-2 overflow-hidden rounded-full bg-line"><span className={clsx("block bar-grow h-full rounded-full bg-brand-soft")} style={{ width: `${(d.count / maxDay) * 100}%` }} /></span>
                       <span className="text-right font-medium">{d.count}</span>
                     </li>
                   ))}

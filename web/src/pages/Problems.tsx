@@ -145,7 +145,7 @@ export function ProblemsPage() {
                   <th className="px-3 py-3.5 text-right font-medium"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">
+              <tbody className="stagger divide-y divide-line">
                 {data.items.map((it) => (
                   <tr key={it.id} className="hover:bg-canvas/60">
                     <td className="px-5 py-3.5">
@@ -167,7 +167,7 @@ export function ProblemsPage() {
                 ))}
               </tbody>
             </table>
-            <ul className="divide-y divide-line md:hidden">
+            <ul className="stagger divide-y divide-line md:hidden">
               {data.items.map((it) => (
                 <li key={it.id} className="flex items-start gap-3 p-4">
                   <div className="min-w-0 flex-1">

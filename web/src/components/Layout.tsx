@@ -142,7 +142,7 @@ function UserMenu() {
       {open && (
         <>
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div role="menu" className="card absolute right-0 z-20 mt-2 w-52 p-1.5">
+          <div role="menu" className="card absolute right-0 z-20 mt-2 w-52 origin-top-right animate-scale-in p-1.5">
             <Link role="menuitem" to={`/u/${user.username}`} onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 hover:bg-canvas"><UserRound className="size-4" /> Your profile</Link>
             <Link role="menuitem" to="/settings" onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 hover:bg-canvas"><Settings className="size-4" /> Settings</Link>
             <button role="menuitem" onClick={logout} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-hard hover:bg-hard-soft"><LogOut className="size-4" /> Log out</button>
@@ -193,7 +193,7 @@ export function AppLayout({ allowGuest = false }: { allowGuest?: boolean }) {
           <Link to="/" aria-label="CodeAtlas home"><Logo /></Link>
           <div className="ml-auto flex gap-2"><Link to="/login" className="btn-ghost">Log in</Link><Link to="/signup" className="btn-primary">Sign up free</Link></div>
         </header>
-        <main className="mx-auto max-w-[1100px] px-4 py-7 sm:px-7"><Outlet /></main>
+        <main key={location.pathname} className="mx-auto max-w-[1100px] animate-page px-4 py-7 sm:px-7"><Outlet /></main>
       </div>
     );
   }
@@ -204,8 +204,8 @@ export function AppLayout({ allowGuest = false }: { allowGuest?: boolean }) {
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-line bg-white lg:block"><Sidebar /></aside>
       {mobileNav && (
         <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-ink/30" onClick={() => setMobileNav(false)} />
-          <aside className="absolute inset-y-0 left-0 w-72 bg-white shadow-xl">
+          <div className="absolute inset-0 animate-fade-in bg-ink/30" onClick={() => setMobileNav(false)} />
+          <aside className="absolute inset-y-0 left-0 w-72 animate-slide-in bg-white shadow-xl">
             <button className="btn-ghost absolute right-3 top-4 h-8 px-2" onClick={() => setMobileNav(false)} aria-label="Close menu"><X className="size-4" /></button>
             <Sidebar onNavigate={() => setMobileNav(false)} />
           </aside>
@@ -222,7 +222,8 @@ export function AppLayout({ allowGuest = false }: { allowGuest?: boolean }) {
         </div>
       </header>
       <DemoBanner user={user} />
-      <main className="mx-auto max-w-[1240px] px-4 py-7 sm:px-7">
+      {/* Keyed by path so each page eases in when you switch. */}
+      <main key={location.pathname} className="mx-auto max-w-[1240px] animate-page px-4 py-7 sm:px-7">
         <Outlet />
       </main>
     </div>

@@ -42,7 +42,7 @@ export function Spinner({ className }: { className?: string }) {
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={clsx("animate-pulse rounded-lg bg-line/70", className)} />;
+  return <div className={clsx("animate-shimmer rounded-lg bg-[linear-gradient(90deg,var(--color-line)_25%,#f4f4f8_50%,var(--color-line)_75%)] bg-[length:200%_100%]", className)} />;
 }
 
 export function Alert({ tone = "error", children }: { tone?: "error" | "info" | "success"; children: ReactNode }) {
@@ -69,8 +69,8 @@ export function Modal({ open, onClose, title, children, footer }: { open: boolea
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/30 p-4 pt-[10vh]" onMouseDown={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={title} className="card w-full max-w-lg" onMouseDown={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-50 flex animate-fade-in items-start justify-center overflow-y-auto bg-ink/30 p-4 pt-[10vh]" onMouseDown={onClose}>
+      <div role="dialog" aria-modal="true" aria-label={title} className="card w-full max-w-lg animate-scale-in" onMouseDown={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between border-b border-line px-6 py-4">
           <h2 className="text-lg font-semibold">{title}</h2>
           <button className="btn-ghost h-8 px-2" onClick={onClose} aria-label="Close"><X className="size-4" /></button>
@@ -84,7 +84,7 @@ export function Modal({ open, onClose, title, children, footer }: { open: boolea
 
 export function EmptyState({ icon, title, body, action }: { icon: ReactNode; title: string; body: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center px-6 py-14 text-center">
+    <div className="flex animate-rise flex-col items-center px-6 py-14 text-center">
       <div className="mb-4 grid size-12 place-items-center rounded-2xl bg-primary-container text-primary">{icon}</div>
       <h3 className="text-base font-semibold">{title}</h3>
       <p className="mt-1 max-w-sm text-ink-2">{body}</p>

@@ -113,7 +113,7 @@ export function FriendsPage() {
             ) : !data?.friends.length ? (
               <EmptyState icon={<Users className="size-5" />} title="No friends yet" body="Search for a friend above, or share your username so they can add you." />
             ) : (
-              <ul className="divide-y divide-line">
+              <ul className="stagger divide-y divide-line">
                 {data.friends.map((f) => (
                   <li key={f.id} className="flex items-center gap-3 px-5 py-3.5">
                     <Avatar name={name(f)} src={f.avatarUrl} size={40} />
@@ -149,7 +149,7 @@ export function FriendsPage() {
           ) : !activity.data?.length ? (
             <p className="px-5 py-8 text-center text-[13px] text-ink-2">When your friends solve problems, they'll show up here.</p>
           ) : (
-            <ul className="divide-y divide-line">
+            <ul className="stagger divide-y divide-line">
               {(showAll ? activity.data : activity.data.slice(0, 12)).map((a) => (
                 <li key={a.id} className="flex items-start gap-3 px-5 py-3">
                   <Avatar name={name(a.user)} src={a.user.avatarUrl} size={30} />

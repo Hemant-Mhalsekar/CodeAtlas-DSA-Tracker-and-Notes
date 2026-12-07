@@ -37,11 +37,11 @@ export function NotesPage() {
           <EmptyState icon={<BookOpen className="size-5" />} title={debounced ? "No notes match" : "No notes yet"} body={debounced ? "Try another word." : "Open any problem and write down the approach, complexity and pitfalls. Notes from the Chrome extension land here too."} action={<Link to="/problems" className="btn-primary">Go to problems</Link>} />
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {data.items.map((it) => {
             const text = it.note.approach || it.note.insights || it.notes || it.note.pitfalls || "";
             return (
-              <Link key={it.id} to={`/problems/${it.id}`} className="card flex flex-col p-5 transition-shadow hover:shadow-md">
+              <Link key={it.id} to={`/problems/${it.id}`} className="card lift flex flex-col p-5">
                 <div className="flex items-start justify-between gap-3">
                   <h2 className="font-display font-semibold leading-snug">{problemLabel(it.problem)}</h2>
                   <DifficultyBadge value={it.problem.difficulty} />

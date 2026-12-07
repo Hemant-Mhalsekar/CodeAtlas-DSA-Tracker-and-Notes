@@ -39,7 +39,8 @@ export function Heatmap({ days }: { days: Dashboard["heatmap"] }) {
               {w.map((d) => (
                 <span
                   key={d.date}
-                  className={clsx("size-[13px] rounded-full", HEAT[level(d.count)])}
+                  className={clsx("size-[13px] animate-dot rounded-full", HEAT[level(d.count)])}
+                  style={{ animationDelay: `${i * 9}ms` }}
                   title={`${d.count} ${d.count === 1 ? "submission" : "submissions"} · ${fmt(d.date)}`}
                 />
               ))}

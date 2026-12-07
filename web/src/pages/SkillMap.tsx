@@ -48,11 +48,11 @@ export function SkillMapPage() {
         <div className="grid gap-6 lg:grid-cols-12"><div className="space-y-4 lg:col-span-8">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-32" />)}</div><Skeleton className="h-96 lg:col-span-4" /></div>
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="min-w-0 space-y-4 lg:col-span-8">
+          <div className="stagger min-w-0 space-y-4 lg:col-span-8">
             {data.tracks.map((track) => (
               <section key={track} className="card p-5">
                 <p className="mb-3 text-xs font-medium text-ink-2">{track}</p>
-                <div className="flex flex-wrap items-stretch gap-3">
+                <div className="stagger flex flex-wrap items-stretch gap-3">
                   {topics.filter((t) => t.track === track).map((t, i) => (
                     <div key={t.id} className="flex min-w-[180px] flex-1 items-center gap-3">
                       {i > 0 && <ArrowRight className="hidden size-4 shrink-0 text-line-strong sm:block" aria-hidden />}

@@ -6,6 +6,7 @@ import { FriendButton } from "../components/FriendButton";
 import { Avatar, DifficultyBadge, EmptyState, Skeleton } from "../components/ui";
 import { useMe, useProfile } from "../hooks/queries";
 import { errorMessage } from "../lib/api";
+import { CountUp } from "../components/Motion";
 import { formatDate, problemLabel, timeAgo } from "../lib/format";
 
 export function ProfilePage() {
@@ -26,8 +27,8 @@ export function ProfilePage() {
   const { user, summary: s } = data;
   const name = user.displayName || user.username;
   const stats = [
-    { label: "Solved", value: s.totalSolved, icon: <Trophy className="size-4 text-primary" /> },
-    { label: "This week", value: s.thisWeek, icon: <CalendarDays className="size-4 text-primary" /> },
+    { label: "Solved", value: <CountUp value={s.totalSolved} />, icon: <Trophy className="size-4 text-primary" /> },
+    { label: "This week", value: <CountUp value={s.thisWeek} />, icon: <CalendarDays className="size-4 text-primary" /> },
     { label: "Current streak", value: `${s.currentStreak}d`, icon: <Flame className="size-4 text-medium" /> },
     { label: "Longest streak", value: `${s.longestStreak}d`, icon: <Flame className="size-4 text-hard" /> },
   ];
@@ -49,7 +50,7 @@ export function ProfilePage() {
         {data.relation.status === "self" && <Link to="/settings" className="btn-secondary">Edit profile</Link>}
       </section>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map((x) => (
           <div key={x.label} className="card p-5">
             <p className="flex items-center gap-2 text-ink-2">{x.icon}{x.label}</p>

@@ -15,11 +15,11 @@ export function SheetsPage() {
       {isLoading || !data ? (
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2"><Skeleton className="h-52" /><Skeleton className="h-52" /></div>
       ) : (
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+        <div className="stagger grid grid-cols-1 gap-5 md:grid-cols-2">
           {data.map((s) => {
             const pct = Math.round((s.solved / s.total) * 100);
             return (
-              <Link key={s.id} to={`/sheets/${s.id}`} className="card flex flex-col p-6 transition-shadow hover:shadow-md">
+              <Link key={s.id} to={`/sheets/${s.id}`} className="card lift flex flex-col p-6">
                 <div className="flex items-start justify-between gap-3"><h2 className="text-xl font-bold">{s.name}</h2><span className="rounded-full bg-primary-container px-2.5 py-0.5 text-xs font-medium text-on-primary-container">{pct}%</span></div>
                 <p className="mt-1 text-[13px] text-ink-2">{s.description}</p>
                 <ProgressBar value={s.solved} total={s.total} className="mt-5" />

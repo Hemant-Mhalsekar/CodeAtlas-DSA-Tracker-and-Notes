@@ -38,12 +38,12 @@ export function RemindersBell() {
     <div className="relative">
       <button className="relative grid size-9 place-items-center rounded-full border border-line bg-white hover:bg-canvas" onClick={() => setOpen((o) => !o)} aria-label={`Reminders${items.length ? ` (${items.length})` : ""}`} aria-haspopup="menu" aria-expanded={open}>
         <Bell className="size-4 text-ink-2" />
-        {items.length > 0 && <span className="absolute -right-0.5 -top-0.5 grid size-4 place-items-center rounded-full bg-hard text-[10px] font-bold text-white">{items.length}</span>}
+        {items.length > 0 && <span key={items.length} className="animate-pop absolute -right-0.5 -top-0.5 grid size-4 place-items-center rounded-full bg-hard text-[10px] font-bold text-white">{items.length}</span>}
       </button>
       {open && (
         <>
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div role="menu" className="card absolute right-0 z-20 mt-2 w-80 overflow-hidden">
+          <div role="menu" className="card absolute right-0 z-20 mt-2 w-80 origin-top-right animate-scale-in overflow-hidden">
             <div className="flex items-center justify-between border-b border-line px-4 py-3">
               <p className="font-semibold">Reminders</p>
               {items.length > 0 && <button className="text-xs font-medium text-primary hover:underline" onClick={() => dismiss(items.map((i) => i.id))}>Clear all</button>}

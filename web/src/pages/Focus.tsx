@@ -61,6 +61,7 @@ export function FocusPage() {
           </div>
 
           <div className="relative mx-auto mt-6 grid size-64 place-items-center">
+            {f.running && <span aria-hidden className={clsx("absolute inset-6 animate-breathe rounded-full blur-2xl", f.mode === "focus" ? "bg-brand/25" : "bg-easy/20")} />}
             <svg viewBox="0 0 260 260" className="absolute inset-0 -rotate-90" aria-hidden>
               <circle cx="130" cy="130" r={R} fill="none" stroke="var(--color-line)" strokeWidth="10" />
               <circle cx="130" cy="130" r={R} fill="none" stroke={f.mode === "focus" ? "var(--color-brand)" : "var(--color-easy)"} strokeWidth="10" strokeLinecap="round"

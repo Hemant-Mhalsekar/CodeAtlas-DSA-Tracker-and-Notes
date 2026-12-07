@@ -6,6 +6,7 @@ import { Avatar, DifficultyBadge, EmptyState, Skeleton } from "../components/ui"
 import { useWeeklyReport } from "../hooks/queries";
 import type { WeeklyReport } from "../lib/api";
 import { addDays, fmtDay, fmtMinutes, localDay, startOfLocalDayIso, weekStart } from "../lib/dates";
+import { CountUp } from "../components/Motion";
 import { problemLabel } from "../lib/format";
 
 const DAY = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -76,14 +77,14 @@ export function ReportPage() {
           <section className="card border-primary/20 bg-gradient-to-br from-primary-container/60 to-white p-6">
             <h2 className="flex items-center gap-2 font-semibold"><Sparkles className="size-4 text-primary" /> {r.week.isCurrent ? "This week so far" : "Week in review"}</h2>
             {r.highlights.length ? (
-              <ul className="mt-3 grid gap-x-8 gap-y-2 md:grid-cols-2">{r.highlights.map((h) => <li key={h} className="flex gap-2 text-[14px] leading-snug"><span className="mt-2 size-1.5 shrink-0 rounded-full bg-primary" />{h}</li>)}</ul>
+              <ul className="stagger mt-3 grid gap-x-8 gap-y-2 md:grid-cols-2">{r.highlights.map((h) => <li key={h} className="flex gap-2 text-[14px] leading-snug"><span className="mt-2 size-1.5 shrink-0 rounded-full bg-primary" />{h}</li>)}</ul>
             ) : <p className="mt-2 text-ink-2">A quiet week. Pick a couple of problems in the <Link to="/planner" className="font-medium text-primary hover:underline">Planner</Link> to get going.</p>}
           </section>
 
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-            <Tile icon={<CalendarCheck className="size-4 text-primary" />} label="Solved" value={r.solved.total} sub={<Delta now={r.solved.total} prev={r.solved.prevTotal} />} />
+          <div className="stagger grid grid-cols-2 gap-4 lg:grid-cols-5">
+            <Tile icon={<CalendarCheck className="size-4 text-primary" />} label="Solved" value={<CountUp value={r.solved.total} />} sub={<Delta now={r.solved.total} prev={r.solved.prevTotal} />} />
             <Tile icon={<Flame className="size-4 text-medium" />} label="Active days" value={<>{r.solved.activeDays}<span className="text-base font-medium text-ink-2"> / 7</span></>} sub={r.streak.current !== null && <span className="text-xs text-ink-2">Current streak {r.streak.current} days</span>} />
-            <Tile icon={<History className="size-4 text-primary" />} label="Revised" value={r.revision.total} sub={<Delta now={r.revision.total} prev={r.revision.prevTotal} />} />
+            <Tile icon={<History className="size-4 text-primary" />} label="Revised" value={<CountUp value={r.revision.total} />} sub={<Delta now={r.revision.total} prev={r.revision.prevTotal} />} />
             <Tile icon={<Timer className="size-4 text-primary" />} label="Focus time" value={fmtMinutes(r.focus.minutes)} sub={<span className="text-xs text-ink-2">{r.focus.sessions} session{r.focus.sessions === 1 ? "" : "s"}</span>} />
             <Tile icon={<Target className="size-4 text-primary" />} label="Plan done" value={r.plan.total ? `${Math.round((r.plan.done / r.plan.total) * 100)}%` : "–"} sub={<span className="text-xs text-ink-2">{r.plan.done} of {r.plan.total} tasks</span>} />
           </div>
@@ -101,11 +102,11 @@ export function ReportPage() {
               </div>
               <div className="mt-2 flex gap-4 text-xs text-ink-2"><span>Easy {r.solved.easy}</span><span>Medium {r.solved.medium}</span><span>Hard {r.solved.hard}</span></div>
               {r.topics.length ? (
-                <ul className="mt-5 space-y-2.5">
+                <ul className="stagger mt-5 space-y-2.5">
                   {r.topics.map((t) => (
                     <li key={t.name} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 text-[13px]">
                       <span className="truncate font-medium">{t.name}</span><span className="text-ink-2">{t.count}</span>
-                      <span className="col-span-2 h-1.5 overflow-hidden rounded-full bg-canvas"><span className="block h-full rounded-full bg-primary/70" style={{ width: `${(t.count / r.topics[0].count) * 100}%` }} /></span>
+                      <span className="col-span-2 h-1.5 overflow-hidden rounded-full bg-canvas"><span className="block bar-grow h-full rounded-full bg-primary/70" style={{ width: `${(t.count / r.topics[0].count) * 100}%` }} /></span>
                     </li>
                   ))}
                 </ul>
@@ -170,7 +171,7 @@ export function ReportPage() {
                     {r.goals.map((g) => (
                       <li key={g.label} className="text-[13px]">
                         <div className="flex justify-between"><span>{g.label}</span><span className="text-ink-2"><b className="text-ink">{g.current}</b> / {g.target}</span></div>
-                        <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-canvas"><div className={clsx("h-full rounded-full", g.status === "behind" ? "bg-medium" : "bg-primary")} style={{ width: `${Math.min(100, (g.current / g.target) * 100)}%` }} /></div>
+                        <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-canvas"><div className={clsx("bar-grow h-full rounded-full", g.status === "behind" ? "bg-medium" : "bg-primary")} style={{ width: `${Math.min(100, (g.current / g.target) * 100)}%` }} /></div>
                       </li>
                     ))}
                   </ul>

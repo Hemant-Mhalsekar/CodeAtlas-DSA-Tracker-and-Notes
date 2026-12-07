@@ -78,7 +78,7 @@ export function LeaderboardPage() {
             <thead className="border-b border-line text-xs text-ink-2">
               <tr><th className="px-5 py-3 font-medium">Rank</th><th className="px-3 py-3 font-medium">Coder</th><th className="px-3 py-3 text-right font-medium">{period === "week" ? "This week" : "Solved"}</th><th className="px-5 py-3 text-right font-medium">Streak</th></tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody className="stagger divide-y divide-line">
               {data.rows.map((r) => <Row key={r.user.id} r={r} metric="" />)}
               {data.me && (
                 <>
