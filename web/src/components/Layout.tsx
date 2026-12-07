@@ -189,7 +189,7 @@ export function AppLayout({ allowGuest = false }: { allowGuest?: boolean }) {
     return (
       <div className="min-h-screen">
         <header className="flex h-16 items-center gap-3 border-b border-line bg-white px-4 sm:px-7">
-          <Link to="/login"><Logo /></Link>
+          <Link to="/" aria-label="CodeAtlas home"><Logo /></Link>
           <div className="ml-auto flex gap-2"><Link to="/login" className="btn-ghost">Log in</Link><Link to="/signup" className="btn-primary">Sign up free</Link></div>
         </header>
         <main className="mx-auto max-w-[1100px] px-4 py-7 sm:px-7"><Outlet /></main>
