@@ -72,13 +72,13 @@ async function setImportState(state: ImportState) {
   }
 }
 
-async function startImport(relink?: boolean) {
+async function startImport(relink?: boolean, mode: "history" | "code" = "history") {
   const s = await store.get();
   if (!s.token) throw new ApiError("Connect the extension to your CodeAtlas account first.", "not_connected");
   const running = s.importState && !["idle", "done", "error"].includes(s.importState.phase);
   if (running && importTabId !== null) return; // already running
 
-  await setImportState({ phase: "starting", message: "Opening LeetCode…", progress: 0.01 });
+  await setImportState({ kind: mode, phase: "starting", message: "Opening LeetCode…", progress: 0.01 });
   const existing = await chrome.tabs.query({ url: "https://leetcode.com/*" });
   let tab = existing.find((t) => t.status === "complete") ?? existing[0];
   openedImportTab = !tab;
@@ -88,12 +88,12 @@ async function startImport(relink?: boolean) {
   }
   importTabId = tab.id!;
   try {
-    await chrome.tabs.sendMessage(importTabId, { type: "LC_RUN_IMPORT", relink } satisfies Message);
+    await chrome.tabs.sendMessage(importTabId, { type: "LC_RUN_IMPORT", relink, mode } satisfies Message);
   } catch {
     // The tab was open before the extension was installed/updated, so our script isn't in it yet.
     await chrome.tabs.reload(importTabId);
     await waitForContentScript(importTabId);
-    await chrome.tabs.sendMessage(importTabId, { type: "LC_RUN_IMPORT", relink } satisfies Message);
+    await chrome.tabs.sendMessage(importTabId, { type: "LC_RUN_IMPORT", relink, mode } satisfies Message);
   }
 }
 
@@ -214,7 +214,7 @@ async function handle(msg: Message, sender: chrome.runtime.MessageSender): Promi
       setTimeout(() => chrome.runtime.reload(), 100);
       return ok(null);
     case "POPUP_START_IMPORT":
-      await startImport(msg.relink);
+      await startImport(msg.relink, msg.mode);
       return ok(null);
     case "POPUP_DISCONNECT":
       await api("/extension/disconnect", { method: "POST" }).catch(() => undefined);
@@ -234,6 +234,10 @@ async function handle(msg: Message, sender: chrome.runtime.MessageSender): Promi
         method: "POST",
         body: JSON.stringify({ leetcodeUsername: msg.leetcodeUsername, ...msg.problem, ...(msg.code ? { code: msg.code.code.slice(0, 50_000), codeLanguage: msg.code.language } : {}) }),
       }));
+    case "LC_CODE_TARGETS":
+      return ok(await api("/extension/code-targets"));
+    case "LC_CODE_CHUNK":
+      return ok(await api("/extension/code-import", { method: "POST", body: JSON.stringify({ items: msg.items }) }));
     case "LC_SAVE_NOTE":
       return ok(await api(`/problems/${encodeURIComponent(msg.id)}`, {
         method: "PATCH",

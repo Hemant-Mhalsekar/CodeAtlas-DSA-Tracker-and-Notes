@@ -102,3 +102,5 @@ a.stat:hover { background: #f1edff; }
   .daily-title:hover { color: #b9a3ff; }
 }
 .settings { display: grid; gap: 6px; }
+.divider { height: 1px; background: #ececf1; margin: 12px 0 10px; }
+@media (prefers-color-scheme: dark) { .divider { background: #2a2a34; } }

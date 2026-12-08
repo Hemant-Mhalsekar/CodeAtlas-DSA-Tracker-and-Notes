@@ -46,7 +46,7 @@ export function PrivacyPage() {
           <ul>
             <li>On leetcode.com it reads, with the session you're already logged in with, your LeetCode username, the list of problems you've solved and when, and each problem's title, number, difficulty and topic tags. It sends these to your CodeAtlas account.</li>
             <li>It watches problem pages for an <b>Accepted</b> result so it can log the solve and open a box for your note. It never reads or sends your password or your LeetCode cookies.</li>
-            <li>Your code is sent only if you turn on <b>Save my accepted code</b> in the extension's popup (it's off by default). Then the code of each Accepted submission is saved in that problem's private note. Turn it off any time.</li>
+            <li>Your code is sent only if you ask for it: turn on <b>Save my accepted code</b> in the extension's popup (off by default) to save each new Accepted solution, or press <b>Import my accepted code</b> to copy your latest Accepted solutions into notes that have no code yet. Code goes into your private notes and never replaces code you saved yourself.</li>
             <li>It shows your saved CodeAtlas note for the problem you're viewing.</li>
             <li>It stores a connection token, your CodeAtlas username, import progress and your settings in Chrome's local extension storage on your computer.</li>
             <li>Copies installed from GitHub check GitHub's public releases list for new versions. That request contains no personal data.</li>

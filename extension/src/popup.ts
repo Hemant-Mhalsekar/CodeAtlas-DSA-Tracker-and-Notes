@@ -145,27 +145,35 @@ function problemSection(): string {
 function importSection(s: State): string {
   const st = s.importState;
   const running = st && !["idle", "done", "error"].includes(st.phase);
+  const isCode = st?.kind === "code";
   if (running) {
     return `<div class="box">
-      <p class="strong">Importing your history…</p>
+      <p class="strong">${isCode ? "Importing your accepted code…" : "Importing your history…"}</p>
       <div class="bar"><span style="width:${Math.round(st.progress * 100)}%"></span></div>
       <p class="muted">${esc(st.message)}</p>
       <p class="muted small">You can close this popup; the import keeps going.</p>
     </div>`;
   }
-  let result = "";
-  if (st?.phase === "done") {
-    result = `<p class="good small">✓ ${esc(st.message)} <span class="muted">${ago(st.finishedAt)}</span></p>`;
-  } else if (st?.phase === "error") {
-    const mismatch = st.errorCode === "leetcode_mismatch";
-    result = `<p class="bad small">${esc(st.message)}</p>${mismatch ? `<button class="link" id="relink">Switch CodeAtlas to this LeetCode account</button>` : ""}`;
-  }
-  const done = st?.phase === "done";
-  return `<details class="box" ${done ? "" : "open"}>
-    <summary class="strong">Import LeetCode history</summary>
+  const result = (forCode: boolean) => {
+    if (!st || Boolean(isCode) !== forCode) return "";
+    if (st.phase === "done") return `<p class="good small">✓ ${esc(st.message)} <span class="muted">${ago(st.finishedAt)}</span></p>`;
+    if (st.phase === "error") {
+      const mismatch = st.errorCode === "leetcode_mismatch";
+      return `<p class="bad small">${esc(st.message)}</p>${mismatch ? `<button class="link" id="relink">Switch CodeAtlas to this LeetCode account</button>` : ""}`;
+    }
+    return "";
+  };
+  const historyDone = st?.phase === "done" && !isCode;
+  return `<details class="box" ${historyDone || isCode ? "" : "open"}>
+    <summary class="strong">Import from LeetCode</summary>
     <p class="muted small">Adds every problem you've solved, with dates. Make sure you're logged in to leetcode.com in this browser. New Accepted solves are saved automatically.</p>
-    ${result}
-    <button class="${done ? "ghost wide" : "primary"}" id="import">${done ? "Import again" : "Import history"}</button>
+    ${result(false)}
+    <button class="${historyDone ? "ghost wide" : "primary"}" id="import">${historyDone ? "Import history again" : "Import history"}</button>
+    <div class="divider"></div>
+    <p class="strong small">Your accepted code</p>
+    <p class="muted small">Copies your latest Accepted solution into every note that has no code yet. Code you already saved is never replaced.</p>
+    ${result(true)}
+    <button class="ghost wide" id="import-code">Import my accepted code</button>
   </details>`;
 }
 
@@ -243,10 +251,11 @@ async function load() {
 
 root.addEventListener("click", async (e) => {
   const id = (e.target as HTMLElement).closest("button")?.id;
-  if (id === "import" || id === "relink") {
-    const r = await send({ type: "POPUP_START_IMPORT", relink: id === "relink" });
+  if (id === "import" || id === "relink" || id === "import-code") {
+    const mode = id === "import-code" ? "code" : "history";
+    const r = await send({ type: "POPUP_START_IMPORT", relink: id === "relink", mode });
     if (!r.ok && state) {
-      state.importState = { phase: "error", message: r.error, progress: 0, errorCode: r.code };
+      state.importState = { kind: mode, phase: "error", message: r.error, progress: 0, errorCode: r.code };
       render();
     }
   } else if (id === "disconnect") {

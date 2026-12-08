@@ -23,6 +23,8 @@ export interface CodeAtlasUser {
 export type ImportPhase = "idle" | "starting" | "listing" | "dating" | "uploading" | "done" | "error";
 
 export interface ImportState {
+  /** "history" (default) imports solved problems; "code" fills notes with accepted code. */
+  kind?: "history" | "code";
   phase: ImportPhase;
   message: string;
   /** 0..1 */
@@ -125,10 +127,12 @@ export type Message =
   | { type: "BRIDGE_PING" }
   | { type: "BRIDGE_CONNECT"; token: string }
   | { type: "POPUP_GET_STATE" }
-  | { type: "POPUP_START_IMPORT"; relink?: boolean }
+  | { type: "POPUP_START_IMPORT"; relink?: boolean; mode?: "history" | "code" }
   | { type: "POPUP_DISCONNECT" }
   | { type: "LC_READY" }
-  | { type: "LC_RUN_IMPORT"; relink?: boolean }
+  | { type: "LC_RUN_IMPORT"; relink?: boolean; mode?: "history" | "code" }
+  | { type: "LC_CODE_TARGETS" }
+  | { type: "LC_CODE_CHUNK"; items: { slug: string; code: string; codeLanguage: string | null }[] }
   | { type: "LC_IMPORT_PROGRESS"; state: ImportState }
   | { type: "LC_IMPORT_CHUNK"; leetcodeUsername: string; problems: SolvedProblem[]; relink?: boolean }
   | { type: "LC_CAPTURE"; leetcodeUsername: string; problem: SolvedProblem; code?: { code: string; language: string | null } }
@@ -217,6 +221,7 @@ export function problemSlugFromPath(path: string): string | null {
 
 /** Shown in the popup right after an update to that version. */
 export const WHATS_NEW: Record<string, string[]> = {
+  "0.3.2": ["Import my accepted code: puts your solutions into all your notes at once", "Clearer label for problems you haven't solved yet"],
   "0.3.1": ["From now on, new versions replace this one and keep you connected"],
   "0.3.0": [
     "Optional: save your accepted code to the note (turn it on below)",

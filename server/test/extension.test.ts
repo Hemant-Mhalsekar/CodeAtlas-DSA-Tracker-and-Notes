@@ -232,3 +232,25 @@ describe("saving accepted code", () => {
       .send({ leetcodeUsername: "hemant", ...P("two-sum", "Two Sum", "EASY", Date.now()), code: "x".repeat(50_001) }).expect(400);
   });
 });
+
+describe("bulk code import", () => {
+  it("lists problems without code and fills only those", async () => {
+    const { ext } = await connected();
+    await ext(request(app).post("/api/extension/import")).send({ leetcodeUsername: "hemant", problems: [P("two-sum", "Two Sum", "EASY", Date.now()), P("lru-cache", "LRU Cache", "MEDIUM", Date.now())] }).expect(200);
+    const id = (await ext(request(app).get("/api/extension/problem/two-sum")).expect(200)).body.entry.id;
+    await ext(request(app).patch(`/api/problems/${id}`)).send({ note: { code: "my own code" } }).expect(200);
+
+    const targets = await ext(request(app).get("/api/extension/code-targets")).expect(200);
+    expect(targets.body.slugs).toEqual(["lru-cache"]);
+
+    const r = await ext(request(app).post("/api/extension/code-import")).send({ items: [
+      { slug: "two-sum", code: "imported", codeLanguage: "Python" },
+      { slug: "lru-cache", code: "class LRUCache: ...", codeLanguage: "Python" },
+      { slug: "not-in-list", code: "x" },
+    ] }).expect(200);
+    expect(r.body).toEqual({ saved: 1, skipped: 2 });
+    const two = await ext(request(app).patch(`/api/problems/${id}`)).send({}).expect(200);
+    expect(two.body.note.code).toBe("my own code");
+    expect((await ext(request(app).get("/api/extension/code-targets")).expect(200)).body.slugs).toEqual([]);
+  });
+});

@@ -1,7 +1,7 @@
 // Content script for leetcode.com: runs history imports on request and captures new Accepted solves.
 import type { Message } from "./shared";
 import { startCapture } from "./leetcode/capture";
-import { runImport } from "./leetcode/importer";
+import { runCodeImport, runImport } from "./leetcode/importer";
 import { openPanel, startPage } from "./leetcode/page";
 
 let importing = false;
@@ -14,7 +14,7 @@ chrome.runtime.onMessage.addListener((msg: Message, sender, reply) => {
   } else if (msg.type === "LC_RUN_IMPORT") {
     if (!importing) {
       importing = true;
-      void runImport(msg.relink).finally(() => {
+      void (msg.mode === "code" ? runCodeImport() : runImport(msg.relink)).finally(() => {
         importing = false;
       });
     }
