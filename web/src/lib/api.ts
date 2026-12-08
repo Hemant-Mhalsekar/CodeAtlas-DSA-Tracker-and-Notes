@@ -279,6 +279,7 @@ export interface Discover {
   explore: { id: string; name: string; description: string; first: LearnProblem | null }[];
 }
 export interface ProblemLearning {
+  companies?: { id: string; name: string }[];
   video: { title: string; url: string } | null;
   inSheets: { id: string; name: string }[];
   topics: { id: string; name: string; prereqs: { id: string; name: string }[] }[];
@@ -447,3 +448,20 @@ export interface DailyQuestion {
   solvedToday: boolean;
   planned: boolean;
 }
+
+export interface CompanySource { url: string; license: string; updated: string }
+export interface CompanySummary { id: string; name: string; total: number; solved: number; easy: number; medium: number; hard: number; top: string[] }
+export interface CompanyProblem {
+  slug: string;
+  title: string;
+  difficulty: Difficulty;
+  frontendId: string | null;
+  frequency: number;
+  nc150: boolean;
+  url: string;
+  solved: boolean;
+  userProblemId: string | null;
+  status: ProblemStatus | null;
+  plannedFor: string | null;
+}
+export interface CompanyDetail { id: string; name: string; source: CompanySource; total: number; solved: number; maxFrequency: number; problems: CompanyProblem[] }

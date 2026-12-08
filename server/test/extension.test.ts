@@ -201,3 +201,34 @@ describe("extension views", () => {
     await ext(request(app).get("/api/extension/problem/Not%20A%20Slug")).expect(400);
   });
 });
+
+describe("saving accepted code", () => {
+  it("fills an empty code field, and never overwrites code the user keeps", async () => {
+    const { ext } = await connected();
+    const send = (code?: string) => ext(request(app).post("/api/extension/submission"))
+      .send({ leetcodeUsername: "hemant", ...P("two-sum", "Two Sum", "EASY", Date.now()), ...(code ? { code, codeLanguage: "Python" } : {}) });
+
+    const none = await send().expect(201);
+    expect(none.body.codeSaved).toBeNull();
+
+    const first = await send("def twoSum(): pass").expect(200);
+    expect(first.body.codeSaved).toBe("saved");
+    const again = await send("def twoSum(): pass\n").expect(200);
+    expect(again.body.codeSaved).toBe("same");
+    const other = await send("class Solution: ...").expect(200);
+    expect(other.body.codeSaved).toBe("kept");
+
+    const p = await ext(request(app).patch(`/api/problems/${first.body.id}`)).send({}).expect(200);
+    expect(p.body.note).toMatchObject({ code: "def twoSum(): pass", codeLanguage: "Python" });
+
+    // Replacing is an explicit edit through the note.
+    const replaced = await ext(request(app).patch(`/api/problems/${first.body.id}`)).send({ note: { code: "class Solution: ...", codeLanguage: "Python" } }).expect(200);
+    expect(replaced.body.note.code).toBe("class Solution: ...");
+  });
+
+  it("rejects oversized code", async () => {
+    const { ext } = await connected();
+    await ext(request(app).post("/api/extension/submission"))
+      .send({ leetcodeUsername: "hemant", ...P("two-sum", "Two Sum", "EASY", Date.now()), code: "x".repeat(50_001) }).expect(400);
+  });
+});

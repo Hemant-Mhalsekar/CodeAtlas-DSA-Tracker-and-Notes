@@ -1,5 +1,5 @@
 import { clsx } from "clsx";
-import { AlertTriangle, ArrowLeft, BookOpenCheck, CalendarClock, Layers, PlayCircle, Search as SearchIcon, Check, ChevronRight, Cloud, CloudOff, ExternalLink, Lightbulb, Loader2, Mic, MicOff, Plus, Sparkles, Star, Timer, CalendarPlus, X, Lock, Users, Globe, Copy } from "lucide-react";
+import { AlertTriangle, Building2, ArrowLeft, BookOpenCheck, CalendarClock, Layers, PlayCircle, Search as SearchIcon, Check, ChevronRight, Cloud, CloudOff, ExternalLink, Lightbulb, Loader2, Mic, MicOff, Plus, Sparkles, Star, Timer, CalendarPlus, X, Lock, Users, Globe, Copy } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -430,6 +430,14 @@ function LearnPanel({ p }: { p: ProblemDetail }) {
       </ul>
       {data.inSheets.length > 0 && (
         <p className="mt-4 flex items-center gap-2 border-t border-line pt-4 text-xs text-ink-2"><Layers className="size-4" /> In {data.inSheets.map((s, i) => <span key={s.id}>{i > 0 && " and "}<Link to={`/sheets/${s.id}`} className="font-medium text-ink hover:underline">{s.name}</Link></span>)}</p>
+      )}
+      {Boolean(data.companies?.length) && (
+        <div className="mt-4 border-t border-line pt-4">
+          <p className="mb-2 flex items-center gap-2 text-xs text-ink-2"><Building2 className="size-4" /> Asked at</p>
+          <div className="flex flex-wrap gap-1.5">
+            {data.companies!.map((c) => <Link key={c.id} to={`/companies/${c.id}`} className="rounded-full bg-canvas px-2.5 py-1 text-[12px] font-medium text-ink-2 hover:bg-primary-container hover:text-on-primary-container">{c.name}</Link>)}
+          </div>
+        </div>
       )}
     </section>
   );

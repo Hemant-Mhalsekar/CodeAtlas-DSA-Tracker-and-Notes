@@ -40,8 +40,10 @@ export interface ImportState {
 export interface Settings {
   /** Show the CodeAtlas button on LeetCode problem pages. */
   showButton: boolean;
+  /** Save the code of each Accepted submission to the problem's note. Off unless turned on. */
+  saveCode: boolean;
 }
-export const DEFAULT_SETTINGS: Settings = { showButton: true };
+export const DEFAULT_SETTINGS: Settings = { showButton: true, saveCode: false };
 
 export interface UpdateInfo {
   /** Newest released version, or null when we couldn't tell. */
@@ -110,7 +112,12 @@ export interface NoteUpdate {
   notes: string;
   status: ProblemStatus;
   patterns: string[];
+  /** Replace the note's code with this solution. */
+  code?: { code: string; language: string | null };
 }
+
+/** What happened to the submitted code: saved to the note, already there, or kept the note's own code. */
+export type CodeSaved = "saved" | "same" | "kept" | null;
 
 // ---- Messages ----
 
@@ -124,7 +131,7 @@ export type Message =
   | { type: "LC_RUN_IMPORT"; relink?: boolean }
   | { type: "LC_IMPORT_PROGRESS"; state: ImportState }
   | { type: "LC_IMPORT_CHUNK"; leetcodeUsername: string; problems: SolvedProblem[]; relink?: boolean }
-  | { type: "LC_CAPTURE"; leetcodeUsername: string; problem: SolvedProblem }
+  | { type: "LC_CAPTURE"; leetcodeUsername: string; problem: SolvedProblem; code?: { code: string; language: string | null } }
   | { type: "LC_SAVE_NOTE"; id: string; update: NoteUpdate }
   | { type: "LC_GET_PROBLEM"; slug: string }
   | { type: "POPUP_GET_SUMMARY"; today: string; offset: number }
@@ -210,6 +217,10 @@ export function problemSlugFromPath(path: string): string | null {
 
 /** Shown in the popup right after an update to that version. */
 export const WHATS_NEW: Record<string, string[]> = {
+  "0.3.0": [
+    "Optional: save your accepted code to the note (turn it on below)",
+    "Company tags on problems, and company prep lists on the website",
+  ],
   "0.2.2": ["LeetCode's daily question in the popup, with one click to add it to today's plan"],
   "0.2.1": ["Dark mode for the popup and the note box (follows LeetCode's theme)"],
   "0.2.0": [

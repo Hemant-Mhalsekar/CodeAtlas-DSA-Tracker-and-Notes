@@ -1,8 +1,8 @@
 // Ties the CodeAtlas launcher and note card to the LeetCode problem being viewed. LeetCode is a
 // single-page app, so `syncPage` runs on every DOM change and acts only when the problem changes.
-import { DEFAULT_SETTINGS, problemSlugFromPath, send, type ProblemEntry, type Settings } from "../shared";
+import { DEFAULT_SETTINGS, problemSlugFromPath, send, type CodeSaved, type ProblemEntry, type Settings } from "../shared";
 import { getQuestion, type QuestionDetails } from "./api";
-import { Overlay } from "./overlay";
+import { Overlay, type EditorOptions } from "./overlay";
 
 export { problemSlugFromPath };
 
@@ -78,11 +78,12 @@ export async function openPanel() {
   else o.showError("Couldn't load your note. Check your connection and try again.");
 }
 
-function openEditor(e: ProblemEntry, kicker: string) {
+function openEditor(e: ProblemEntry, kicker: string, code?: EditorOptions["code"]) {
   const s = slug;
   ui().showEditor({
     kicker,
     entry: e,
+    code,
     tags: question?.tags ?? [],
     async onSave(update) {
       const r = await send({ type: "LC_SAVE_NOTE", id: e.id, update });
@@ -103,14 +104,18 @@ export function captureStarted(q: QuestionDetails) {
 }
 
 /** The solve was saved: open the editor on it. */
-export function captureSaved(saved: { id: string; isNew: boolean; notes: string | null; status: ProblemEntry["status"]; patterns?: string[] }, solvedAt: number) {
+export function captureSaved(
+  saved: { id: string; isNew: boolean; notes: string | null; status: ProblemEntry["status"]; patterns?: string[]; codeSaved?: CodeSaved },
+  solvedAt: number,
+  code?: { code: string; language: string | null } | null,
+) {
   const base: ProblemEntry = entry ?? {
     id: saved.id, solvedAt: null, status: saved.status, notes: saved.notes, approach: null, patterns: [], favorite: false,
     nextReviewAt: null, lastReviewedAt: null, reviewCount: 0,
   };
   entry = { ...base, id: saved.id, status: saved.status, notes: saved.notes, patterns: saved.patterns ?? base.patterns, solvedAt: new Date(solvedAt).toISOString() };
   connected = true;
-  openEditor(entry, saved.isNew ? "✓ Saved to CodeAtlas" : "✓ Solved again · updated");
+  openEditor(entry, saved.isNew ? "✓ Saved to CodeAtlas" : "✓ Solved again · updated", code && saved.codeSaved ? { status: saved.codeSaved, code } : undefined);
 }
 
 export function captureFailed(message: string, notConnected: boolean) {

@@ -101,3 +101,4 @@ a.stat:hover { background: #f1edff; }
   .daily-title { color: #ececf1; }
   .daily-title:hover { color: #b9a3ff; }
 }
+.settings { display: grid; gap: 6px; }

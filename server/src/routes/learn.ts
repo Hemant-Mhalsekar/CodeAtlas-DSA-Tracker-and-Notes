@@ -1,3 +1,4 @@
+import { companiesForProblem } from "../services/companies.js";
 import { Router } from "express";
 import { currentUser, requireAuth } from "../middleware/requireAuth.js";
 import { notFound } from "../lib/http.js";
@@ -30,5 +31,5 @@ learnRouter.get("/discover", async (req, res) => {
 /** Learning links for one of your problems (the "Learn" panel on the problem page). */
 learnRouter.get("/problems/:id", async (req, res) => {
   const p = await loadOwned(currentUser(req).id, String(req.params.id));
-  res.json(getProblemLearning(p.problem.slug, p.problem.tags, p.patterns));
+  res.json({ ...getProblemLearning(p.problem.slug, p.problem.tags, p.patterns), companies: p.problem.source === "LEETCODE" ? companiesForProblem(p.problem.slug) : [] });
 });

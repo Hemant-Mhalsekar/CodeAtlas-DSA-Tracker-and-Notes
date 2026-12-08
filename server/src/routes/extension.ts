@@ -113,21 +113,36 @@ extensionRouter.post("/import", async (req, res) => {
 const submissionSchema = problemInput.extend({
   leetcodeUsername,
   solvedAt: solvedAt.optional(),
+  // Sent only when the user turned on "save my accepted code".
+  code: z.string().max(50_000).optional(),
+  codeLanguage: z.string().trim().max(40).nullish(),
 });
 
 /** One "Accepted" captured live on leetcode.com. Returns the list item so the overlay can save a note. */
 extensionRouter.post("/submission", async (req, res) => {
-  const { leetcodeUsername: lc, ...p } = submissionSchema.parse(req.body);
+  const { leetcodeUsername: lc, code, codeLanguage, ...p } = submissionSchema.parse(req.body);
   const user = await claimLeetCodeAccount(currentUser(req), lc);
   const { added, ids } = await upsertSolves(user.id, [{ ...p, solvedAt: p.solvedAt ?? new Date() }]);
   const id = ids.get(p.slug)!;
-  const row = await db.query.userProblems.findFirst({ where: eq(userProblems.id, id) });
+  let row = await db.query.userProblems.findFirst({ where: eq(userProblems.id, id) });
+
+  // Accepted code goes into the note's code field, but never over code the user already keeps there.
+  let codeSaved: "saved" | "same" | "kept" | null = null;
+  if (code?.trim() && row) {
+    const current = row.note?.code ?? "";
+    if (!current.trim()) {
+      const note = { ...row.note, code, ...(codeLanguage ? { codeLanguage } : {}) };
+      [row] = await db.update(userProblems).set({ note }).where(eq(userProblems.id, id)).returning();
+      codeSaved = "saved";
+    } else codeSaved = current.trim() === code.trim() ? "same" : "kept";
+  }
   res.status(added ? 201 : 200).json({
     id,
     isNew: added > 0,
     status: row?.status,
     notes: row?.notes ?? null,
     patterns: row?.patterns ?? [],
+    codeSaved,
   });
 });
 
