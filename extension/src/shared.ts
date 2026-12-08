@@ -217,6 +217,7 @@ export function problemSlugFromPath(path: string): string | null {
 
 /** Shown in the popup right after an update to that version. */
 export const WHATS_NEW: Record<string, string[]> = {
+  "0.3.1": ["From now on, new versions replace this one and keep you connected"],
   "0.3.0": [
     "Optional: save your accepted code to the note (turn it on below)",
     "Company tags on problems, and company prep lists on the website",
