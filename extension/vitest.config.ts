@@ -5,5 +5,6 @@ export default defineConfig({
     __SITE_URL__: JSON.stringify("https://codeatlas.test"),
     __ALLOWED_SITES__: JSON.stringify(["https://codeatlas.test"]),
     __VERSION__: JSON.stringify("0.0.0-test"),
+    __STORE_BUILD__: "false",
   },
 });

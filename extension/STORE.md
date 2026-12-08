@@ -1,7 +1,7 @@
 # Chrome Web Store listing
 
 Everything the Web Store dashboard asks for, ready to paste. Upload
-`codeatlas-extension-store.zip` (attached to every GitHub release, or `npm run zip:store -w extension`).
+`codeatlas-extension-store.zip`, built with `npm run zip:store -w extension`. Don't load that zip unpacked: it has no fixed key.
 Images are in `extension/store/`.
 
 ## Store listing

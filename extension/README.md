@@ -36,4 +36,4 @@ Load `extension/dist` as an unpacked extension and reload it after changes. Watc
 
 ## Release
 
-Bump the version in `extension/package.json` (and add a line to `WHATS_NEW` in `src/shared.ts`), then push a tag like `extension-v0.2.0`. The release workflow attaches `codeatlas-extension.zip` (GitHub install) and `codeatlas-extension-store.zip` (Chrome Web Store upload, no fixed key) to a GitHub release. Store listing text, permission notes and images: [STORE.md](STORE.md) and `store/`.
+Bump the version in `extension/package.json` (and add a line to `WHATS_NEW` in `src/shared.ts`), then push a tag like `extension-v0.2.0`. The release workflow attaches `codeatlas-extension.zip` to a GitHub release. The Web Store upload is built by hand with `npm run zip:store -w extension`; it has no fixed key, so never load it unpacked. Store listing text, permission notes and images: [STORE.md](STORE.md) and `store/`.

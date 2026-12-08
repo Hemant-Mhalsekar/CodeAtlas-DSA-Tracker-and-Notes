@@ -192,6 +192,8 @@ async function handle(msg: Message, sender: chrome.runtime.MessageSender): Promi
       return ok({
         connected: Boolean(fresh.token), user: fresh.user ?? null, importState: fresh.importState ?? null, siteUrl: fresh.apiBase ?? SITE_URL, version: VERSION,
         update: await checkForUpdate(), justUpdated: fresh.justUpdated ?? null, extensionId: chrome.runtime.id,
+        // The Web Store package loaded by hand: it gets a new ID per folder, so updates won't replace it.
+        wrongPackage: __STORE_BUILD__ && !(await selfUpdates()),
       });
     }
     case "POPUP_GET_SUMMARY":

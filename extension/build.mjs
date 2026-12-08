@@ -58,6 +58,8 @@ const options = {
     __ALLOWED_SITES__: JSON.stringify(sites),
     __VERSION__: JSON.stringify(pkg.version),
     // Automated UI tests need to reach into the note box; real builds keep its shadow root closed.
+    // Store builds have no fixed key; if one is loaded unpacked, the popup says to use the GitHub zip.
+    __STORE_BUILD__: JSON.stringify(forStore),
     __OPEN_SHADOW__: JSON.stringify(process.env.CODEATLAS_TEST === "1"),
   },
   logLevel: "info",

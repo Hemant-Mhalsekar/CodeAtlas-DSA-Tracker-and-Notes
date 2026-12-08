@@ -12,6 +12,7 @@ interface State {
   update: (UpdateInfo & { available: boolean; autoUpdates: boolean }) | null;
   justUpdated: JustUpdated | null;
   extensionId: string;
+  wrongPackage?: boolean;
 }
 
 interface CurrentProblem {
@@ -43,6 +44,13 @@ const site = (path: string) => `${state?.siteUrl ?? ""}${path}`;
 const ext = (href: string, label: string, cls = "") => `<a class="${cls}" href="${esc(href)}" target="_blank" rel="noreferrer">${label}</a>`;
 
 function updateSection(s: State): string {
+  if (s.wrongPackage) {
+    return `<div class="box notice">
+      <p class="strong">This is the Web Store package</p>
+      <p class="muted small">Installed by hand, it gets a new ID each time, so new versions won't replace it and you'll have to reconnect. Install <b>codeatlas-extension.zip</b> from GitHub instead.</p>
+      ${ext("https://github.com/Hemant-Mhalsekar/CodeAtlas-DSA-Tracker-and-Notes/releases/latest/download/codeatlas-extension.zip", "Download the right package", "primary")}
+    </div>`;
+  }
   if (s.update?.available) {
     const u = s.update;
     return `<div class="box notice">
