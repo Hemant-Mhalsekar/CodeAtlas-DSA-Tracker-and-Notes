@@ -32,11 +32,19 @@ describe("versions", () => {
 
 describe("note preview", () => {
   it("renders the supported Markdown", () => {
-    const html = renderMarkdown("Use a **hash map**, then `O(n)`.\n\n- one\n- two\n\n```\nfor x in y: pass\n```");
+    const html = renderMarkdown("Use a **hash map**, then `O(n)`.\n\n- one\n- two\n\n```python\nfor x in y: pass\n```");
     expect(html).toContain("<strong>hash map</strong>");
     expect(html).toContain("<code>O(n)</code>");
     expect(html).toContain("<ul><li>one</li><li>two</li></ul>");
-    expect(html).toContain("<pre><code>for x in y: pass</code></pre>");
+    expect(html).toMatch(/^.*<pre class="hl"><code>.*for.*<\/code><\/pre>$/s);
+    expect(html).toContain('<span class="token keyword">for</span>');
+  });
+
+  it("highlights code fences without letting code become HTML", () => {
+    const html = renderMarkdown("```java\nString s = \"<img src=x onerror=alert(1)>\";\n```");
+    expect(html).toContain('class="token');
+    expect(html).not.toContain("<img");
+    expect(html).toContain("&lt;img");
   });
 
   it("never lets note text become HTML", () => {

@@ -77,6 +77,8 @@ export interface ProblemEntry {
   status: ProblemStatus;
   notes: string | null;
   approach: string | null;
+  code?: string | null;
+  codeLanguage?: string | null;
   patterns: string[];
   favorite: boolean;
   nextReviewAt: string | null;
@@ -221,6 +223,7 @@ export function problemSlugFromPath(path: string): string | null {
 
 /** Shown in the popup right after an update to that version. */
 export const WHATS_NEW: Record<string, string[]> = {
+  "0.3.3": ["Your saved solution shows in the note box, with code coloured like an IDE"],
   "0.3.2": ["Import my accepted code: puts your solutions into all your notes at once", "Clearer label for problems you haven't solved yet"],
   "0.3.1": ["From now on, new versions replace this one and keep you connected"],
   "0.3.0": [
