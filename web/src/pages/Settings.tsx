@@ -13,6 +13,7 @@ import { NotificationSettings } from "../components/NotificationSettings";
 import { AccountSecurity } from "../components/AccountSecurity";
 import { StatsCardSettings } from "../components/StatsCardSettings";
 import { ExportData } from "../components/ExportData";
+import { PhoneAppSettings } from "../components/PhoneAppSettings";
 import { ThemeSelect } from "../components/ThemeToggle";
 
 function Toggle({ checked, onChange, label, hint }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint: string }) {
@@ -129,6 +130,7 @@ export function SettingsPage() {
       <section id="extension">
         <ExtensionCard showConnections />
       </section>
+      <PhoneAppSettings />
       <ExportData />
       <AccountSecurity user={user} />
     </div>

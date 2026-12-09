@@ -1,0 +1,77 @@
+import 'package:flutter/material.dart';
+
+/// Local calendar date as YYYY-MM-DD (the website plans by the user's local day too).
+String dayKey(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+String today() => dayKey(DateTime.now());
+
+DateTime parseDay(String s) {
+  final p = s.split('-').map(int.parse).toList();
+  return DateTime(p[0], p[1], p[2]);
+}
+
+String addDays(String day, int n) {
+  final d = parseDay(day);
+  return dayKey(DateTime(d.year, d.month, d.day + n));
+}
+
+int daysBetween(String a, String b) => parseDay(b).difference(parseDay(a)).inHours ~/ 24;
+
+const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const _weekdaysLong = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const _monthsLong = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+String weekdayShort(String day) => _weekdays[parseDay(day).weekday - 1];
+String longDate(DateTime d) => '${_weekdaysLong[d.weekday - 1]}, ${_monthsLong[d.month - 1]} ${d.day}';
+String shortDate(String day) {
+  final d = parseDay(day);
+  return '${_weekdays[d.weekday - 1]} ${_months[d.month - 1]} ${d.day}';
+}
+
+/// "today", "yesterday", "3 days ago" for an ISO timestamp.
+String relativeDay(String? iso) {
+  if (iso == null) return '';
+  final d = DateTime.tryParse(iso)?.toLocal();
+  if (d == null) return '';
+  final diff = DateTime.now().difference(DateTime(d.year, d.month, d.day)).inHours ~/ 24;
+  if (diff <= 0) return 'today';
+  if (diff == 1) return 'yesterday';
+  if (diff < 30) return '$diff days ago';
+  return '${_months[d.month - 1]} ${d.day}';
+}
+
+String greeting([DateTime? now]) {
+  final h = (now ?? DateTime.now()).hour;
+  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+}
+
+/// When a rating brings the problem back, e.g. "tomorrow", "7 days", "2 mo".
+String whenLabel(int days) => days <= 1 ? 'tomorrow' : days < 30 ? '$days days' : '${(days / 30).round()} mo';
+
+// ---- Colours shared with the website ----
+
+const brand = Color(0xFF6440D6);
+const brandLight = Color(0xFF8B6CF6);
+
+Color difficultyColor(String? d, Brightness b) {
+  final dark = b == Brightness.dark;
+  return switch (d) {
+    'EASY' => dark ? const Color(0xFF3ECF7A) : const Color(0xFF008A3B),
+    'MEDIUM' => dark ? const Color(0xFFF0A440) : const Color(0xFFB56100),
+    'HARD' => dark ? const Color(0xFFFF6B6B) : const Color(0xFFBA1A1A),
+    _ => Colors.grey,
+  };
+}
+
+String difficultyLabel(String? d) => switch (d) { 'EASY' => 'Easy', 'MEDIUM' => 'Medium', 'HARD' => 'Hard', _ => '' };
+
+/// "1. Two Sum" from a problem map.
+String problemTitle(Map<String, dynamic> p) {
+  final id = p['frontendId'];
+  return id == null ? '${p['title']}' : '$id. ${p['title']}';
+}
+
+/// [difficultyColor] for the current theme.
+Color difficultyColorOf(BuildContext context, String? d) => difficultyColor(d, Theme.of(context).brightness);

@@ -1,0 +1,14 @@
+# Generated in CI by `flutter create` (see .github/workflows/android-app.yml)
+android/
+ios/
+linux/
+macos/
+windows/
+web/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.metadata
+build/
+pubspec.lock
+*.iml
