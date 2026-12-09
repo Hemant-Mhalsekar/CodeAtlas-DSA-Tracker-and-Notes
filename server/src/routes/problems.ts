@@ -136,7 +136,12 @@ problemsRouter.post("/", async (req, res) => {
   const input = createSchema.parse(req.body);
 
   let problem;
-  if (input.leetcode) {
+  if (input.leetcode && /^#?\d{1,5}$/.test(input.leetcode)) {
+    // A problem number: only works for problems already in the catalog (anyone's solve, NeetCode, company lists).
+    const n = input.leetcode.replace("#", "");
+    [problem] = await db.select().from(problems).where(and(eq(problems.source, "LEETCODE"), eq(problems.frontendId, n))).limit(1);
+    if (!problem) throw badRequest(`Couldn't find problem #${n}. Type its name or paste the link instead.`, "unknown_problem_number");
+  } else if (input.leetcode) {
     const slug = parseLeetCodeSlug(input.leetcode);
     if (!slug) throw badRequest("That doesn't look like a LeetCode problem link.", "bad_leetcode_link");
     problem = await ensureLeetCodeProblem(slug, input.title ? { title: input.title, difficulty: input.difficulty, tags: input.tags } : undefined);

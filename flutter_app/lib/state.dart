@@ -62,6 +62,14 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Bumped whenever the user changes data (logs a solve, edits a note) so open screens reload.
+  int dataVersion = 0;
+
+  void dataChanged() {
+    dataVersion++;
+    notifyListeners();
+  }
+
   /// A newer release than this build, if there is one: {version, downloadUrl}.
   Json? update;
 

@@ -47,7 +47,16 @@ class _ProgressScreenState extends State<ProgressScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  /// Reloads when the app's data changed somewhere else (a solve was logged, a note edited).
+  int _seenVersion = -1;
+  void _reloadIfChanged(AppState app) {
+    if (app.dataVersion == _seenVersion) return;
+    _seenVersion = app.dataVersion;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _load();
+    });
   }
 
   Future<void> _load() async {
@@ -89,6 +98,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
 
   @override
   Widget build(BuildContext context) {
+    _reloadIfChanged(AppScope.of(context));
     final app = AppScope.of(context);
     final scheme = Theme.of(context).colorScheme;
     final dash = _dash;

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../state.dart';
+import 'log_screen.dart';
 import 'notes_screen.dart';
 import 'progress_screen.dart';
 import 'revise_screen.dart';
@@ -55,6 +56,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           const ProgressScreen(),
         ],
       ),
+      floatingActionButton: _tab == 0 || _tab == 2
+          ? FloatingActionButton.extended(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LogScreen())),
+              icon: const Icon(Icons.add_task_rounded),
+              label: const Text('Log solve'),
+            )
+          : null,
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),

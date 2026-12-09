@@ -27,7 +27,16 @@ class _NotesScreenState extends State<NotesScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  /// Reloads when the app's data changed somewhere else (a solve was logged, a note edited).
+  int _seenVersion = -1;
+  void _reloadIfChanged(AppState app) {
+    if (app.dataVersion == _seenVersion) return;
+    _seenVersion = app.dataVersion;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _load();
+    });
   }
 
   @override
@@ -67,13 +76,14 @@ class _NotesScreenState extends State<NotesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    _reloadIfChanged(AppScope.of(context));
     final scheme = Theme.of(context).colorScheme;
     final items = _items;
     return SafeArea(
       child: RefreshIndicator(
         onRefresh: _load,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
           children: [
             ScreenTitle('Notes', subtitle: items == null ? null : '$_total problem${_total == 1 ? '' : 's'} with notes'),
             TextField(

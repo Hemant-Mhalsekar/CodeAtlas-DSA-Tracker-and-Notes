@@ -31,7 +31,16 @@ class _TodayScreenState extends State<TodayScreen> {
     super.initState();
     _today = today();
     _day = _today;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  /// Reloads when the app's data changed somewhere else (a solve was logged, a note edited).
+  int _seenVersion = -1;
+  void _reloadIfChanged(AppState app) {
+    if (app.dataVersion == _seenVersion) return;
+    _seenVersion = app.dataVersion;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _load();
+    });
   }
 
   @override
@@ -93,6 +102,7 @@ class _TodayScreenState extends State<TodayScreen> {
 
   @override
   Widget build(BuildContext context) {
+    _reloadIfChanged(AppScope.of(context));
     final app = AppScope.of(context);
     final scheme = Theme.of(context).colorScheme;
     final interview = app.user?['interview'] as Map?;
@@ -102,7 +112,7 @@ class _TodayScreenState extends State<TodayScreen> {
       child: RefreshIndicator(
         onRefresh: _load,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
           children: [
             ScreenTitle('${greeting()}, ${app.firstName}', subtitle: longDate(DateTime.now())),
             if (_offline) OfflineNote(pending: app.api.pendingReviews),
@@ -230,7 +240,7 @@ class _TodayScreenState extends State<TodayScreen> {
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: 7,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        separatorBuilder: (context, index) => const SizedBox(width: 8),
         itemBuilder: (context, i) {
           final d = addDays(_today, i);
           final items = _plan.where((p) => p['date'] == d).toList();

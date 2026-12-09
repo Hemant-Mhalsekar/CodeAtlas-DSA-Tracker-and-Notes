@@ -4,6 +4,7 @@ import '../api.dart';
 import '../state.dart';
 import '../util.dart';
 import '../widgets.dart';
+import 'quiz_screen.dart';
 import 'session_screen.dart';
 
 /// Lists the flashcard decks: due, needs work, favourites, everything, then by pattern, company and mistake.
@@ -24,7 +25,16 @@ class _ReviseScreenState extends State<ReviseScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  /// Reloads when the app's data changed somewhere else (a solve was logged, a note edited).
+  int _seenVersion = -1;
+  void _reloadIfChanged(AppState app) {
+    if (app.dataVersion == _seenVersion) return;
+    _seenVersion = app.dataVersion;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _load();
+    });
   }
 
   Future<void> _load() async {
@@ -66,6 +76,7 @@ class _ReviseScreenState extends State<ReviseScreen> {
 
   @override
   Widget build(BuildContext context) {
+    _reloadIfChanged(AppScope.of(context));
     final scheme = Theme.of(context).colorScheme;
     final app = AppScope.of(context);
     return SafeArea(
@@ -98,6 +109,28 @@ class _ReviseScreenState extends State<ReviseScreen> {
               ),
               const SizedBox(height: 6),
               Text('${_data!['withNotes']} of ${_data!['total']} problems have notes. Cards with notes come first.', style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant)),
+              const SizedBox(height: 18),
+              const Text('Quiz yourself', style: TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              for (final mode in QuizMode.values)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Panel(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => QuizScreen(mode: mode))),
+                    child: Row(children: [
+                      Icon(mode.icon, color: scheme.primary),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(mode.title, style: const TextStyle(fontWeight: FontWeight.w600)),
+                          Text(mode.subtitle, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+                        ]),
+                      ),
+                      Icon(Icons.chevron_right_rounded, color: scheme.outline),
+                    ]),
+                  ),
+                ),
               _chips(context, 'By pattern', Icons.track_changes_rounded, _list('topics')),
               _chips(context, 'By company', Icons.business_rounded, _list('companies')),
               _chips(context, 'By mistake', Icons.warning_amber_rounded, _list('mistakes')),
