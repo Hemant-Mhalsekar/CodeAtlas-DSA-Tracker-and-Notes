@@ -40,6 +40,13 @@ jobs:
           channel: stable
           cache: true
 
+      # flutter_local_notifications needs the Android 37 SDK platform, which the runner may not have yet.
+      - name: Install Android SDK platform 37
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" --install "platforms;android-37" || echo "::warning::Couldn't preinstall platform 37; Gradle will try to download it."
+
       - name: Generate the Android project
         run: |
           flutter --version

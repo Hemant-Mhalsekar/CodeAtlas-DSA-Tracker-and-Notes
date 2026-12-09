@@ -2,7 +2,7 @@
 
 - copies android_overlay/ (home-screen widget, notification icon, keep rules) into android/
 - AndroidManifest.xml: app name, permissions, notification receivers, the widget receiver
-- app/build.gradle.kts: core library desugaring (needed by flutter_local_notifications)
+- app/build.gradle.kts: compileSdk 37 and core library desugaring (needed by flutter_local_notifications)
 
 Run from flutter_app/ after `flutter create`. Fails loudly if the template changed shape.
 """
@@ -76,6 +76,12 @@ try:
     g = open(p).read()
 except FileNotFoundError:
     fail(f"{p} not found (template now uses Groovy?)")
+
+# flutter_local_notifications 23 is built against Android SDK 37, which can be newer than Flutter's default.
+if "maxOf(flutter.compileSdkVersion" not in g:
+    g, n = re.subn(r"compileSdk\s*=\s*flutter\.compileSdkVersion", "compileSdk = maxOf(flutter.compileSdkVersion, 37)", g, count=1)
+    if n != 1:
+        fail("no `compileSdk = flutter.compileSdkVersion` in app/build.gradle.kts")
 
 if "isCoreLibraryDesugaringEnabled" not in g:
     g, n = re.subn(r"compileOptions\s*\{", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true", g, count=1)
