@@ -177,10 +177,10 @@ export class Overlay {
 
   showLauncher(entry: ProblemEntry | null | undefined, onClick: () => void) {
     if (this.cardOpen) return;
-    const sub = entry === undefined ? "" : entry === null ? "Not logged yet" : entry.solvedAt ? `Solved ${shortDate(entry.solvedAt)}` : "Solved";
+    const sub = entry === undefined ? "" : entry === null ? "Not solved yet" : entry.solvedAt ? `Solved ${shortDate(entry.solvedAt)}` : "Solved";
     const due = !!entry?.nextReviewAt && new Date(entry.nextReviewAt) <= new Date();
     const dotTitle = due ? "Revision due" : entry ? STATUS_LABEL[entry.status] : "";
-    this.wrap.innerHTML = `<button class="pill" title="CodeAtlas: your note for this problem">
+    this.wrap.innerHTML = `<button class="pill" title="${entry === null ? "You haven't solved this problem yet. It's saved to CodeAtlas when you get Accepted." : "CodeAtlas: your note for this problem"}">
       ${PILL_LOGO}<span>CodeAtlas</span>${sub ? `<span class="sub">· ${esc(sub)}</span>` : ""}
       ${entry ? `<span class="dot${due || entry.status !== "SOLVED" ? " rev" : ""}" title="${esc(dotTitle)}"></span>` : ""}
     </button>`;
@@ -354,7 +354,7 @@ export class Overlay {
 
   showNotLogged() {
     this.renderCard(
-      `<div class="msg">You haven't logged this problem in CodeAtlas yet. When you get <b>Accepted</b>, it's saved automatically and this box opens for your note.
+      `<div class="msg">You haven't solved this problem yet. When you get <b>Accepted</b>, CodeAtlas saves it automatically and this box opens so you can add a note.
         <div class="row"><a class="link" href="${esc(SITE_URL)}/problems" target="_blank" rel="noreferrer">Your problems ↗</a></div></div>`,
       "CodeAtlas",
     );

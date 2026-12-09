@@ -283,3 +283,27 @@ export async function getSubmissionCode(id: string): Promise<{ code: string; lan
   const d = data.submissionDetails;
   return d?.code ? { code: d.code, lang: d.lang?.name ?? null } : null;
 }
+
+/**
+ * Your most recent Accepted submission for each problem in `wanted`, newest first, walking your
+ * submission history until all are found or `maxPages` pages (20 submissions each) are read.
+ */
+export async function latestAcceptedFor(
+  wanted: Set<string>,
+  onProgress: (message: string, fraction: number) => void,
+  maxPages = 300,
+): Promise<Map<string, { id?: string; lang?: string; code?: string }>> {
+  const found = new Map<string, { id?: string; lang?: string; code?: string }>();
+  let lastKey: string | null = null;
+  for (let page = 0; page < maxPages && found.size < wanted.size; page++) {
+    const { submissions, hasNext, lastKey: next } = await submissionsPage(page * 20, lastKey);
+    for (const s of submissions) {
+      if (s.accepted && wanted.has(s.slug) && !found.has(s.slug)) found.set(s.slug, { id: s.id, lang: s.lang, code: s.code });
+    }
+    onProgress(`Finding your solutions… ${found.size} of ${wanted.size} (${(page + 1) * 20} submissions checked)`, found.size / Math.max(1, wanted.size));
+    if (!hasNext) break;
+    lastKey = next;
+    await sleep(400);
+  }
+  return found;
+}

@@ -46,7 +46,7 @@ Not affiliated with LeetCode.
 
 **Data usage (tick these):**
 - Personally identifiable information: yes (CodeAtlas username; LeetCode username).
-- Website content: yes (titles, difficulty, tags and solve dates of the user's solved LeetCode problems; the notes they type; and, only if the user turns on "Save my accepted code", the code of their own Accepted submissions).
+- Website content: yes (titles, difficulty, tags and solve dates of the user's solved LeetCode problems; the notes they type; and, only when the user turns on "Save my accepted code" or presses "Import my accepted code", the code of their own Accepted submissions).
 - Not collected: health, financial, authentication info (the extension never reads LeetCode passwords or cookies), personal communications, location, web history, user activity outside leetcode.com.
 
 **Certify:** data isn't sold, isn't used for unrelated purposes, isn't used for creditworthiness.

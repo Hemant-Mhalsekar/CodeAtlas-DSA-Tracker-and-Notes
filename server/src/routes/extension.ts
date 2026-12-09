@@ -209,3 +209,36 @@ extensionRouter.post("/daily/plan", async (req, res) => {
   await addDailyToPlan(user.id, clientToday(req.body?.today));
   res.status(201).json(await dailyFor(user.id, clientToday(req.body?.today)));
 });
+
+// ---- Bulk code import (popup: "Import my accepted code") ----
+
+/** LeetCode problems in the user's list whose note has no code yet. */
+extensionRouter.get("/code-targets", async (req, res) => {
+  const user = currentUser(req);
+  const rows = await db.select({ slug: problems.slug }).from(userProblems).innerJoin(problems, eq(problems.id, userProblems.problemId))
+    .where(and(eq(userProblems.userId, user.id), eq(problems.source, "LEETCODE"), sql`coalesce(${userProblems.note}->>'code', '') = ''`));
+  res.json({ slugs: rows.map((r) => r.slug) });
+});
+
+const codeImportSchema = z.object({
+  items: z.array(z.object({ slug, code: z.string().min(1).max(50_000), codeLanguage: z.string().trim().max(40).nullish() })).max(100),
+});
+
+/** Saves accepted code into notes that don't have code yet. Never overwrites. */
+extensionRouter.post("/code-import", async (req, res) => {
+  const user = currentUser(req);
+  const { items } = codeImportSchema.parse(req.body);
+  let saved = 0;
+  let skipped = 0;
+  for (const it of items) {
+    const [row] = await db.select({ id: userProblems.id, note: userProblems.note }).from(userProblems).innerJoin(problems, eq(problems.id, userProblems.problemId))
+      .where(and(eq(userProblems.userId, user.id), eq(problems.slug, it.slug), eq(problems.source, "LEETCODE"))).limit(1);
+    if (!row || row.note?.code?.trim()) {
+      skipped++;
+      continue;
+    }
+    await db.update(userProblems).set({ note: { ...row.note, code: it.code, ...(it.codeLanguage ? { codeLanguage: it.codeLanguage } : {}) } }).where(eq(userProblems.id, row.id));
+    saved++;
+  }
+  res.json({ saved, skipped });
+});

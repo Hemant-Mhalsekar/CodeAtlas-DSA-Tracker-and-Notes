@@ -5,7 +5,7 @@ Connects LeetCode to CodeAtlas. Manifest V3, TypeScript, built with esbuild.
 - **Import history:** every problem you've ever solved, with dates.
 - **Note on Accepted:** each new Accepted is saved automatically, and a box opens for a note, status (solved / needs revision / hard concept) and patterns, with Markdown preview.
 - **Notes on problem pages:** a CodeAtlas button on LeetCode problems shows when you solved it, when it's due for revision, and your note. It can be turned off in the popup.
-- **Save your code (optional):** turn on "Save my accepted code" in the popup and each Accepted solution is stored in the problem's note. It never overwrites code you already keep there; the note box offers to replace it instead.
+- **Save your code (optional):** turn on "Save my accepted code" in the popup and each Accepted solution is stored in the problem's note. It never overwrites code you already keep there; the note box offers to replace it instead. **Import my accepted code** in the popup does the same for your whole history at once.
 - **Popup:** solves today, streak, revisions due, today's plan, and the problem you're on.
 - **Update alerts:** copies installed from GitHub show a badge and a note in the popup when a new version is out.
 
