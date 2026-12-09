@@ -30,6 +30,10 @@ export const COMPANIES = RAW.companies.map((c) => ({
 const BY_ID = new Map(COMPANIES.map((c) => [c.id, c]));
 export const COMPANY_SOURCE = { url: RAW.source, license: RAW.license, updated: RAW.updated };
 
+/** LeetCode problem number → slug, from the company lists' catalog (about 1,800 problems). */
+const BY_NUMBER = new Map(Object.entries(RAW.problems).filter(([, v]) => v[2]).map(([slug, [title, difficulty, n]]) => [n!, { slug, title, difficulty: difficulty ?? undefined }]));
+export const catalogProblemByNumber = (n: string) => BY_NUMBER.get(n.replace(/^0+/, "")) ?? null;
+
 /** Companies a problem was reported at, most frequent first. */
 const BY_PROBLEM = new Map<string, { id: string; name: string; frequency: number }[]>();
 for (const c of COMPANIES) for (const p of c.problems) BY_PROBLEM.set(p.slug, [...(BY_PROBLEM.get(p.slug) ?? []), { id: c.id, name: c.name, frequency: p.frequency }]);

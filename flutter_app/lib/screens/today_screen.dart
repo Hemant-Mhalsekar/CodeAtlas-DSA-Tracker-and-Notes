@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../state.dart';
 import '../util.dart';
+import '../home_widget_sync.dart';
+import '../reminders.dart';
 import '../widgets.dart';
+import 'focus_screen.dart';
 
 /// Today: countdown, quick stats, the LeetCode daily and the plan for the next seven days.
 class TodayScreen extends StatefulWidget {
@@ -69,6 +72,7 @@ class _TodayScreenState extends State<TodayScreen> {
         _error = null;
         _loading = false;
       });
+      _syncOutside();
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -76,6 +80,16 @@ class _TodayScreenState extends State<TodayScreen> {
         _loading = false;
       });
     }
+  }
+
+  /// Keeps the home-screen widget and the daily reminder's text in step with Today.
+  void _syncOutside() {
+    final todays = _plan.where((p) => p['date'] == _today).toList();
+    final done = todays.where((p) => p['done'] == true || p['autoDone'] == true).length;
+    final next = todays.where((p) => p['done'] != true && p['autoDone'] != true).map((p) => '${p['title']}').firstOrNull;
+    final streak = ((_dash?['streaks'] as Map?)?['current'] as num?)?.toInt() ?? 0;
+    updateHomeWidget(due: _dueCount, streak: streak, planDone: done, planTotal: todays.length, next: next);
+    Reminders.instance.updateDueCount(AppScope.read(context).prefs, _dueCount);
   }
 
   Future<void> _run(Future<void> Function() action) async {
@@ -114,7 +128,15 @@ class _TodayScreenState extends State<TodayScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
           children: [
-            ScreenTitle('${greeting()}, ${app.firstName}', subtitle: longDate(DateTime.now())),
+            ScreenTitle(
+              '${greeting()}, ${app.firstName}',
+              subtitle: longDate(DateTime.now()),
+              trailing: IconButton.filledTonal(
+                tooltip: 'Focus timer',
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FocusScreen())),
+                icon: const Icon(Icons.timer_outlined),
+              ),
+            ),
             if (_offline) OfflineNote(pending: app.api.pendingReviews),
             if (app.update != null) ...[
               Panel(

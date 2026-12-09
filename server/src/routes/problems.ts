@@ -9,6 +9,7 @@ import { denyDemo } from "../lib/demo.js";
 import { currentUser, requireAuth } from "../middleware/requireAuth.js";
 import { ensureLeetCodeProblem, parseLeetCodeSlug, slugify } from "../services/problems.js";
 import { previewIntervals } from "../services/revision.js";
+import { catalogProblemByNumber } from "../services/companies.js";
 
 export const problemsRouter = Router();
 problemsRouter.use(requireAuth);
@@ -137,9 +138,11 @@ problemsRouter.post("/", async (req, res) => {
 
   let problem;
   if (input.leetcode && /^#?\d{1,5}$/.test(input.leetcode)) {
-    // A problem number: only works for problems already in the catalog (anyone's solve, NeetCode, company lists).
+    // A problem number: looked up among problems CodeAtlas has seen, then the company-list catalog.
     const n = input.leetcode.replace("#", "");
     [problem] = await db.select().from(problems).where(and(eq(problems.source, "LEETCODE"), eq(problems.frontendId, n))).limit(1);
+    const known = problem ? null : catalogProblemByNumber(n);
+    if (known) problem = (await ensureLeetCodeProblem(known.slug, known)) ?? undefined;
     if (!problem) throw badRequest(`Couldn't find problem #${n}. Type its name or paste the link instead.`, "unknown_problem_number");
   } else if (input.leetcode) {
     const slug = parseLeetCodeSlug(input.leetcode);

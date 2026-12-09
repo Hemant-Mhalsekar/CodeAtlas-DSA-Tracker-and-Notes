@@ -1,6 +1,7 @@
 import type { ContestResult, ContestSummary } from "../services/leetcode.js";
 import {
   boolean,
+  customType,
   index,
   integer,
   jsonb,
@@ -275,3 +276,18 @@ export const userAchievements = pgTable("user_achievements", {
   earnedAt: timestamp("earned_at", { withTimezone: true }).notNull().defaultNow(),
   seen: boolean("seen").notNull().default(false),
 }, (t) => [primaryKey({ columns: [t.userId, t.achievementId] })]);
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
+
+// Short voice notes recorded on a problem in the phone app (audio kept in the database; a few
+// hundred KB each, capped per problem and per user in routes/voice.ts).
+export const voiceNotes = pgTable("voice_notes", {
+  id: id(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  userProblemId: text("user_problem_id").notNull().references(() => userProblems.id, { onDelete: "cascade" }),
+  durationMs: integer("duration_ms").notNull(),
+  mimeType: text("mime_type").notNull(),
+  size: integer("size").notNull(),
+  data: bytea("data").notNull(),
+  createdAt: createdAt(),
+}, (t) => [index("voice_notes_problem_idx").on(t.userProblemId, t.createdAt), index("voice_notes_user_idx").on(t.userId)]);

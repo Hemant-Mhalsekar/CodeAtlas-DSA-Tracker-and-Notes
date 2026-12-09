@@ -1,0 +1,87 @@
+"""Adds what CodeAtlas needs to the android/ folder that `flutter create` generates in CI.
+
+- copies android_overlay/ (home-screen widget, notification icon, keep rules) into android/
+- AndroidManifest.xml: app name, permissions, notification receivers, the widget receiver
+- app/build.gradle.kts: core library desugaring (needed by flutter_local_notifications)
+
+Run from flutter_app/ after `flutter create`. Fails loudly if the template changed shape.
+"""
+import re
+import shutil
+import sys
+
+
+def fail(msg):
+    sys.exit(f"patch_android.py: {msg}")
+
+
+shutil.copytree("android_overlay", "android", dirs_exist_ok=True)
+
+# ---- AndroidManifest.xml ----
+p = "android/app/src/main/AndroidManifest.xml"
+s = open(p).read()
+
+permissions = [
+    "android.permission.INTERNET",
+    "android.permission.POST_NOTIFICATIONS",
+    "android.permission.RECEIVE_BOOT_COMPLETED",
+    "android.permission.SCHEDULE_EXACT_ALARM",
+    "android.permission.RECORD_AUDIO",
+]
+missing = [x for x in permissions if x not in s]
+if missing:
+    lines = "".join(f'\n    <uses-permission android:name="{x}"/>' for x in missing)
+    s, n = re.subn(r"(<manifest[^>]*>)", lambda m: m.group(1) + lines, s, count=1)
+    if n != 1:
+        fail("no <manifest> tag")
+
+s, n = re.subn(r'android:label="[^"]*"', 'android:label="CodeAtlas"', s, count=1)
+if n != 1:
+    fail("no android:label")
+
+if 'android:scheme="https"' not in s:
+    s = s.replace(
+        "<queries>",
+        '<queries>\n        <intent>\n            <action android:name="android.intent.action.VIEW"/>\n            <data android:scheme="https"/>\n        </intent>',
+        1,
+    )
+
+receivers = """
+        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
+            </intent-filter>
+        </receiver>
+        <receiver android:name=".CodeAtlasWidgetProvider" android:exported="true" android:label="CodeAtlas">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/codeatlas_widget_info" />
+        </receiver>
+"""
+if "CodeAtlasWidgetProvider" not in s:
+    if "</application>" not in s:
+        fail("no </application>")
+    s = s.replace("</application>", receivers + "    </application>", 1)
+
+open(p, "w").write(s)
+
+# ---- app/build.gradle.kts ----
+p = "android/app/build.gradle.kts"
+try:
+    g = open(p).read()
+except FileNotFoundError:
+    fail(f"{p} not found (template now uses Groovy?)")
+
+if "isCoreLibraryDesugaringEnabled" not in g:
+    g, n = re.subn(r"compileOptions\s*\{", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true", g, count=1)
+    if n != 1:
+        fail("no compileOptions block in app/build.gradle.kts")
+    g += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+open(p, "w").write(g)
+
+print("Android project patched.")

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'reminders.dart';
 import 'screens/login_screen.dart';
 import 'screens/shell.dart';
 import 'state.dart';
@@ -12,6 +13,8 @@ Future<void> main() async {
   // Draw behind the status and navigation bars so they take the app's colours instead of Android's default.
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   final prefs = await SharedPreferences.getInstance();
+  // Re-arm the daily reminder (and pick up a changed time zone); never block start-up on it.
+  Reminders.instance.reschedule(prefs).catchError((_) {});
   runApp(CodeAtlasApp(state: AppState(prefs)));
 }
 

@@ -4,6 +4,11 @@ import '../api.dart';
 import '../state.dart';
 import '../util.dart';
 import '../widgets.dart';
+import 'challenges_screen.dart';
+import 'companies_screen.dart';
+import 'focus_screen.dart';
+import 'friends_screen.dart';
+import 'reminders_screen.dart';
 
 const _tierColors = {'bronze': Color(0xFFC07A3E), 'silver': Color(0xFF8C94A6), 'gold': Color(0xFFE0A21B)};
 
@@ -129,6 +134,19 @@ class _ProgressScreenState extends State<ProgressScreen> {
               if (_achievements != null) ...[const SizedBox(height: 12), _achievementsPanel(context, _achievements!)],
             ],
             const SizedBox(height: 24),
+            Text('MORE', style: TextStyle(fontSize: 11.5, letterSpacing: 0.8, fontWeight: FontWeight.w600, color: scheme.onSurfaceVariant)),
+            const SizedBox(height: 8),
+            Panel(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Column(children: [
+                _link(context, Icons.group_rounded, 'Friends & leaderboard', 'Compare progress, see what friends solved', const FriendsScreen()),
+                _link(context, Icons.flag_rounded, 'Challenges', 'Race friends to a target', const ChallengesScreen()),
+                _link(context, Icons.business_rounded, 'Company prep', 'Problems asked at each company', const CompaniesScreen()),
+                _link(context, Icons.timer_outlined, 'Focus timer', 'Timed practice sessions', const FocusScreen()),
+                _link(context, Icons.notifications_active_outlined, 'Reminders & widget', 'Daily revision nudge, home-screen widget', const RemindersScreen()),
+              ]),
+            ),
+            const SizedBox(height: 24),
             Text('SETTINGS', style: TextStyle(fontSize: 11.5, letterSpacing: 0.8, fontWeight: FontWeight.w600, color: scheme.onSurfaceVariant)),
             const SizedBox(height: 8),
             Panel(
@@ -172,6 +190,14 @@ class _ProgressScreenState extends State<ProgressScreen> {
       ),
     );
   }
+
+  Widget _link(BuildContext context, IconData icon, String title, String subtitle, Widget screen) => ListTile(
+        leading: Icon(icon, color: Theme.of(context).colorScheme.primary),
+        title: Text(title),
+        subtitle: Text(subtitle),
+        trailing: const Icon(Icons.chevron_right_rounded),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen)),
+      );
 
   Widget _totals(BuildContext context, Json dash) {
     final scheme = Theme.of(context).colorScheme;

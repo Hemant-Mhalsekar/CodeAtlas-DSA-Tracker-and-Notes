@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../state.dart';
 import '../util.dart';
+import '../voice_notes.dart';
 import '../widgets.dart';
 import 'edit_note_screen.dart';
 
@@ -98,6 +99,8 @@ class _NoteScreenState extends State<NoteScreen> {
                     child: Text('No notes yet. Tap Add notes to write the approach, complexity and what tripped you up.',
                         textAlign: TextAlign.center, style: TextStyle(color: scheme.onSurfaceVariant)),
                   ),
+                const SizedBox(height: 20),
+                Panel(child: VoiceNotes(problemId: widget.id)),
               ]),
             ),
     );
