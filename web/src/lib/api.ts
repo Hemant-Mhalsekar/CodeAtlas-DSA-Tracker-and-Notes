@@ -465,3 +465,7 @@ export interface CompanyProblem {
   plannedFor: string | null;
 }
 export interface CompanyDetail { id: string; name: string; source: CompanySource; total: number; solved: number; maxFrequency: number; problems: CompanyProblem[] }
+
+export interface Deck { id: string; name: string; count: number }
+export interface Decks { total: number; withNotes: number; main: Deck[]; topics: Deck[]; companies: Deck[]; mistakes: Deck[] }
+export type Flashcard = ProblemItem & { hasNote: boolean; intervals: Record<ReviewRating, number> };

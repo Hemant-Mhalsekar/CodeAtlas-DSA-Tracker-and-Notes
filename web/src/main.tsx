@@ -8,6 +8,7 @@ import { Spinner } from "./components/ui";
 import { FocusProvider } from "./components/FocusTimer";
 import { LandingPage } from "./pages/Landing";
 import { LoginPage, SignupPage } from "./pages/Auth";
+import { registerServiceWorker } from "./lib/pwa";
 
 // Every other page is its own chunk, loaded when you first open it (the landing and login pages,
 // which people see first, stay in the main bundle).
@@ -40,6 +41,14 @@ const ConnectPage = page(() => import("./pages/Connect"), "ConnectPage");
 const SettingsPage = page(() => import("./pages/Settings"), "SettingsPage");
 const SharedNotePage = page(() => import("./pages/SharedNote"), "SharedNotePage");
 const PrivacyPage = page(() => import("./pages/Privacy"), "PrivacyPage");
+// The phone app (/app): its own small shell and tabs.
+const MobileLayout = page(() => import("./mobile/MobileLayout"), "MobileLayout");
+const MobileToday = page(() => import("./mobile/Today"), "MobileToday");
+const MobileRevise = page(() => import("./mobile/Revise"), "MobileRevise");
+const MobileReviseSession = page(() => import("./mobile/ReviseSession"), "MobileReviseSession");
+const MobileNotes = page(() => import("./mobile/Notes"), "MobileNotes");
+const MobileNote = page(() => import("./mobile/Notes"), "MobileNote");
+const MobileProgress = page(() => import("./mobile/Progress"), "MobileProgress");
 
 /** Wraps a lazy page for routes outside the app shell (the shell has its own Suspense). */
 const standalone = (el: JSX.Element) => <Suspense fallback={<div className="grid min-h-screen place-items-center text-primary"><Spinner className="size-6" /></div>}>{el}</Suspense>;
@@ -66,6 +75,19 @@ const router = createBrowserRouter([
   { path: "/login", element: <LoginPage /> },
   { path: "/signup", element: <SignupPage /> },
   { path: "/revision/session", element: standalone(<RevisionSessionPage />) },
+  {
+    path: "/app",
+    element: standalone(<MobileLayout />),
+    children: [
+      { index: true, element: <MobileToday /> },
+      { path: "revise", element: <MobileRevise /> },
+      { path: "revise/:deck", element: <MobileReviseSession /> },
+      { path: "notes", element: <MobileNotes /> },
+      { path: "notes/:id", element: <MobileNote /> },
+      { path: "progress", element: <MobileProgress /> },
+      { path: "*", element: <MobileToday /> },
+    ],
+  },
   // Public profiles open without logging in (shared links), inside the app shell when logged in.
   { element: <AppLayout allowGuest />, children: [{ path: "/u/:username", element: <ProfilePage /> }, { path: "/n/:token", element: <SharedNotePage /> }] },
   {
@@ -98,6 +120,8 @@ const router = createBrowserRouter([
     ],
   },
 ]);
+
+registerServiceWorker();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

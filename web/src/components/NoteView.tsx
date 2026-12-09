@@ -5,7 +5,7 @@ import { hasAnyNote } from "../lib/format";
 import { Markdown } from "../lib/markdown";
 
 /** Read-only rendering of a problem's notes (used when revising). */
-export function NoteView({ p }: { p: ProblemItem }) {
+export function NoteView({ p, collapseCode = false }: { p: ProblemItem; collapseCode?: boolean }) {
   const n = p.note;
   if (!hasAnyNote(p)) {
     return <p className="text-ink-2">No notes for this one yet. After rating it, add what you remember on the problem page.</p>;
@@ -26,7 +26,14 @@ export function NoteView({ p }: { p: ProblemItem }) {
       )}
       {n.insights && <div><h3 className="mb-1 flex items-center gap-2 font-display font-semibold text-ink"><Lightbulb className="size-4 text-medium" /> Key insights</h3><Markdown text={n.insights} /></div>}
       {n.pitfalls && <div className="rounded-xl border border-medium/25 bg-medium-soft/50 p-3"><h3 className="mb-1 flex items-center gap-2 font-display font-semibold text-ink"><AlertTriangle className="size-4 text-medium" /> Pitfalls</h3><Markdown text={n.pitfalls} /></div>}
-      {n.code && <div><h3 className="mb-1 font-display font-semibold text-ink">Code{n.codeLanguage ? <span className="ml-2 text-xs font-normal text-muted">{n.codeLanguage}</span> : null}</h3><CodeBlock code={n.code} language={n.codeLanguage} /></div>}
+      {n.code && (collapseCode ? (
+        <details className="group">
+          <summary className="flex cursor-pointer list-none items-center gap-2 font-display font-semibold text-ink [&::-webkit-details-marker]:hidden">
+            <span className="text-muted transition-transform group-open:rotate-90">▸</span> Code{n.codeLanguage ? <span className="text-xs font-normal text-muted">{n.codeLanguage}</span> : null}
+          </summary>
+          <div className="mt-2"><CodeBlock code={n.code} language={n.codeLanguage} /></div>
+        </details>
+      ) : <div><h3 className="mb-1 font-display font-semibold text-ink">Code{n.codeLanguage ? <span className="ml-2 text-xs font-normal text-muted">{n.codeLanguage}</span> : null}</h3><CodeBlock code={n.code} language={n.codeLanguage} /></div>)}
       {p.notes?.trim() && <div><h3 className="mb-1 font-display font-semibold text-ink">Quick notes</h3><Markdown text={p.notes} /></div>}
     </div>
   );
