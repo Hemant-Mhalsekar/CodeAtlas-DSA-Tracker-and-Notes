@@ -76,7 +76,12 @@ class ApiClient {
       e is SocketException || e is TimeoutException || e is http.ClientException || e is HandshakeException;
 
   dynamic _decode(http.Response res) {
-    final body = res.body.isEmpty ? null : jsonDecode(utf8.decode(res.bodyBytes));
+    dynamic body;
+    try {
+      body = res.bodyBytes.isEmpty ? null : jsonDecode(utf8.decode(res.bodyBytes));
+    } on FormatException {
+      body = null; // e.g. an HTML error page while the server restarts
+    }
     if (res.statusCode >= 200 && res.statusCode < 300) return body;
     final message = body is Map && body['error'] is String ? body['error'] as String : 'Something went wrong (${res.statusCode}).';
     throw ApiException(message, status: res.statusCode);
@@ -115,6 +120,32 @@ class ApiClient {
           throw ArgumentError(method);
       }
       return _decode(res);
+    } catch (e) {
+      if (_isNetworkError(e)) throw ApiException("Couldn't reach CodeAtlas. Check your connection.", offline: true);
+      rethrow;
+    }
+  }
+
+  /// POSTs raw bytes (a voice note) and returns the decoded JSON reply.
+  Future<dynamic> upload(String path, Map<String, String> query, List<int> bytes, String contentType) async {
+    try {
+      final res = await _http
+          .post(_uri(path, query), headers: {..._headers, 'Content-Type': contentType}, body: bytes)
+          .timeout(const Duration(seconds: 90));
+      return _decode(res);
+    } catch (e) {
+      if (_isNetworkError(e)) throw ApiException("Couldn't reach CodeAtlas. Check your connection.", offline: true);
+      rethrow;
+    }
+  }
+
+  /// GETs raw bytes (a voice note's audio).
+  Future<List<int>> download(String path) async {
+    try {
+      final res = await _http.get(_uri(path), headers: {if (token != null) 'Authorization': 'Bearer $token'}).timeout(const Duration(seconds: 90));
+      if (res.statusCode >= 200 && res.statusCode < 300) return res.bodyBytes;
+      _decode(res);
+      throw ApiException('Something went wrong (${res.statusCode}).', status: res.statusCode);
     } catch (e) {
       if (_isNetworkError(e)) throw ApiException("Couldn't reach CodeAtlas. Check your connection.", offline: true);
       rethrow;

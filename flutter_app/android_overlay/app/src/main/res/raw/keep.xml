@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Resources only referenced by name from Dart (the notification icon) must survive resource shrinking. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_stat_codeatlas,@layout/codeatlas_widget,@drawable/codeatlas_widget_background" />

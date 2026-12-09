@@ -177,6 +177,9 @@ describe("logging by problem number", () => {
     const other = await signedInAgent("asha");
     const byNumber = await other.post("/api/problems").send({ leetcode: `#${lru.problem.frontendId}`, status: "NEED_REVISION" }).expect(201);
     expect(byNumber.body.problem.slug).toBe("lru-cache");
+    // Not logged by anyone yet, but in the company-list catalog (#21 Merge Two Sorted Lists).
+    const fromCatalog = await other.post("/api/problems").send({ leetcode: "21" }).expect(201);
+    expect(fromCatalog.body.problem).toMatchObject({ slug: "merge-two-sorted-lists", title: "Merge Two Sorted Lists" });
     const missing = await other.post("/api/problems").send({ leetcode: "99999" }).expect(400);
     expect(missing.body.code).toBe("unknown_problem_number");
   });
