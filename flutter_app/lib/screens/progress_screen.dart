@@ -9,6 +9,7 @@ import 'companies_screen.dart';
 import 'focus_screen.dart';
 import 'friends_screen.dart';
 import 'reminders_screen.dart';
+import 'settings_screen.dart';
 
 const _tierColors = {'bronze': Color(0xFFC07A3E), 'silver': Color(0xFF8C94A6), 'gold': Color(0xFFE0A21B)};
 
@@ -86,21 +87,6 @@ class _ProgressScreenState extends State<ProgressScreen> {
     }
   }
 
-  Future<void> _signOut() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Sign out?'),
-        content: const Text('Your notes stay safe in your account. Anything saved for offline use is removed from this phone.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Sign out')),
-        ],
-      ),
-    );
-    if (ok == true && mounted) await AppScope.read(context).signOut();
-  }
-
   @override
   Widget build(BuildContext context) {
     _reloadIfChanged(AppScope.of(context));
@@ -113,7 +99,14 @@ class _ProgressScreenState extends State<ProgressScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
           children: [
-            const ScreenTitle('Progress'),
+            ScreenTitle(
+              'Progress',
+              trailing: IconButton(
+                tooltip: 'Settings',
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen())),
+                icon: Badge(isLabelVisible: app.update != null, smallSize: 8, child: const Icon(Icons.settings_outlined)),
+              ),
+            ),
             if (_offline) OfflineNote(pending: app.api.pendingReviews),
             if (dash == null && _error == null)
               const Padding(padding: EdgeInsets.all(48), child: Center(child: CircularProgressIndicator()))
@@ -147,44 +140,19 @@ class _ProgressScreenState extends State<ProgressScreen> {
               ]),
             ),
             const SizedBox(height: 24),
-            Text('SETTINGS', style: TextStyle(fontSize: 11.5, letterSpacing: 0.8, fontWeight: FontWeight.w600, color: scheme.onSurfaceVariant)),
-            const SizedBox(height: 8),
             Panel(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Column(children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                  child: Row(children: [
-                    const Expanded(child: Text('Theme')),
-                    SegmentedButton<ThemeMode>(
-                      showSelectedIcon: false,
-                      style: const ButtonStyle(visualDensity: VisualDensity.compact),
-                      segments: const [
-                        ButtonSegment(value: ThemeMode.system, label: Text('Auto')),
-                        ButtonSegment(value: ThemeMode.light, label: Text('Light')),
-                        ButtonSegment(value: ThemeMode.dark, label: Text('Dark')),
-                      ],
-                      selected: {app.themeMode},
-                      onSelectionChanged: (s) => app.setTheme(s.first),
-                    ),
-                  ]),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.public_rounded),
-                  title: const Text('Open the website'),
-                  subtitle: const Text('Plan problems, edit notes and see everything'),
-                  onTap: () => openLink(websiteUrl),
-                ),
-                ListTile(
-                  leading: Icon(Icons.logout_rounded, color: scheme.error),
-                  title: Text('Sign out', style: TextStyle(color: scheme.error)),
-                  subtitle: Text(app.user?['email'] as String? ?? ''),
-                  onTap: _signOut,
-                ),
-              ]),
+              padding: EdgeInsets.zero,
+              child: _link(context, Icons.settings_outlined, 'Settings', 'Version, updates, theme, account', const SettingsScreen()),
             ),
             const SizedBox(height: 16),
-            Text('CodeAtlas for Android · ${appVersion == 'dev' ? 'dev build' : 'v$appVersion'}', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: scheme.outline)),
+            GestureDetector(
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen())),
+              child: Text(
+                'CodeAtlas for Android · ${appVersion == 'dev' ? 'dev build' : 'v$appVersion'}${app.update != null ? ' · update available' : ''}',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, color: app.update != null ? scheme.primary : scheme.outline),
+              ),
+            ),
           ],
         ),
       ),

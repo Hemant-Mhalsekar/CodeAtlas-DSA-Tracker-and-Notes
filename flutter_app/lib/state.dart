@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
@@ -72,18 +73,41 @@ class AppState extends ChangeNotifier {
 
   /// A newer release than this build, if there is one: {version, downloadUrl}.
   Json? update;
+  UpdateStatus updateStatus = UpdateStatus.idle;
+  DateTime? updateCheckedAt;
 
-  /// Asks the server for the newest app release. Quietly does nothing offline or on dev builds.
-  Future<void> checkForUpdate() async {
-    if (appVersion == 'dev') return;
+  /// Looks for a newer release: asks the CodeAtlas server, and GitHub directly if that fails.
+  /// Automatic checks are quiet; [manual] ones also report "up to date" and failures.
+  Future<void> checkForUpdate({bool manual = false}) async {
+    if (appVersion == 'dev' || updateStatus == UpdateStatus.checking) return;
+    updateStatus = UpdateStatus.checking;
+    notifyListeners();
+    Json? latest;
     try {
       final res = await api.get('/downloads/app/latest', cache: false);
-      final latest = (res.data as Map)['latest'];
-      if (latest is Map && isNewerVersion('${latest['version']}', appVersion)) {
-        update = Map<String, dynamic>.from(latest);
-        notifyListeners();
-      }
+      final l = (res.data as Map)['latest'];
+      if (l is Map) latest = Map<String, dynamic>.from(l);
     } catch (_) {}
+    if (latest == null) {
+      try {
+        final res = await http
+            .get(Uri.parse('https://api.github.com/repos/Hemant-Mhalsekar/CodeAtlas-DSA-Tracker-and-Notes/releases?per_page=50'),
+                headers: {'Accept': 'application/vnd.github+json'})
+            .timeout(const Duration(seconds: 20));
+        if (res.statusCode == 200) latest = latestAppRelease(jsonDecode(res.body) as List);
+      } catch (_) {}
+    }
+    updateCheckedAt = DateTime.now();
+    if (latest == null) {
+      updateStatus = UpdateStatus.failed;
+    } else if (isNewerVersion('${latest['version']}', appVersion)) {
+      update = latest;
+      updateStatus = UpdateStatus.available;
+    } else {
+      update = null;
+      updateStatus = UpdateStatus.upToDate;
+    }
+    notifyListeners();
   }
 
   Future<void> setTheme(ThemeMode mode) async {
@@ -92,6 +116,8 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 }
+
+enum UpdateStatus { idle, checking, upToDate, available, failed }
 
 /// Gives every screen access to [AppState].
 class AppScope extends InheritedNotifier<AppState> {

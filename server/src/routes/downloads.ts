@@ -36,22 +36,55 @@ export function latestAppRelease(releases: Release[]): AppRelease | null {
   return best;
 }
 
+/** app-v* versions in a git refs listing, newest first. */
+export function appVersionsFromRefs(refs: string): string[] {
+  const found = new Set<string>();
+  for (const m of refs.matchAll(/refs\/tags\/app-v(\d+(?:\.\d+){0,3})(?=\s|$)/g)) found.add(m[1]);
+  return [...found].sort((a, b) => (newer(a, b) ? -1 : newer(b, a) ? 1 : 0));
+}
+
+const UA = { "User-Agent": "CodeAtlas" };
+
+/**
+ * Reads tags over plain git HTTPS (no API rate limit, which shared hosting IPs often hit) and
+ * returns the newest one whose release already has the APK (the build takes a few minutes).
+ */
+async function fromGitRefs(): Promise<AppRelease | null> {
+  const res = await fetch(`https://github.com/${REPO}.git/info/refs?service=git-upload-pack`, { headers: UA, signal: AbortSignal.timeout(8000) });
+  if (!res.ok) throw new Error(`git refs ${res.status}`);
+  for (const version of appVersionsFromRefs(await res.text()).slice(0, 3)) {
+    const downloadUrl = `https://github.com/${REPO}/releases/download/app-v${version}/codeatlas.apk`;
+    const head = await fetch(downloadUrl, { method: "HEAD", redirect: "manual", headers: UA, signal: AbortSignal.timeout(8000) });
+    if (head.status >= 200 && head.status < 400) return { version, downloadUrl, notesUrl: `https://github.com/${REPO}/releases/tag/app-v${version}` };
+  }
+  return null;
+}
+
+async function fromApi(): Promise<AppRelease | null> {
+  const res = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=50`, {
+    headers: { Accept: "application/vnd.github+json", ...UA },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error(`GitHub API ${res.status}`);
+  return latestAppRelease((await res.json()) as Release[]);
+}
+
 let cache: { at: number; value: AppRelease | null } | null = null;
 
 async function lookup(): Promise<AppRelease | null> {
-  if (cache && Date.now() - cache.at < CACHE_MS) return cache.value;
-  try {
-    const res = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=50`, {
-      headers: { Accept: "application/vnd.github+json", "User-Agent": "CodeAtlas" },
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!res.ok) throw new Error(`GitHub ${res.status}`);
-    const value = latestAppRelease((await res.json()) as Release[]);
-    cache = { at: Date.now(), value };
-    return value;
-  } catch {
-    return cache?.value ?? null; // keep serving the last answer if GitHub is unreachable
+  // A found release is kept for 10 minutes; "nothing yet" only for 2, so a new release shows up soon.
+  if (cache && Date.now() - cache.at < (cache.value ? CACHE_MS : 2 * 60_000)) return cache.value;
+  let value: AppRelease | null = null;
+  for (const source of [fromGitRefs, fromApi]) {
+    try {
+      value = await source();
+      if (value) break;
+    } catch {
+      // try the next source
+    }
   }
+  if (value || !cache?.value) cache = { at: Date.now(), value };
+  return value ?? cache?.value ?? null; // keep serving the last good answer if GitHub is unreachable
 }
 
 /** Redirects to the newest APK (or the releases page if there isn't one yet). */

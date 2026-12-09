@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:codeatlas/api.dart';
 import 'package:codeatlas/util.dart';
 import 'package:codeatlas/widgets.dart';
 
@@ -91,4 +92,26 @@ void main() {
     expect(text, contains('Mistakes I made: Off-by-one'));
     expect(text, contains('Notes:\nquick one'));
   });
+
+  group('updates', () {
+    test('isNewerVersion compares numerically', () {
+      expect(isNewerVersion('1.10.0', '1.2.0'), isTrue);
+      expect(isNewerVersion('1.2.0', '1.2.0'), isFalse);
+      expect(isNewerVersion('1.2', '1.1.9'), isTrue);
+    });
+
+    test('latestAppRelease picks the newest app release with an APK', () {
+      Map<String, dynamic> rel(String tag, {bool apk = true, bool pre = false}) => {
+            'tag_name': tag,
+            'prerelease': pre,
+            'html_url': 'https://github.com/x/releases/tag/$tag',
+            'assets': [if (apk) {'name': 'codeatlas.apk', 'browser_download_url': 'https://dl/$tag'}],
+          };
+      final latest = latestAppRelease([rel('extension-v0.5.0'), rel('app-v1.2.0'), rel('app-v1.10.0'), rel('app-v1.11.0', apk: false), rel('app-v2.0.0', pre: true)]);
+      expect(latest?['version'], '1.10.0');
+      expect(latest?['downloadUrl'], 'https://dl/app-v1.10.0');
+      expect(latestAppRelease([rel('extension-v0.5.0')]), isNull);
+    });
+  });
 }
+

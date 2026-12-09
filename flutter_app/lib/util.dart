@@ -125,3 +125,25 @@ String leetcodeInput(String raw) {
 /// "O(N^2)" and "o(n²)" count as the same answer.
 String normalizeComplexity(String s) =>
     s.toLowerCase().replaceAll(' ', '').replaceAll('²', '^2').replaceAll('³', '^3').replaceAll('*', '·').replaceAll('x', '·');
+
+/// Skill-map topic ids (server/src/data/topics.ts) → names, for topic challenges.
+const topicNames = {
+  'arrays-hashing': 'Arrays & Hashing',
+  'two-pointers': 'Two Pointers',
+  'stack': 'Stack',
+  'binary-search': 'Binary Search',
+  'sliding-window': 'Sliding Window',
+  'linked-list': 'Linked List',
+  'trees': 'Trees',
+  'tries': 'Tries',
+  'heap': 'Heap / Priority Queue',
+  'backtracking': 'Backtracking',
+  'intervals': 'Intervals',
+  'greedy': 'Greedy',
+  'graphs': 'Graphs',
+  'advanced-graphs': 'Advanced Graphs',
+  'dp-1d': '1-D Dynamic Programming',
+  'dp-2d': '2-D Dynamic Programming',
+  'bit-manipulation': 'Bit Manipulation',
+  'math-geometry': 'Math & Geometry',
+};
