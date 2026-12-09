@@ -5,7 +5,7 @@ import { ThemeToggle } from "./ThemeToggle";
 import { AchievementCelebration } from "./Achievements";
 import { clsx } from "clsx";
 import { Award, LogOut, Menu, RefreshCw, Search, Settings, Timer, UserRound, X } from "lucide-react";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage } from "../lib/api";
@@ -154,6 +154,9 @@ function MiniTimer() {
   );
 }
 
+/** Shown while a page's code loads the first time it's opened. */
+const pageFallback = <div className="grid min-h-[50vh] place-items-center text-primary"><Spinner className="size-6" /></div>;
+
 export function AppLayout({ allowGuest = false }: { allowGuest?: boolean }) {
   const { data: user, isLoading } = useMe();
   const location = useLocation();
@@ -167,7 +170,7 @@ export function AppLayout({ allowGuest = false }: { allowGuest?: boolean }) {
           <Link to="/" aria-label="CodeAtlas home"><Logo /></Link>
           <div className="ml-auto flex gap-2"><ThemeToggle /><Link to="/login" className="btn-ghost">Log in</Link><Link to="/signup" className="btn-primary">Sign up free</Link></div>
         </header>
-        <main key={location.pathname} className="mx-auto max-w-[1100px] animate-page px-4 py-7 sm:px-7"><Outlet /></main>
+        <main key={location.pathname} className="mx-auto max-w-[1100px] animate-page px-4 py-7 sm:px-7"><Suspense fallback={pageFallback}><Outlet /></Suspense></main>
       </div>
     );
   }
@@ -201,7 +204,7 @@ export function AppLayout({ allowGuest = false }: { allowGuest?: boolean }) {
       <AchievementCelebration />
       {/* Keyed by path so each page eases in when you switch. */}
       <main key={location.pathname} className="mx-auto max-w-[1240px] animate-page px-4 py-7 sm:px-7">
-        <Outlet />
+        <Suspense fallback={pageFallback}><Outlet /></Suspense>
       </main>
     </div>
     </CommandPaletteProvider>
