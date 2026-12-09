@@ -18,3 +18,20 @@ describe("latestAppRelease", () => {
     expect(latestAppRelease([rel("extension-v0.4.0"), { tag_name: "app-v1.0.0", assets: [] }])).toBeNull();
   });
 });
+
+describe("appVersionsFromRefs", () => {
+  it("reads app tags from a git refs listing, newest first", async () => {
+    const { appVersionsFromRefs } = await import("../src/routes/downloads.js");
+    const refs = [
+      "001e# service=git-upload-pack",
+      "003f94e1e3f1 refs/heads/main",
+      "003f94e1e3f1 refs/tags/app-v1.0.0",
+      "003f0089edf7 refs/tags/app-v1.10.0",
+      "003f344f6c99 refs/tags/app-v1.2.0",
+      "003f344f6c99 refs/tags/app-v1.2.0^{}",
+      "003f11111111 refs/tags/extension-v0.4.0",
+      "003f22222222 refs/tags/app-v2.0.0-beta",
+    ].join("\n");
+    expect(appVersionsFromRefs(refs)).toEqual(["1.10.0", "1.2.0", "1.0.0"]);
+  });
+});

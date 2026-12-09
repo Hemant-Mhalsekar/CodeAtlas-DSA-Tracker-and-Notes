@@ -202,6 +202,7 @@ class _NewChallengeScreen extends StatefulWidget {
 
 class _NewChallengeScreenState extends State<_NewChallengeScreen> {
   String _kind = 'TOTAL';
+  String _topic = 'arrays-hashing';
   int _target = 10;
   int _days = 7;
   final _title = TextEditingController();
@@ -229,6 +230,12 @@ class _NewChallengeScreenState extends State<_NewChallengeScreen> {
     super.dispose();
   }
 
+  String _kindWord() => switch (_kind) {
+        'TOTAL' => '',
+        'TOPIC' => '${topicNames[_topic]} ',
+        _ => '${difficultyLabel(_kind)} ',
+      };
+
   Future<void> _submit() async {
     final api = AppScope.read(context).api;
     setState(() {
@@ -239,6 +246,7 @@ class _NewChallengeScreenState extends State<_NewChallengeScreen> {
       await api.post('/challenges', {
         if (_title.text.trim().isNotEmpty) 'title': _title.text.trim(),
         'kind': _kind,
+        if (_kind == 'TOPIC') 'topicId': _topic,
         'target': _target,
         'days': _days,
         'startsAt': DateTime.now().toUtc().toIso8601String(),
@@ -268,17 +276,20 @@ class _NewChallengeScreenState extends State<_NewChallengeScreen> {
         child: ListView(padding: const EdgeInsets.all(16), children: [
           const Text('Solve', style: TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 8),
-          SegmentedButton<String>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(value: 'TOTAL', label: Text('Any')),
-              ButtonSegment(value: 'EASY', label: Text('Easy')),
-              ButtonSegment(value: 'MEDIUM', label: Text('Medium')),
-              ButtonSegment(value: 'HARD', label: Text('Hard')),
-            ],
-            selected: {_kind},
-            onSelectionChanged: (s) => setState(() => _kind = s.first),
-          ),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final (kind, label) in const [('TOTAL', 'Any problems'), ('EASY', 'Easy'), ('MEDIUM', 'Medium'), ('HARD', 'Hard'), ('TOPIC', 'One topic')])
+              ChoiceChip(label: Text(label), selected: _kind == kind, onSelected: (_) => setState(() => _kind = kind)),
+          ]),
+          if (_kind == 'TOPIC') ...[
+            const SizedBox(height: 12),
+            DropdownMenu<String>(
+              initialSelection: _topic,
+              expandedInsets: EdgeInsets.zero,
+              label: const Text('Topic'),
+              dropdownMenuEntries: [for (final e in topicNames.entries) DropdownMenuEntry(value: e.key, label: e.value)],
+              onSelected: (v) => setState(() => _topic = v ?? _topic),
+            ),
+          ],
           const SizedBox(height: 8),
           stepper('Problems', _target, 1, 200, (v) => _target = v),
           stepper('Days, starting today', _days, 1, 31, (v) => _days = v),
@@ -303,7 +314,7 @@ class _NewChallengeScreenState extends State<_NewChallengeScreen> {
           FilledButton(
             onPressed: _busy ? null : _submit,
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-            child: Text('Start: $_target ${_kind == 'TOTAL' ? '' : '${difficultyLabel(_kind)} '}problem${_target == 1 ? '' : 's'} in $_days day${_days == 1 ? '' : 's'}'),
+            child: Text('Start: $_target ${_kindWord()}problem${_target == 1 ? '' : 's'} in $_days day${_days == 1 ? '' : 's'}'),
           ),
         ]),
       ),

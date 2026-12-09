@@ -2,7 +2,7 @@ import { clsx } from "clsx";
 import { AlertTriangle, Building2, ArrowLeft, BookOpenCheck, CalendarClock, Layers, PlayCircle, Search as SearchIcon, Check, ChevronRight, Cloud, CloudOff, ExternalLink, Lightbulb, Loader2, Mic, MicOff, Plus, Sparkles, Star, Timer, CalendarPlus, X, Lock, Users, Globe, Copy } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Avatar, DifficultyBadge, EmptyState, Modal, Skeleton } from "../components/ui";
 import { keys, useFriendNotes, useInvalidatePlanning, useInvalidateProgress, useProblem, useProblemLearning, useScheduleRevision } from "../hooks/queries";
 import { cleanTranscript, useVoice } from "../hooks/useVoice";
@@ -391,6 +391,46 @@ function RevisionPanel({ p }: { p: ProblemDetail }) {
   );
 }
 
+interface VoiceNote { id: string; durationMs: number; createdAt: string }
+
+/** Voice notes recorded in the phone app: play them here, or delete them. */
+function VoiceNotesPanel({ id }: { id: string }) {
+  const qc = useQueryClient();
+  const { data } = useQuery({
+    queryKey: ["voice", id],
+    queryFn: async () => (await api.get<{ items: VoiceNote[] }>("/voice", { params: { problem: id } })).data.items,
+  });
+  const remove = useMutation({
+    mutationFn: (noteId: string) => api.delete(`/voice/${noteId}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["voice", id] }),
+  });
+  if (!data?.length) return null;
+  const clock = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
+  return (
+    <section className="card p-6">
+      <h2 className="flex items-center gap-2 text-lg font-semibold"><Mic className="size-[18px] text-primary" /> Voice notes</h2>
+      <p className="mt-1 text-xs text-muted">Recorded in the phone app.</p>
+      <ul className="mt-4 space-y-3">
+        {data.map((v) => (
+          <li key={v.id} className="space-y-1.5">
+            <div className="flex items-center justify-between text-[13px]">
+              <span className="font-medium">{clock(v.durationMs)} · {relativeDay(v.createdAt)}</span>
+              <button
+                className="text-xs text-muted hover:text-hard"
+                disabled={remove.isPending}
+                onClick={() => { if (window.confirm("Delete this voice note? It can't be brought back.")) remove.mutate(v.id); }}
+              >
+                Delete
+              </button>
+            </div>
+            <audio controls preload="none" className="h-9 w-full" src={`/api/voice/${v.id}/audio`} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** Placeholder until AI note structuring ships. */
 function AiComingSoon({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
@@ -598,7 +638,7 @@ function Editor({ p }: { p: ProblemDetail }) {
         </div>
 
         <aside className="space-y-6 lg:col-span-4">
-          <div className="space-y-6 lg:sticky lg:top-32"><RevisionPanel p={p} /><FriendNotesPanel id={p.id} /><LearnPanel p={p} /></div>
+          <div className="space-y-6 lg:sticky lg:top-32"><RevisionPanel p={p} /><VoiceNotesPanel id={p.id} /><FriendNotesPanel id={p.id} /><LearnPanel p={p} /></div>
         </aside>
       </div>
       <AiComingSoon open={aiOpen} onClose={() => setAiOpen(false)} />

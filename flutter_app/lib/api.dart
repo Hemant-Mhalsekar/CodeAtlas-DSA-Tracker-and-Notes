@@ -14,6 +14,26 @@ const String apiBase = String.fromEnvironment(
 /// Set by the release build from pubspec.yaml (`--dart-define=APP_VERSION=1.0.0`).
 const String appVersion = String.fromEnvironment('APP_VERSION', defaultValue: 'dev');
 
+/// The CI run number the APK was built in (`--dart-define=APP_BUILD=57`), or 0.
+const int appBuild = int.fromEnvironment('APP_BUILD');
+
+const String repoUrl = 'https://github.com/Hemant-Mhalsekar/CodeAtlas-DSA-Tracker-and-Notes';
+
+/// The newest published `app-v*` release with an APK, from GitHub's releases list.
+Json? latestAppRelease(List<dynamic> releases) {
+  Json? best;
+  for (final r in releases.whereType<Map>()) {
+    final m = RegExp(r'^app-v(\d+(?:\.\d+){0,3})$').firstMatch('${r['tag_name']}');
+    if (m == null || r['draft'] == true || r['prerelease'] == true) continue;
+    final apk = ((r['assets'] as List?) ?? const []).whereType<Map>().where((a) => a['name'] == 'codeatlas.apk').firstOrNull;
+    if (apk == null) continue;
+    final version = m.group(1)!;
+    if (best != null && !isNewerVersion(version, best['version'] as String)) continue;
+    best = {'version': version, 'downloadUrl': apk['browser_download_url'], 'notesUrl': r['html_url']};
+  }
+  return best;
+}
+
 /// True when version [a] (like 1.2.0) is newer than [b].
 bool isNewerVersion(String a, String b) {
   final x = a.split('.').map((p) => int.tryParse(p) ?? 0).toList();

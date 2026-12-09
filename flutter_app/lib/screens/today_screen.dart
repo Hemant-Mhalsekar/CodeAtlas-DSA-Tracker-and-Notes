@@ -7,6 +7,7 @@ import '../home_widget_sync.dart';
 import '../reminders.dart';
 import '../widgets.dart';
 import 'focus_screen.dart';
+import 'settings_screen.dart';
 
 /// Today: countdown, quick stats, the LeetCode daily and the plan for the next seven days.
 class TodayScreen extends StatefulWidget {
@@ -131,11 +132,18 @@ class _TodayScreenState extends State<TodayScreen> {
             ScreenTitle(
               '${greeting()}, ${app.firstName}',
               subtitle: longDate(DateTime.now()),
-              trailing: IconButton.filledTonal(
-                tooltip: 'Focus timer',
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FocusScreen())),
-                icon: const Icon(Icons.timer_outlined),
-              ),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                IconButton.filledTonal(
+                  tooltip: 'Focus timer',
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FocusScreen())),
+                  icon: const Icon(Icons.timer_outlined),
+                ),
+                IconButton(
+                  tooltip: 'Settings',
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen())),
+                  icon: Badge(isLabelVisible: app.update != null, smallSize: 8, child: const Icon(Icons.settings_outlined)),
+                ),
+              ]),
             ),
             if (_offline) OfflineNote(pending: app.api.pendingReviews),
             if (app.update != null) ...[
