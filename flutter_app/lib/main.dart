@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'screens/login_screen.dart';
@@ -8,8 +9,25 @@ import 'util.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Draw behind the status and navigation bars so they take the app's colours instead of Android's default.
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   final prefs = await SharedPreferences.getInstance();
   runApp(CodeAtlasApp(state: AppState(prefs)));
+}
+
+/// Transparent system bars with icons that suit the theme.
+SystemUiOverlayStyle systemBars(Brightness brightness) {
+  final dark = brightness == Brightness.dark;
+  final icons = dark ? Brightness.light : Brightness.dark;
+  return SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: icons,
+    statusBarBrightness: brightness,
+    systemNavigationBarColor: Colors.transparent,
+    systemNavigationBarDividerColor: Colors.transparent,
+    systemNavigationBarIconBrightness: icons,
+    systemNavigationBarContrastEnforced: false,
+  );
 }
 
 ThemeData buildTheme(Brightness brightness) {
@@ -24,7 +42,13 @@ ThemeData buildTheme(Brightness brightness) {
     useMaterial3: true,
     colorScheme: scheme,
     scaffoldBackgroundColor: scheme.surface,
-    appBarTheme: AppBarTheme(backgroundColor: scheme.surface, surfaceTintColor: Colors.transparent, elevation: 0, scrolledUnderElevation: 0),
+    appBarTheme: AppBarTheme(
+      backgroundColor: scheme.surface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      systemOverlayStyle: systemBars(brightness),
+    ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: dark ? const Color(0xFF18181E) : Colors.white,
       indicatorColor: scheme.primaryContainer,
@@ -54,6 +78,10 @@ class CodeAtlasApp extends StatelessWidget {
           theme: buildTheme(Brightness.light),
           darkTheme: buildTheme(Brightness.dark),
           themeMode: state.themeMode,
+          builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+            value: systemBars(Theme.of(context).brightness),
+            child: child ?? const SizedBox.shrink(),
+          ),
           home: state.signedIn ? const HomeShell() : const LoginScreen(),
         ),
       ),

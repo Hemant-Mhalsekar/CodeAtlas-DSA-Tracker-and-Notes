@@ -167,3 +167,17 @@ describe("internal sync endpoint", () => {
     expect(ok.body.started).toBe(true);
   });
 });
+
+describe("logging by problem number", () => {
+  it("finds problems already in the catalog by their number", async () => {
+    const first = await signedInAgent("hemant");
+    const lru = (await first.post("/api/problems").send({ leetcode: "lru-cache" }).expect(201)).body;
+    expect(lru.problem.frontendId).toBeTruthy();
+
+    const other = await signedInAgent("asha");
+    const byNumber = await other.post("/api/problems").send({ leetcode: `#${lru.problem.frontendId}`, status: "NEED_REVISION" }).expect(201);
+    expect(byNumber.body.problem.slug).toBe("lru-cache");
+    const missing = await other.post("/api/problems").send({ leetcode: "99999" }).expect(400);
+    expect(missing.body.code).toBe("unknown_problem_number");
+  });
+});

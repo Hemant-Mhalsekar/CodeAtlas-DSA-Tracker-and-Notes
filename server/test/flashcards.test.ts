@@ -26,6 +26,7 @@ describe("flashcard decks", () => {
     expect(fav.cards).toHaveLength(1);
     expect(fav.cards[0]).toMatchObject({ id: a.id, hasNote: true, intervals: expect.any(Object) });
     expect(fav.cards[0].problem.title).toBe("Ring sum");
+    expect(fav.cards[0].topics).toContain("Sliding Window");
 
     const all = (await agent.get("/api/revision/cards?deck=all").expect(200)).body;
     expect(all.cards[0].id).toBe(a.id); // cards with notes first

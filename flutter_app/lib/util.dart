@@ -75,3 +75,53 @@ String problemTitle(Map<String, dynamic> p) {
 
 /// [difficultyColor] for the current theme.
 Color difficultyColorOf(BuildContext context, String? d) => difficultyColor(d, Theme.of(context).brightness);
+
+const statusLabels = {'SOLVED': 'Solved', 'NEED_REVISION': 'Needs revision', 'HARD_CONCEPT': 'Hard concept'};
+
+const mistakePresets = [
+  'Off-by-one',
+  'Missed edge case',
+  'TLE',
+  'Wrong data structure',
+  'Integer overflow',
+  'Misread the problem',
+  'Forgot base case',
+  'Logic bug',
+];
+
+const commonPatterns = [
+  'Arrays & Hashing',
+  'Two Pointers',
+  'Sliding Window',
+  'Stack',
+  'Binary Search',
+  'Linked List',
+  'Trees',
+  'Tries',
+  'Heap / Priority Queue',
+  'Backtracking',
+  'Graphs',
+  'Advanced Graphs',
+  '1-D Dynamic Programming',
+  '2-D Dynamic Programming',
+  'Greedy',
+  'Intervals',
+  'Math & Geometry',
+  'Bit Manipulation',
+];
+
+const commonComplexities = ['O(1)', 'O(log n)', 'O(n)', 'O(n log n)', 'O(n^2)', 'O(n^3)', 'O(2^n)', 'O(n!)', 'O(n·m)', 'O(V + E)'];
+
+/// "Two Sum" → "two-sum", the form LeetCode uses in its links.
+String slugify(String s) => s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-').replaceAll(RegExp(r'^-+|-+$'), '');
+
+/// What to send as `leetcode` when logging: a link, a number or a name.
+String leetcodeInput(String raw) {
+  final t = raw.trim();
+  if (t.contains('leetcode.') || RegExp(r'^#?\d+$').hasMatch(t)) return t;
+  return slugify(t);
+}
+
+/// "O(N^2)" and "o(n²)" count as the same answer.
+String normalizeComplexity(String s) =>
+    s.toLowerCase().replaceAll(' ', '').replaceAll('²', '^2').replaceAll('³', '^3').replaceAll('*', '·').replaceAll('x', '·');

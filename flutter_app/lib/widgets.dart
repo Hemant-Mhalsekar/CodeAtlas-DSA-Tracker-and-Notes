@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'util.dart';
@@ -500,4 +501,46 @@ class ScreenTitle extends StatelessWidget {
       ]),
     );
   }
+}
+
+
+/// Plain-text version of a problem's notes, for Android's share menu.
+String noteAsText(Map<String, dynamic> item) {
+  final problem = Map<String, dynamic>.from((item['problem'] as Map?) ?? const {});
+  final note = Map<String, dynamic>.from((item['note'] as Map?) ?? const {});
+  String? f(String k) {
+    final v = note[k];
+    return v is String && v.trim().isNotEmpty ? v.trim() : null;
+  }
+
+  final out = StringBuffer(problemTitle(problem));
+  final diff = difficultyLabel(problem['difficulty'] as String?);
+  if (diff.isNotEmpty) out.write(' ($diff)');
+  out.writeln();
+  if (problem['url'] is String) out.writeln(problem['url']);
+  final patterns = ((item['patterns'] as List?) ?? const []).cast<String>();
+  if (patterns.isNotEmpty) out.write('\nPatterns: ${patterns.join(', ')}\n');
+  void section(String title, String? body) {
+    if (body != null) out.write('\n$title:\n$body\n');
+  }
+
+  section('Approach', f('approach'));
+  final time = f('timeComplexity'), space = f('spaceComplexity');
+  if (time != null || space != null) {
+    out.write('\n${[if (time != null) 'Time: $time', if (space != null) 'Space: $space'].join(' · ')}\n');
+  }
+  section('Key insights', f('insights'));
+  section('Pitfalls', f('pitfalls'));
+  final mistakes = ((item['mistakes'] as List?) ?? const []).cast<String>();
+  if (mistakes.isNotEmpty) out.write('\nMistakes I made: ${mistakes.join(', ')}\n');
+  section(f('codeLanguage') == null ? 'Code' : 'Code (${f('codeLanguage')})', f('code'));
+  final quick = (item['notes'] as String?)?.trim();
+  section('Notes', quick == null || quick.isEmpty ? null : quick);
+  out.write('\nShared from CodeAtlas');
+  return out.toString();
+}
+
+Future<void> shareNote(Map<String, dynamic> item) async {
+  final problem = Map<String, dynamic>.from((item['problem'] as Map?) ?? const {});
+  await SharePlus.instance.share(ShareParams(text: noteAsText(item), subject: problemTitle(problem)));
 }

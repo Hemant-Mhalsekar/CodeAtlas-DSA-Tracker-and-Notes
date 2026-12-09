@@ -60,4 +60,35 @@ void main() {
       expect(kw.style?.color, isNot(name.style?.color));
     });
   });
+
+  group('logging and quizzes', () {
+    test('leetcodeInput turns names into slugs and keeps links and numbers', () {
+      expect(leetcodeInput('  Two Sum '), 'two-sum');
+      expect(leetcodeInput('Best Time to Buy and Sell Stock II'), 'best-time-to-buy-and-sell-stock-ii');
+      expect(leetcodeInput('146'), '146');
+      expect(leetcodeInput('#146'), '#146');
+      expect(leetcodeInput('https://leetcode.com/problems/lru-cache/'), 'https://leetcode.com/problems/lru-cache/');
+    });
+
+    test('normalizeComplexity treats common spellings as equal', () {
+      expect(normalizeComplexity('O(N^2)'), normalizeComplexity('o(n²)'));
+      expect(normalizeComplexity('O(n log n)'), normalizeComplexity('O(nlogn)'));
+      expect(normalizeComplexity('O(n)'), isNot(normalizeComplexity('O(1)')));
+    });
+  });
+
+  test('noteAsText includes the useful parts of a note', () {
+    final text = noteAsText({
+      'problem': {'frontendId': '1', 'title': 'Two Sum', 'difficulty': 'EASY', 'url': 'https://leetcode.com/problems/two-sum/'},
+      'patterns': ['Arrays & Hashing'],
+      'mistakes': ['Off-by-one'],
+      'notes': 'quick one',
+      'note': {'approach': 'Hash map of value to index', 'timeComplexity': 'O(n)', 'spaceComplexity': 'O(n)'},
+    });
+    expect(text, startsWith('1. Two Sum (Easy)'));
+    expect(text, contains('Approach:\nHash map of value to index'));
+    expect(text, contains('Time: O(n) · Space: O(n)'));
+    expect(text, contains('Mistakes I made: Off-by-one'));
+    expect(text, contains('Notes:\nquick one'));
+  });
 }

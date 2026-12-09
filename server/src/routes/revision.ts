@@ -102,7 +102,13 @@ revisionRouter.get("/cards", async (req, res) => {
   );
   res.json({
     deck,
-    cards: rows.slice(0, limit).map((r) => ({ ...r, hasNote: hasNote(r), intervals: previewIntervals(r.confidence) })),
+    cards: rows.slice(0, limit).map((r) => ({
+      ...r,
+      hasNote: hasNote(r),
+      intervals: previewIntervals(r.confidence),
+      // Skill-map topics, for the phone app's "Which pattern is this?" quiz.
+      topics: topicsForProblem(r.problem.slug, r.problem.tags, r.patterns).map((t) => t.name),
+    })),
     total: rows.length,
   });
 });
