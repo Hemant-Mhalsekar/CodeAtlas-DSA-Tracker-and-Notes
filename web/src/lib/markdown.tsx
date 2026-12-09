@@ -2,6 +2,7 @@
 // *italic*, [links](https://…) and fenced ``` code blocks. Builds React elements (no innerHTML),
 // so note text can never inject HTML.
 import type { ReactNode } from "react";
+import { CodeBlock } from "./code";
 
 function inline(text: string, keyPrefix: string): ReactNode[] {
   const out: ReactNode[] = [];
@@ -37,11 +38,12 @@ export function Markdown({ text, className }: { text: string; className?: string
       continue;
     }
     if (line.trim().startsWith("```")) {
+      const lang = line.trim().slice(3).trim() || null;
       const code: string[] = [];
       i++;
       while (i < lines.length && !lines[i].trim().startsWith("```")) code.push(lines[i++]);
       i++;
-      blocks.push(<pre key={key++} className="overflow-x-auto rounded-xl bg-[#17171d] p-4 font-mono text-[13px] leading-relaxed text-[#ececf1]">{code.join("\n")}</pre>);
+      blocks.push(<CodeBlock key={key++} code={code.join("\n")} language={lang} />);
       continue;
     }
     const bullet = /^\s*[-*•]\s+/;

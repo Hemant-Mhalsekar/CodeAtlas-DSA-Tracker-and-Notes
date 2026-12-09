@@ -1,3 +1,4 @@
+import { CodeBlock } from "../lib/code";
 import { AlertTriangle, Clock, Code2, Database, Lightbulb, NotebookPen, Route } from "lucide-react";
 import type { ReactNode } from "react";
 import type { StructuredNote } from "../lib/api";
@@ -37,7 +38,7 @@ export function SharedNoteBody({ note, notes, patterns, mistakes }: { note: Stru
       {note.code && (
         <section className="card overflow-hidden">
           <div className="flex items-center justify-between border-b border-line px-6 py-3"><h2 className="flex items-center gap-2 font-semibold"><Code2 className="size-[18px] text-primary" /> Code</h2>{note.codeLanguage && <span className="rounded-md bg-canvas px-2 py-0.5 text-xs text-ink-2">{note.codeLanguage}</span>}</div>
-          <pre className="overflow-x-auto bg-[#17171d] p-5 font-mono text-[13px] leading-relaxed text-[#ececf1]"><code>{note.code}</code></pre>
+          <CodeBlock code={note.code} language={note.codeLanguage} className="rounded-none p-5" />
         </section>
       )}
       {notes?.trim() && <Block title="Quick notes" icon={<NotebookPen className="size-[18px] text-primary" />}><Markdown text={notes} className="text-[14px] leading-relaxed" /></Block>}

@@ -142,6 +142,17 @@
   & > *:nth-child(12) { animation-delay: 440ms; }
   & > *:nth-child(n + 13) { animation-delay: 480ms; }
 }
+/* Syntax colours for code in notes (dark editor in both themes). */
+.code-hl .token.comment, .code-hl .token.prolog, .code-hl .token.doctype, .code-hl .token.cdata { color: #6b7089; font-style: italic; }
+.code-hl .token.keyword, .code-hl .token.important, .code-hl .token.atrule, .code-hl .token.rule { color: #c792ea; }
+.code-hl .token.string, .code-hl .token.char, .code-hl .token.attr-value, .code-hl .token.template-string, .code-hl .token.regex { color: #c3e88d; }
+.code-hl .token.number, .code-hl .token.boolean, .code-hl .token.constant, .code-hl .token.symbol { color: #f78c6c; }
+.code-hl .token.function, .code-hl .token.method { color: #82aaff; }
+.code-hl .token.class-name, .code-hl .token.builtin, .code-hl .token.namespace, .code-hl .token.type-definition { color: #ffcb6b; }
+.code-hl .token.operator, .code-hl .token.entity, .code-hl .token.url { color: #89ddff; }
+.code-hl .token.punctuation { color: #a6accd; }
+.code-hl .token.annotation, .code-hl .token.decorator, .code-hl .token.directive, .code-hl .token.macro, .code-hl .token.property { color: #f07178; }
+.code-hl .token.variable, .code-hl .token.parameter { color: #e4e4ec; }
 /* Confetti in the achievement celebration: falls and spins from where it starts. */
 .confetti { animation: confetti-fall 1.6s cubic-bezier(.2,.7,.4,1) both; }
 @keyframes confetti-fall {

@@ -1,3 +1,4 @@
+import { CodeBlock } from "../lib/code";
 import { AlertTriangle, Lightbulb } from "lucide-react";
 import type { ProblemItem } from "../lib/api";
 import { hasAnyNote } from "../lib/format";
@@ -25,7 +26,7 @@ export function NoteView({ p }: { p: ProblemItem }) {
       )}
       {n.insights && <div><h3 className="mb-1 flex items-center gap-2 font-display font-semibold text-ink"><Lightbulb className="size-4 text-medium" /> Key insights</h3><Markdown text={n.insights} /></div>}
       {n.pitfalls && <div className="rounded-xl border border-medium/25 bg-medium-soft/50 p-3"><h3 className="mb-1 flex items-center gap-2 font-display font-semibold text-ink"><AlertTriangle className="size-4 text-medium" /> Pitfalls</h3><Markdown text={n.pitfalls} /></div>}
-      {n.code && <div><h3 className="mb-1 font-display font-semibold text-ink">Code{n.codeLanguage ? <span className="ml-2 text-xs font-normal text-muted">{n.codeLanguage}</span> : null}</h3><pre className="overflow-x-auto rounded-xl bg-[#17171d] p-4 font-mono text-[13px] leading-relaxed text-[#ececf1]">{n.code}</pre></div>}
+      {n.code && <div><h3 className="mb-1 font-display font-semibold text-ink">Code{n.codeLanguage ? <span className="ml-2 text-xs font-normal text-muted">{n.codeLanguage}</span> : null}</h3><CodeBlock code={n.code} language={n.codeLanguage} /></div>}
       {p.notes?.trim() && <div><h3 className="mb-1 font-display font-semibold text-ink">Quick notes</h3><Markdown text={p.notes} /></div>}
     </div>
   );
