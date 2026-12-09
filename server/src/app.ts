@@ -25,6 +25,7 @@ import { cardRouter } from "./routes/card.js";
 import { dailyRouter } from "./routes/daily.js";
 import { exportRouter } from "./routes/export.js";
 import { companiesRouter } from "./routes/companies.js";
+import { downloadsRouter } from "./routes/downloads.js";
 
 export function createApp() {
   const app = express();
@@ -57,6 +58,7 @@ export function createApp() {
   app.use("/api/daily", dailyRouter);
   app.use("/api/export", exportRouter);
   app.use("/api/companies", companiesRouter);
+  app.use("/api/downloads", downloadsRouter);
   app.use("/api", insightsRouter);
   // socialRouter first: it serves public profiles to logged-out visitors before requiring auth.
   app.use("/api", socialRouter);

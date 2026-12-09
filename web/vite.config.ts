@@ -1,9 +1,22 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
+/** Writes dist/asset-manifest.json (every built JS/CSS/font file) so the service worker can save
+ *  the whole app for offline use, including pages that haven't been opened yet. */
+function assetManifest(): Plugin {
+  return {
+    name: "codeatlas-asset-manifest",
+    apply: "build",
+    generateBundle(_options, bundle) {
+      const files = Object.keys(bundle).filter((f) => f.startsWith("assets/")).map((f) => `/${f}`).sort();
+      this.emitFile({ type: "asset", fileName: "asset-manifest.json", source: JSON.stringify({ files }) });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), assetManifest()],
   server: {
     port: 5173,
     // The API is served from the same origin in dev (and via a rewrite in production),

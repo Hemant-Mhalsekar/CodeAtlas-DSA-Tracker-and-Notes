@@ -13,6 +13,7 @@ import { timeAgo } from "../lib/format";
 import { keys, useChallenges, useFriends, useLeetCodeStatus, useMe, useRevisionQueue, useSyncLeetCode } from "../hooks/queries";
 import { Avatar, Logo, Spinner } from "./ui";
 import { NAV } from "../lib/nav";
+import { clearOfflineData, isStandalone } from "../lib/pwa";
 import { CommandPaletteProvider, shortcutLabel, useCommandPalette } from "./CommandPalette";
 
 
@@ -105,6 +106,7 @@ function UserMenu() {
   if (!user) return null;
   const logout = async () => {
     await api.post("/auth/logout");
+    clearOfflineData();
     qc.setQueryData(keys.me, null);
     qc.clear();
     navigate("/login");
@@ -154,6 +156,27 @@ function MiniTimer() {
   );
 }
 
+const APP_EQUIVALENT: Record<string, string> = { "/dashboard": "/app", "/planner": "/app", "/revision": "/app/revise", "/revision/session": "/app/revise/due", "/notes": "/app/notes" };
+
+/** On a phone browser, points to the app screens. */
+function PhoneAppBanner() {
+  const [hidden, setHidden] = useState(() => {
+    try {
+      return localStorage.getItem("ca-hide-app-banner") === "1";
+    } catch {
+      return false;
+    }
+  });
+  if (hidden) return null;
+  return (
+    <div className="flex items-center gap-3 border-b border-line bg-primary-container/60 px-4 py-2.5 text-[13px] sm:hidden">
+      <span className="flex-1">On your phone? The CodeAtlas app is made for revising and planning on the go.</span>
+      <Link to="/app" className="font-semibold text-primary">Open</Link>
+      <button aria-label="Hide" className="text-muted" onClick={() => { setHidden(true); try { localStorage.setItem("ca-hide-app-banner", "1"); } catch { /* ignore */ } }}><X className="size-4" /></button>
+    </div>
+  );
+}
+
 /** Shown while a page's code loads the first time it's opened. */
 const pageFallback = <div className="grid min-h-[50vh] place-items-center text-primary"><Spinner className="size-6" /></div>;
 
@@ -175,6 +198,8 @@ export function AppLayout({ allowGuest = false }: { allowGuest?: boolean }) {
     );
   }
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  // Opened from the installed app (e.g. a notification link): use the phone screens where they exist.
+  if (isStandalone() && APP_EQUIVALENT[location.pathname]) return <Navigate to={APP_EQUIVALENT[location.pathname]} replace />;
 
   return (
     <CommandPaletteProvider>
@@ -200,6 +225,7 @@ export function AppLayout({ allowGuest = false }: { allowGuest?: boolean }) {
           <UserMenu />
         </div>
       </header>
+      <PhoneAppBanner />
       <DemoBanner user={user} />
       <AchievementCelebration />
       {/* Keyed by path so each page eases in when you switch. */}

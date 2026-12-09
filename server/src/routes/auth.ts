@@ -9,12 +9,12 @@ import { db } from "../db/index.js";
 import { users, type User } from "../db/schema.js";
 import { env, googleEnabled, isProd } from "../env.js";
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { clearSessionCookie, setSessionCookie } from "../lib/auth.js";
+import { clearSessionCookie, setSessionCookie, signAppSession } from "../lib/auth.js";
 import { conflict, HttpError } from "../lib/http.js";
 import { publicUser, slugifyUsername } from "../lib/users.js";
 import { clientKey } from "../middleware/security.js";
 import { cleanupDemoUsers, createDemoSandbox, liveDemoCount, MAX_LIVE_DEMOS } from "../services/demo.js";
-import { currentUser, requireAuth } from "../middleware/requireAuth.js";
+import { currentUser, requireAuth, requireCookieSession } from "../middleware/requireAuth.js";
 
 export const authRouter = Router();
 
@@ -88,6 +88,57 @@ authRouter.post("/login", limiter, async (req, res) => {
   }
   setSessionCookie(res, user);
   res.json({ user: publicUser(user) });
+});
+
+// ---- Phone app sign-in ----
+// The app gets a bearer token instead of a cookie: by email and password, or with a short code
+// shown on the website (for accounts that sign in with Google).
+
+authRouter.post("/app/login", limiter, async (req, res) => {
+  const input = loginSchema.parse(req.body);
+  const user = await db.query.users.findFirst({ where: eq(users.email, input.email) });
+  const ok = await bcrypt.compare(input.password, user?.passwordHash ?? DUMMY_HASH) && Boolean(user?.passwordHash);
+  if (!user || !ok) {
+    throw new HttpError(401, user && !user.passwordHash ? "This account uses Google sign-in. Use a code from the website instead." : "Wrong email or password.", "invalid_credentials");
+  }
+  res.json({ token: signAppSession(user.id, user.sessionVersion), user: publicUser(user) });
+});
+
+const CODE_TTL_MS = 10 * 60 * 1000;
+const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O or 1/I
+const appCodes = new Map<string, { userId: string; expires: number }>();
+const newCode = () => Array.from(randomBytes(8), (b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join("");
+
+/** From the website: a one-time code to type into the phone app. */
+authRouter.post("/app/code", requireAuth, requireCookieSession, (req, res) => {
+  const user = currentUser(req);
+  const now = Date.now();
+  for (const [c, v] of appCodes) if (v.expires < now || v.userId === user.id) appCodes.delete(c);
+  const code = newCode();
+  appCodes.set(code, { userId: user.id, expires: now + CODE_TTL_MS });
+  res.status(201).json({ code, expiresAt: new Date(now + CODE_TTL_MS).toISOString() });
+});
+
+const exchangeLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  skip: () => env.NODE_ENV === "test",
+  keyGenerator: clientKey,
+  message: { error: "Too many tries. Wait a few minutes and get a new code.", code: "rate_limited" },
+});
+
+/** From the app: trade the code for a session. Each code works once. */
+authRouter.post("/app/exchange", exchangeLimiter, async (req, res) => {
+  const { code } = z.object({ code: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{8}$/, "Codes are 8 letters and numbers.") })
+    .parse({ code: String(req.body?.code ?? "").replace(/[\s-]/g, "") });
+  const entry = appCodes.get(code);
+  appCodes.delete(code);
+  if (!entry || entry.expires < Date.now()) throw new HttpError(401, "That code is wrong or has expired. Get a new one in Settings on the website.", "invalid_code");
+  const user = await db.query.users.findFirst({ where: eq(users.id, entry.userId) });
+  if (!user) throw new HttpError(401, "That account no longer exists.", "invalid_code");
+  res.json({ token: signAppSession(user.id, user.sessionVersion), user: publicUser(user) });
 });
 
 // "Try the demo": a private sample account for this visitor, deleted after 24 hours.

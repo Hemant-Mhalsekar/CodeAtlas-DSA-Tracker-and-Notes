@@ -1,3 +1,4 @@
+import { clearOfflineData } from "../lib/pwa";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { clsx } from "clsx";
 import { FlaskConical, Play } from "lucide-react";
@@ -39,6 +40,7 @@ export function DemoBanner({ user }: { user: User }) {
   const hours = user.demoExpiresAt ? Math.max(1, Math.round((Date.parse(user.demoExpiresAt) - Date.now()) / 36e5)) : 24;
   const signUp = async () => {
     await api.post("/auth/logout");
+    clearOfflineData();
     qc.clear();
     qc.setQueryData(keys.me, null);
     navigate("/signup");

@@ -1,0 +1,63 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:codeatlas/util.dart';
+import 'package:codeatlas/widgets.dart';
+
+void main() {
+  group('dates', () {
+    test('addDays crosses months and years', () {
+      expect(addDays('2026-01-31', 1), '2026-02-01');
+      expect(addDays('2026-12-31', 1), '2027-01-01');
+      expect(addDays('2026-03-01', -1), '2026-02-28');
+    });
+
+    test('daysBetween counts calendar days', () {
+      expect(daysBetween('2026-12-01', '2026-12-09'), 8);
+      expect(daysBetween('2026-12-09', '2026-12-09'), 0);
+    });
+
+    test('weekdayShort', () {
+      expect(weekdayShort('2026-12-07'), 'Mon');
+    });
+
+    test('whenLabel', () {
+      expect(whenLabel(1), 'tomorrow');
+      expect(whenLabel(4), '4 days');
+      expect(whenLabel(60), '2 mo');
+    });
+  });
+
+  test('problemTitle adds the number when there is one', () {
+    expect(problemTitle({'frontendId': '1', 'title': 'Two Sum'}), '1. Two Sum');
+    expect(problemTitle({'title': 'Custom'}), 'Custom');
+  });
+
+  group('parseMarkdown', () {
+    test('splits paragraphs, lists and code', () {
+      final blocks = parseMarkdown('Use a hash map.\n\n- one\n- two\n\n1. first\n2. second\n\n```java\nint x = 1;\n```');
+      expect(blocks.length, 4);
+      expect((blocks[0] as MdParagraph).text, 'Use a hash map.');
+      expect((blocks[1] as MdList).items, ['one', 'two']);
+      expect((blocks[1] as MdList).ordered, false);
+      expect((blocks[2] as MdList).ordered, true);
+      expect((blocks[3] as MdCode).code, 'int x = 1;');
+    });
+  });
+
+  group('highlightCode', () {
+    String joined(List<TextSpan> spans) => spans.map((s) => s.text ?? '').join();
+
+    test('keeps every character', () {
+      const code = 'for (int i = 0; i < n; i++) { // loop\n  sum += "a".length();\n}';
+      expect(joined(highlightCode(code)), code);
+    });
+
+    test('colours keywords differently from names', () {
+      final spans = highlightCode('return total;');
+      final kw = spans.firstWhere((s) => s.text == 'return');
+      final name = spans.firstWhere((s) => s.text == 'total');
+      expect(kw.style?.color, isNot(name.style?.color));
+    });
+  });
+}

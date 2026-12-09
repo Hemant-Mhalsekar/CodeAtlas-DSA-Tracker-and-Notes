@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from "express";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { extensionTokens, users, type User } from "../db/schema.js";
-import { AUTH_COOKIE, verifySession } from "../lib/auth.js";
+import { AUTH_COOKIE, verifyAppSession, verifySession } from "../lib/auth.js";
 import { HttpError, unauthorized } from "../lib/http.js";
 import { EXTENSION_TOKEN_PREFIX, hashToken } from "../lib/tokens.js";
 
@@ -11,6 +11,8 @@ declare module "express-serve-static-core" {
     user?: User;
     /** Set when the request was authenticated with a Chrome extension token instead of the cookie. */
     extensionTokenId?: string;
+    /** Set when the request came from the phone app (bearer app session). */
+    appSession?: boolean;
   }
 }
 
@@ -39,7 +41,8 @@ function extensionMayCall(req: Request) {
   return path.startsWith("/api/extension/") || (req.method === "PATCH" && /^\/api\/problems\/[^/]+$/.test(path));
 }
 
-/** Accepts the website's session cookie, or `Authorization: Bearer cae_…` from the Chrome extension. */
+/** Accepts the website's session cookie, `Authorization: Bearer cae_…` from the Chrome extension,
+ *  or `Authorization: Bearer <app session>` from the phone app. */
 export async function requireAuth(req: Request, _res: Response, next: NextFunction) {
   const header = req.headers.authorization;
   let user: User | null | undefined = null;
@@ -47,6 +50,13 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
     if (!extensionMayCall(req)) throw new HttpError(403, "Not available to the extension.", "extension_forbidden");
     user = await userFromExtensionToken(req, header.slice(7).trim());
     if (!user) throw unauthorized("This extension connection was removed. Reconnect it from CodeAtlas settings.");
+  } else if (header?.startsWith("Bearer ")) {
+    const session = verifyAppSession(header.slice(7).trim());
+    if (session) {
+      user = await db.query.users.findFirst({ where: eq(users.id, session.userId) });
+      if (user && user.sessionVersion !== session.version) user = null;
+      req.appSession = true;
+    }
   } else {
     const token = req.cookies?.[AUTH_COOKIE];
     const session = token ? verifySession(token) : null;
@@ -73,6 +83,7 @@ export async function optionalAuth(req: Request, res: Response, next: NextFuncti
 /** For routes the website may call but the extension must not (e.g. minting new extension tokens). */
 export function requireCookieSession(req: Request, _res: Response, next: NextFunction) {
   if (req.extensionTokenId) throw unauthorized("Not available to the extension.");
+  if (req.appSession) throw unauthorized("Not available in the phone app.");
   next();
 }
 

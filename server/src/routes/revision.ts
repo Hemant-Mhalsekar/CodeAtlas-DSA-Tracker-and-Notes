@@ -5,6 +5,8 @@ import { db } from "../db/index.js";
 import { problems, reviewRatingEnum, reviews, userProblems } from "../db/schema.js";
 import { currentUser, requireAuth } from "../middleware/requireAuth.js";
 import { previewIntervals, schedule } from "../services/revision.js";
+import { topicsForProblem } from "../services/learn.js";
+import { COMPANIES } from "../services/companies.js";
 import { loadOwned, problemSelection } from "./problems.js";
 
 export const revisionRouter = Router();
@@ -32,6 +34,76 @@ revisionRouter.get("/queue", async (req, res) => {
     due: due.map((d) => ({ ...d, intervals: previewIntervals(d.confidence) })),
     upcoming,
     reviewedToday,
+  });
+});
+
+// ---- Flashcards (mobile app): decks of your problems to revise ----
+
+type Row = Awaited<ReturnType<typeof allMine>>[number];
+const allMine = (userId: string) =>
+  db.select(problemSelection).from(userProblems).innerJoin(problems, eq(problems.id, userProblems.problemId)).where(eq(userProblems.userId, userId));
+
+const hasNote = (r: Row) => Boolean(r.notes?.trim()) || Object.values(r.note ?? {}).some((v) => typeof v === "string" && v.trim());
+const COMPANY_SLUGS = new Map(COMPANIES.map((c) => [c.id, { name: c.name, slugs: new Set(c.problems.map((p) => p.slug)) }]));
+
+/** Which decks a problem belongs to, besides "all". */
+function decksOf(r: Row, now: Date): string[] {
+  const out: string[] = [];
+  if (r.nextReviewAt && r.nextReviewAt <= now) out.push("due");
+  if (r.favorite) out.push("favorites");
+  if (r.status !== "SOLVED") out.push("hard");
+  for (const t of topicsForProblem(r.problem.slug, r.problem.tags, r.patterns)) out.push(`topic:${t.id}`);
+  for (const m of r.mistakes) out.push(`mistake:${m}`);
+  if (r.problem.source === "LEETCODE") for (const [id, c] of COMPANY_SLUGS) if (c.slugs.has(r.problem.slug)) out.push(`company:${id}`);
+  return out;
+}
+
+/** The decks you can revise from, with how many cards each has. */
+revisionRouter.get("/decks", async (req, res) => {
+  const user = currentUser(req);
+  const now = new Date();
+  const rows = await allMine(user.id);
+  const counts = new Map<string, number>();
+  const names = new Map<string, string>();
+  for (const r of rows) {
+    for (const d of decksOf(r, now)) counts.set(d, (counts.get(d) ?? 0) + 1);
+    for (const t of topicsForProblem(r.problem.slug, r.problem.tags, r.patterns)) names.set(`topic:${t.id}`, t.name);
+  }
+  const list = (prefix: string, label: (id: string) => string, limit: number) =>
+    [...counts].filter(([k]) => k.startsWith(prefix)).sort((a, b) => b[1] - a[1]).slice(0, limit)
+      .map(([id, count]) => ({ id, name: label(id.slice(prefix.length)), count }));
+  res.json({
+    total: rows.length,
+    withNotes: rows.filter(hasNote).length,
+    main: [
+      { id: "due", name: "Due now", count: counts.get("due") ?? 0 },
+      { id: "hard", name: "Needs work", count: counts.get("hard") ?? 0 },
+      { id: "favorites", name: "Favourites", count: counts.get("favorites") ?? 0 },
+      { id: "all", name: "Everything", count: rows.length },
+    ],
+    topics: list("topic:", (id) => names.get(`topic:${id}`) ?? id, 20),
+    companies: list("company:", (id) => COMPANY_SLUGS.get(id)?.name ?? id, 10),
+    mistakes: list("mistake:", (id) => id, 10),
+  });
+});
+
+const deckSchema = z.object({ deck: z.string().trim().min(1).max(120).default("due"), limit: z.coerce.number().int().min(1).max(100).default(40) });
+
+/** Cards for one deck. Due cards come oldest first; other decks put the least practised first. */
+revisionRouter.get("/cards", async (req, res) => {
+  const user = currentUser(req);
+  const { deck, limit } = deckSchema.parse(req.query);
+  const now = new Date();
+  const rows = (await allMine(user.id)).filter((r) => deck === "all" || decksOf(r, now).includes(deck));
+  rows.sort((a, b) =>
+    deck === "due"
+      ? (a.nextReviewAt?.getTime() ?? 0) - (b.nextReviewAt?.getTime() ?? 0)
+      : Number(hasNote(b)) - Number(hasNote(a)) || a.confidence - b.confidence || (a.lastReviewedAt?.getTime() ?? 0) - (b.lastReviewedAt?.getTime() ?? 0),
+  );
+  res.json({
+    deck,
+    cards: rows.slice(0, limit).map((r) => ({ ...r, hasNote: hasNote(r), intervals: previewIntervals(r.confidence) })),
+    total: rows.length,
   });
 });
 
