@@ -9,6 +9,7 @@ import { cleanTranscript, useVoice } from "../hooks/useVoice";
 import { api, errorMessage, type ProblemDetail, type ProblemStatus, type ShareMode, type StructuredNote } from "../lib/api";
 import { formatDate, intervalLabel, MISTAKE_PRESETS, problemLabel, relativeDay, statusLabel } from "../lib/format";
 import { Markdown } from "../lib/markdown";
+import { CodeEditor, guessedLabel } from "../lib/code";
 import { localDay } from "../lib/dates";
 
 type FieldKey = keyof StructuredNote | "notes";
@@ -574,30 +575,18 @@ function Editor({ p }: { p: ProblemDetail }) {
               title="Code snippet"
               action={
                 <select className="input h-8 w-auto pr-8 text-xs" aria-label="Code language" value={n.codeLanguage ?? ""} onChange={(e) => setField("codeLanguage", e.target.value)}>
-                  <option value="">Language</option>
+                  <option value="">{n.code?.trim() && guessedLabel(n.code) ? `Auto (${guessedLabel(n.code)})` : "Language"}</option>
                   {LANGUAGES.map((l) => <option key={l}>{l}</option>)}
                 </select>
               }
             >
-              <textarea
-                aria-label="Code snippet"
+              <CodeEditor
+                label="Code snippet"
                 value={n.code ?? ""}
-                onChange={(e) => setField("code", e.target.value)}
+                onChange={(v) => setField("code", v)}
                 onFocus={() => setTarget("code")}
-                onKeyDown={(e) => {
-                  if (e.key === "Tab") {
-                    e.preventDefault();
-                    const el = e.currentTarget;
-                    const { selectionStart: s, selectionEnd: end } = el;
-                    const v = `${el.value.slice(0, s)}  ${el.value.slice(end)}`;
-                    setField("code", v);
-                    requestAnimationFrame(() => el.setSelectionRange(s + 2, s + 2));
-                  }
-                }}
-                spellCheck={false}
-                rows={Math.min(24, Math.max(6, (n.code ?? "").split("\n").length + 1))}
+                language={n.codeLanguage}
                 placeholder="// Paste your solution"
-                className="block w-full resize-y rounded-2xl bg-[#17171d] p-4 font-mono text-[13px] leading-relaxed text-[#ececf1] outline-none placeholder:text-[#5d5e67] focus:ring-2 focus:ring-primary/40"
               />
             </Section>
 
