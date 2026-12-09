@@ -2,6 +2,7 @@
 // paragraphs, bullet/numbered lists, `code`, **bold**, *italic*, https links and ``` code blocks.
 // Everything is escaped first, so note text can never inject HTML.
 import { esc } from "./shared";
+import { highlight } from "./highlight";
 
 function inline(text: string): string {
   return esc(text)
@@ -18,11 +19,12 @@ export function renderMarkdown(src: string): string {
   while (i < lines.length) {
     const line = lines[i];
     if (/^```/.test(line)) {
+      const lang = line.replace(/^```/, "").trim() || null;
       const code: string[] = [];
       i++;
       while (i < lines.length && !/^```/.test(lines[i])) code.push(lines[i++]);
       i++;
-      out.push(`<pre><code>${esc(code.join("\n"))}</code></pre>`);
+      out.push(`<pre class="hl"><code>${highlight(code.join("\n"), lang)}</code></pre>`);
     } else if (/^\s*[-*]\s+/.test(line)) {
       const items: string[] = [];
       while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) items.push(`<li>${inline(lines[i++].replace(/^\s*[-*]\s+/, ""))}</li>`);

@@ -88,7 +88,8 @@ function openEditor(e: ProblemEntry, kicker: string, code?: EditorOptions["code"
     async onSave(update) {
       const r = await send({ type: "LC_SAVE_NOTE", id: e.id, update });
       if (!r.ok) throw new Error(r.error);
-      entry = { ...e, ...update };
+      const { code: replaced, ...rest } = update;
+      entry = { ...e, ...rest, ...(replaced ? { code: replaced.code, codeLanguage: replaced.language } : {}) };
       if (s) void loadEntry(s).then(refreshLauncher);
     },
   });

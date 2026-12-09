@@ -42,60 +42,60 @@ function useScrollToHash(ready: boolean) {
   }, [ready]);
 }
 
-/** Everything, with progress, for your own profile. */
-export function MyAchievements() {
-  const { data } = useAchievements();
-  useScrollToHash(Boolean(data));
+export const TIER_LABEL = (t: AchievementTier) => TIERS[t].label;
+
+/** One achievement as a row card: medal, name, description, and earned date or progress. */
+export function AchievementCard({ a }: { a: Achievement }) {
+  const pct = Math.min(100, (a.progress.current / Math.max(1, a.progress.target)) * 100);
+  return (
+    <li className={clsx("flex items-center gap-3 rounded-2xl border p-3", a.earned ? "border-line bg-surface" : "border-dashed border-line bg-canvas/60")}>
+      <Medal icon={a.icon} tier={a.tier} locked={!a.earned} size={48} />
+      <div className="min-w-0 flex-1">
+        <p className={clsx("truncate font-semibold", !a.earned && "text-ink-2")}>{a.name}</p>
+        <p className="truncate text-[12px] text-ink-2">{a.description}</p>
+        {a.earned ? (
+          <p className="mt-0.5 text-[11px] text-muted">{TIERS[a.tier].label} · {a.earnedAt ? formatDate(a.earnedAt) : ""}</p>
+        ) : (
+          <div className="mt-1.5 flex items-center gap-2">
+            <div className="h-1 flex-1 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-primary/70" style={{ width: `${pct}%` }} /></div>
+            <span className="text-[11px] tabular-nums text-muted">{a.progress.current}/{a.progress.target}</span>
+          </div>
+        )}
+      </div>
+    </li>
+  );
+}
+
+/** Achievements grouped by area (Solving, Consistency…). */
+export function AchievementGroups({ list }: { list: Achievement[] }) {
   const groups = useMemo(() => {
     const m = new Map<string, Achievement[]>();
-    for (const a of data?.achievements ?? []) m.set(a.group, [...(m.get(a.group) ?? []), a]);
+    for (const a of list) m.set(a.group, [...(m.get(a.group) ?? []), a]);
     return [...m];
-  }, [data]);
-  if (!data) return null;
+  }, [list]);
+  return (
+    <div className="space-y-6">
+      {groups.map(([group, items]) => (
+        <div key={group}>
+          <p className="mb-3 text-xs font-medium uppercase tracking-wider text-muted">{group}</p>
+          <ul className="stagger grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">{items.map((a) => <AchievementCard key={a.id} a={a} />)}</ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Earned badges on a profile. Your own profile links to the full Achievements page. */
+export function EarnedBadges({ list, self = false }: { list: EarnedAchievement[]; self?: boolean }) {
+  useScrollToHash(list.length > 0);
+  if (!list.length && !self) return null;
   return (
     <section id="achievements" className="card scroll-mt-24 p-6">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-lg font-semibold">Achievements</h2>
-        <span className="text-[13px] text-ink-2"><b className="font-semibold text-ink">{data.earned}</b> of {data.total} earned</span>
+        <span className="text-[13px] text-ink-2">{list.length} earned{self && <> · <Link to="/achievements" className="font-medium text-primary hover:underline">See all and what's next</Link></>}</span>
       </div>
-      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line"><div className="bar-grow h-full rounded-full bg-brand" style={{ width: `${(data.earned / data.total) * 100}%` }} /></div>
-      <div className="mt-6 space-y-6">
-        {groups.map(([group, list]) => (
-          <div key={group}>
-            <p className="mb-3 text-xs font-medium uppercase tracking-wider text-muted">{group}</p>
-            <ul className="stagger grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {list.map((a) => (
-                <li key={a.id} className={clsx("flex items-center gap-3 rounded-2xl border p-3", a.earned ? "border-line bg-surface" : "border-dashed border-line bg-canvas/60")}>
-                  <Medal icon={a.icon} tier={a.tier} locked={!a.earned} size={48} />
-                  <div className="min-w-0 flex-1">
-                    <p className={clsx("truncate font-semibold", !a.earned && "text-ink-2")}>{a.name}</p>
-                    <p className="truncate text-[12px] text-ink-2">{a.description}</p>
-                    {a.earned ? (
-                      <p className="mt-0.5 text-[11px] text-muted">{TIERS[a.tier].label} · {a.earnedAt ? formatDate(a.earnedAt) : ""}</p>
-                    ) : (
-                      <div className="mt-1.5 flex items-center gap-2">
-                        <div className="h-1 flex-1 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-primary/70" style={{ width: `${Math.min(100, (a.progress.current / Math.max(1, a.progress.target)) * 100)}%` }} /></div>
-                        <span className="text-[11px] tabular-nums text-muted">{a.progress.current}/{a.progress.target}</span>
-                      </div>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-/** Earned badges only, for someone else's profile. */
-export function EarnedBadges({ list }: { list: EarnedAchievement[] }) {
-  useScrollToHash(list.length > 0);
-  if (!list.length) return null;
-  return (
-    <section id="achievements" className="card p-6">
-      <div className="flex items-baseline justify-between"><h2 className="text-lg font-semibold">Achievements</h2><span className="text-[13px] text-ink-2">{list.length} earned</span></div>
+      {!list.length && <p className="mt-3 text-[13px] text-ink-2">Nothing yet. Solve your first problem to earn one.</p>}
       <ul className="stagger mt-4 flex flex-wrap gap-4">
         {list.map((a) => (
           <li key={a.id} className="group flex w-24 flex-col items-center text-center" title={`${a.name}: ${a.description} (${formatDate(a.earnedAt)})`}>
@@ -162,7 +162,7 @@ export function AchievementCelebration() {
             </ul>
           )}
           <div className="mt-6 flex gap-2">
-            <Link to={`/u/${me.username}#achievements`} onClick={close} className="btn-secondary flex-1">See all</Link>
+            <Link to="/achievements" onClick={close} className="btn-secondary flex-1">See all</Link>
             <button className="btn-primary flex-1" onClick={close} autoFocus>Nice!</button>
           </div>
         </div>

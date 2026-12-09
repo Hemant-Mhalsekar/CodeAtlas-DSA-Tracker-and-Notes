@@ -2,7 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { clsx } from "clsx";
 import {
-  Award, CalendarPlus, CornerDownLeft, Download, FileText, History, Moon, Plus, Search, Sparkles, Sun, Timer, UserRound, type LucideIcon,
+  CalendarPlus, CornerDownLeft, Download, FileText, History, Moon, Plus, Search, Sparkles, Sun, Timer, UserRound, type LucideIcon,
 } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
@@ -125,7 +125,6 @@ function Palette({ onClose, onAddProblem }: { onClose: () => void; onAddProblem:
       ...NAV.flatMap((g) => g.items.filter((n) => !n.soon).map((n) => ({ id: `p-${n.to}`, group: "Pages" as const, label: n.label, hint: g.group, icon: n.icon, run: () => go(n.to) }))),
       ...(me ? [
         { id: "p-profile", group: "Pages" as const, label: "Your profile", icon: UserRound, run: () => go(`/u/${me.username}`) },
-        { id: "p-ach", group: "Pages" as const, label: "Achievements", icon: Award, keywords: "badges", run: () => go(`/u/${me.username}#achievements`) },
       ] : []),
       { id: "p-settings", group: "Pages", label: "Settings", icon: FileText, keywords: "account theme export stats card", run: () => go("/settings") },
     ];

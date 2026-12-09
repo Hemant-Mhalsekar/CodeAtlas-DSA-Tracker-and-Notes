@@ -25,10 +25,11 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex h-full flex-col px-4 py-5">
       <Link to="/dashboard" className="px-2" onClick={onNavigate}><Logo /></Link>
-      <nav className="mt-6 flex-1 space-y-5 overflow-y-auto" aria-label="Main">
+      {/* Fades at the bottom edge so it's clear the list scrolls on short screens. */}
+      <nav className="mt-5 flex-1 space-y-4 overflow-y-auto pb-2 [mask-image:linear-gradient(to_bottom,black_calc(100%-24px),transparent)]" aria-label="Main">
         {NAV.map((g) => (
           <div key={g.group}>
-            <p className="px-3 pb-1.5 text-[11px] font-medium uppercase tracking-wider text-muted">{g.group}</p>
+            <p className="px-3 pb-1 text-[11px] font-medium uppercase tracking-wider text-muted">{g.group}</p>
             <ul className="space-y-0.5">
               {g.items.map((item) => (
                 <li key={item.to}>
@@ -43,7 +44,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                       to={item.to}
                       onClick={onNavigate}
                       className={({ isActive }) => clsx(
-                        "flex items-center gap-3 rounded-xl px-3 py-2 font-medium transition-colors",
+                        "flex items-center gap-3 rounded-xl px-3 py-[7px] font-medium transition-colors",
                         isActive ? "bg-primary-container text-primary" : "text-ink-2 hover:bg-canvas hover:text-ink",
                       )}
                     >
@@ -119,7 +120,7 @@ function UserMenu() {
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
           <div role="menu" className="card absolute right-0 z-20 mt-2 w-52 origin-top-right animate-scale-in p-1.5">
             <Link role="menuitem" to={`/u/${user.username}`} onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 hover:bg-canvas"><UserRound className="size-4" /> Your profile</Link>
-            <Link role="menuitem" to={`/u/${user.username}#achievements`} onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 hover:bg-canvas"><Award className="size-4" /> Achievements</Link>
+            <Link role="menuitem" to="/achievements" onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 hover:bg-canvas"><Award className="size-4" /> Achievements</Link>
             <Link role="menuitem" to="/settings" onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 hover:bg-canvas"><Settings className="size-4" /> Settings</Link>
             <button role="menuitem" onClick={logout} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-hard hover:bg-hard-soft"><LogOut className="size-4" /> Log out</button>
           </div>

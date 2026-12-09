@@ -198,6 +198,7 @@ extensionRouter.get("/problem/:slug", async (req, res) => {
   res.json({
     entry: {
       id: row.id, solvedAt: row.solvedAt, status: row.status, notes: row.notes, approach: row.note.approach ?? null,
+      code: row.note.code ?? null, codeLanguage: row.note.codeLanguage ?? null,
       patterns: row.patterns, favorite: row.favorite, nextReviewAt: row.nextReviewAt, lastReviewedAt: row.lastReviewedAt, reviewCount: row.reviewCount,
     },
   });

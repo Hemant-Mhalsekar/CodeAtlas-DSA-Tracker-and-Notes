@@ -1,6 +1,6 @@
 // The app's sections, used by the sidebar and the command palette.
 import {
-  BookOpen, Building2, CalendarDays, Compass, FileBarChart, History, Layers, LayoutDashboard, ListChecks, Map, Medal, Mic, Swords, Timer, Trophy, Users,
+  Award, BookOpen, Building2, CalendarDays, Compass, FileBarChart, History, Layers, LayoutDashboard, ListChecks, Map, Medal, Mic, Swords, Timer, Trophy, Users,
   type LucideIcon,
 } from "lucide-react";
 
@@ -28,6 +28,7 @@ export const NAV: { group: string; items: NavItem[] }[] = [
     { to: "/friends", label: "Friends", icon: Users, badge: "friends" },
     { to: "/challenges", label: "Challenges", icon: Swords, badge: "challenges" },
     { to: "/leaderboard", label: "Leaderboard", icon: Trophy },
+    { to: "/achievements", label: "Achievements", icon: Award },
     { to: "/contests", label: "Contests", icon: Medal },
   ] },
 ];

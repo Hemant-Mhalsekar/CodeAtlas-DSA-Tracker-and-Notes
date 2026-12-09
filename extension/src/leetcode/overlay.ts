@@ -2,6 +2,7 @@
 // (the same card pops up by itself after an Accepted submission). Rendered in a closed shadow root
 // so LeetCode's styles and scripts can't reach in, and our styles can't leak out.
 import { renderMarkdown } from "../markdown";
+import { HIGHLIGHT_CSS, highlight } from "../highlight";
 import { SITE_URL, STATUS_LABEL, esc, shortDate, type CodeSaved, type NoteUpdate, type ProblemEntry, type ProblemStatus } from "../shared";
 
 const STATUSES: ProblemStatus[] = ["SOLVED", "NEED_REVISION", "HARD_CONCEPT"];
@@ -39,7 +40,7 @@ const CSS = `
 .pill .sub { color: #5d5e67; font-weight: 500; }
 .pill .dot { width: 7px; height: 7px; border-radius: 99px; background: #008a3b; }
 .pill .dot.rev { background: #d9480f; }
-.card { position: fixed; right: 20px; bottom: 20px; z-index: 2147483647; width: 360px; max-height: calc(100vh - 40px); display: flex; flex-direction: column;
+.card { position: fixed; right: 20px; bottom: 20px; z-index: 2147483647; width: 380px; max-height: calc(100vh - 40px); display: flex; flex-direction: column;
   background: #fff; border: 1px solid #ececf1; border-radius: 16px; box-shadow: 0 12px 32px rgba(23,23,29,.18); overflow: hidden; animation: in .18s ease-out; }
 @keyframes in { from { transform: translateY(8px); opacity: 0 } to { transform: none; opacity: 1 } }
 @media (prefers-reduced-motion: reduce) { .pill, .card { animation: none; transition: none; } }
@@ -50,7 +51,7 @@ const CSS = `
 .title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .x { border: 0; background: transparent; cursor: pointer; color: #5d5e67; font-size: 18px; line-height: 1; padding: 4px; border-radius: 6px; }
 .x:hover { background: rgba(0,0,0,.06); }
-.body { padding: 12px 14px 14px; overflow: auto; }
+.body { padding: 12px 14px 14px; overflow: auto; scrollbar-width: thin; }
 .meta { display: flex; flex-wrap: wrap; gap: 4px 10px; color: #5d5e67; font-size: 11.5px; margin-bottom: 10px; }
 .meta b { color: #17171d; font-weight: 600; }
 .label { font-size: 11px; font-weight: 600; color: #5d5e67; text-transform: uppercase; letter-spacing: .04em; margin: 0 0 6px; }
@@ -86,6 +87,12 @@ textarea:focus { border-color: #6440d6; box-shadow: 0 0 0 3px rgba(100,64,214,.1
 :host(.dark) .code-note.info { color: #33343b; background: #f7f7fa; border-color: #ececf1; }
 :host(.dark) .code-note.info { color: #aeaebb; background: #1f1f27; border-color: #2a2a34; }
 .linkbtn { color: #b9a3ff; }
+.solution { margin-bottom: 12px; }
+.solution summary { cursor: pointer; list-style: none; user-select: none; }
+.solution summary::-webkit-details-marker { display: none; }
+.solution summary::before { content: "▸ "; }
+.solution[open] summary::before { content: "▾ "; }
+.solution .hl { max-height: 260px; margin-top: 4px; }
 .row { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; gap: 8px; }
 .hint { color: #85858f; font-size: 11.5px; margin-top: 6px; }
 a.link { color: #6440d6; font-weight: 600; text-decoration: none; font-size: 12px; }
@@ -101,7 +108,7 @@ a.link:hover { text-decoration: underline; }
 :host(.dark) .pill { background: #18181e; border-color: #3a3150; box-shadow: 0 4px 14px rgba(0,0,0,.5); }
 :host(.dark) .pill .sub, :host(.dark) .meta, :host(.dark) .label, :host(.dark) .x, :host(.dark) .msg, :host(.dark) .tabs button, :host(.dark) .seg button, :host(.dark) .chip { color: #aeaebb; }
 :host(.dark) .meta b { color: #ececf1; }
-:host(.dark) .card { background: #18181e; border-color: #2a2a34; box-shadow: 0 12px 32px rgba(0,0,0,.55); }
+:host(.dark) .card { color-scheme: dark; background: #18181e; border-color: #2a2a34; box-shadow: 0 12px 32px rgba(0,0,0,.55); }
 :host(.dark) .head { background: #262044; }
 :host(.dark) .kicker, :host(.dark) a.link, :host(.dark) .msg a, :host(.dark) .md-box a { color: #b9a3ff; }
 :host(.dark) .x:hover { background: rgba(255,255,255,.08); }
@@ -114,6 +121,7 @@ a.link:hover { text-decoration: underline; }
 :host(.dark) textarea:focus { border-color: #8467f2; box-shadow: 0 0 0 3px rgba(132,103,242,.25); }
 :host(.dark) .md-box { background: #0f0f14; border-color: #2a2a34; color: #ececf1; }
 :host(.dark) .md-box code { background: #2a2a34; }
+.md-box pre.hl code, :host(.dark) .md-box pre.hl code { background: none; padding: 0; }
 :host(.dark) .primary { background: #7c5cf0; } :host(.dark) .primary:hover { background: #8b6cf6; }
 :host(.dark) .hint { color: #81818f; }
 :host(.dark) .err { color: #ff6b6b; }
@@ -148,7 +156,7 @@ export class Overlay {
     this.host.id = "codeatlas-overlay";
     // Closed, so LeetCode's page scripts can't reach into the note box.
     this.root = this.host.attachShadow({ mode: __OPEN_SHADOW__ ? "open" : "closed" });
-    this.root.innerHTML = `<style>${CSS}</style><div class="wrap"></div>`;
+    this.root.innerHTML = `<style>${CSS}${HIGHLIGHT_CSS}</style><div class="wrap"></div>`;
     this.wrap = this.root.querySelector(".wrap")!;
     document.documentElement.appendChild(this.host);
     this.syncTheme();
@@ -231,6 +239,7 @@ export class Overlay {
             ? `Your note already has different code. <button class="linkbtn" data-replace-code>Replace it with this solution</button>`
             : `✓ Your ${opts.code.code.language ? esc(opts.code.code.language) + " " : ""}solution is saved in the note.`
         }</div>` : ""}
+        ${entry.code?.trim() ? `<details class="solution"><summary class="label">Your solution${entry.codeLanguage ? ` · ${esc(entry.codeLanguage)}` : ""}</summary><pre class="hl"><code>${highlight(entry.code, entry.codeLanguage)}</code></pre></details>` : ""}
         ${entry.approach ? `<p class="label">Your approach</p><div class="md-box approach">${renderMarkdown(entry.approach)}</div>` : ""}
         <p class="label">How did it go?</p>
         <div class="seg" role="radiogroup" aria-label="Status">
