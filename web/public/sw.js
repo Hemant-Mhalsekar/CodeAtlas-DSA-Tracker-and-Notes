@@ -1,6 +1,6 @@
 // CodeAtlas service worker: offline support for the app, push notifications, and opening the app
 // when a notification is clicked.
-const VERSION = "v1";
+const VERSION = "v2"; // v2: the installable web app (/app) was retired
 const STATIC = `ca-static-${VERSION}`; // hashed build files: never change once published
 const PAGES = `ca-pages-${VERSION}`; // the app's HTML (one page for every route)
 const API = `ca-api-${VERSION}`; // last-seen copies of the data the phone app reads
@@ -11,7 +11,7 @@ const OFFLINE_API = [/^\/api\/me$/, /^\/api\/auth\/me$/, /^\/api\/stats\/dashboa
 self.addEventListener("install", (event) => {
   self.skipWaiting();
   event.waitUntil(Promise.all([
-    caches.open(PAGES).then((c) => c.addAll(["/", "/theme-init.js", "/favicon.svg", "/manifest.webmanifest"])),
+    caches.open(PAGES).then((c) => c.addAll(["/", "/theme-init.js", "/favicon.svg"])),
     precacheBuild(),
   ]).catch(() => undefined));
 });
@@ -80,7 +80,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(cacheFirst(req));
   } else if (url.pathname.startsWith("/api/")) {
     if (OFFLINE_API.some((re) => re.test(url.pathname))) event.respondWith(networkFirst(req, API));
-  } else if (/^\/(icons\/|favicon\.svg|theme-init\.js|manifest\.webmanifest)/.test(url.pathname)) {
+  } else if (/^\/(icons\/|favicon\.svg|theme-init\.js)/.test(url.pathname)) {
     event.respondWith(networkFirst(req, PAGES));
   }
 });
