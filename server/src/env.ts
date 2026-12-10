@@ -27,7 +27,7 @@ const schema = z.object({
   NVIDIA_API_KEY: z.string().trim().optional().default(""),
   AI_BASE_URL: baseUrl("https://integrate.api.nvidia.com/v1"),
   // Comma-separated: the first model that answers is used (catalogs retire models now and then).
-  AI_MODEL: z.string().trim().default("meta/llama-3.3-70b-instruct,meta/llama-3.1-70b-instruct,nvidia/llama-3.3-nemotron-super-49b-v1.5"),
+  AI_MODEL: z.string().trim().default("z-ai/glm-5.3-flash,nvidia/nemotron-3.5-lightning-30b-a3b,minimaxai/minimax-m3.1-flash,mistralai/mistral-large-4-1t-a52b"),
   AI_DAILY_LIMIT: z.coerce.number().int().min(1).max(500).default(20),
 });
 

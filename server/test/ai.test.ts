@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import { app, installFakeLeetCode, resetDb, signedInAgent } from "./helpers.js";
+import { env } from "../src/env.js";
 import { httpClient, lastFailure, setAiClient, type ChatMessage } from "../src/services/ai.js";
 
 let calls: ChatMessage[][] = [];
@@ -111,6 +112,12 @@ describe("AI chat client", () => {
     expect(seen.length).toBe(2);
   });
 
+  it("treats thinking that never finished as no answer", async () => {
+    let n = 0;
+    vi.stubGlobal("fetch", async () => Response.json({ choices: [{ message: { content: n++ === 0 ? "<think>still going" : "done" } }] }));
+    expect((await httpClient.complete(msgs, { maxTokens: 10, temperature: 0 })).text).toBe("done");
+  });
+
   it("explains a rejected key and lists every model's failure", async () => {
     vi.stubGlobal("fetch", async () => new Response("Unauthorized", { status: 401 }));
     await expect(httpClient.complete(msgs, { maxTokens: 10, temperature: 0 })).rejects.toMatchObject({ code: "ai_key_rejected" });
@@ -118,7 +125,7 @@ describe("AI chat client", () => {
 
     vi.stubGlobal("fetch", async () => new Response("down", { status: 500 }));
     await expect(httpClient.complete(msgs, { maxTokens: 10, temperature: 0 })).rejects.toMatchObject({ code: "ai_unavailable" });
-    expect(lastFailure?.reasons.length).toBe(3);
+    expect(lastFailure?.reasons.length).toBe(env.AI_MODEL.split(",").length);
     expect(lastFailure?.reasons.every((r) => r.includes("500"))).toBe(true);
   });
 });

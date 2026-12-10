@@ -54,14 +54,15 @@ export const httpClient: AiClient = {
           continue;
         }
         const body = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-        const text = body.choices?.[0]?.message?.content?.trim() ?? "";
+        // Some reasoning models put their thinking in <think> tags; keep only the answer. Thinking
+        // that ran out of tokens before </think> means there's no answer at all.
+        const text = (body.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "").replace(/<think>[\s\S]*$/, "").trim();
         if (!text) {
           reasons.push(`${model}: empty answer`);
           continue;
         }
         lastFailure = null;
-        // Some reasoning models put their thinking in <think> tags; keep only the answer.
-        return { text: text.replace(/<think>[\s\S]*?<\/think>/g, "").trim(), model };
+        return { text, model };
       } catch (e) {
         if (e instanceof HttpError) throw e;
         reasons.push(`${model}: ${e instanceof Error ? `${e.name} ${e.message}` : String(e)}`);
