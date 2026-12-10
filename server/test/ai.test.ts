@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import { app, installFakeLeetCode, resetDb, signedInAgent } from "./helpers.js";
 import { env } from "../src/env.js";
-import { httpClient, lastFailure, setAiClient, type ChatMessage } from "../src/services/ai.js";
+import { httpClient, lastFailure, resetAiClientState, setAiClient, timing, type ChatMessage } from "../src/services/ai.js";
 
 let calls: ChatMessage[][] = [];
 
@@ -96,7 +96,8 @@ describe("AI helpers", () => {
 });
 
 describe("AI chat client", () => {
-  const msgs: ChatMessage[] = [{ role: "user", content: "hi" }];
+  const msgs: ChatMessage[] = [{ role: "system", content: "coach" }, { role: "user", content: "hi" }];
+  beforeEach(() => resetAiClientState());
   afterEach(() => vi.unstubAllGlobals());
 
   it("skips models that fail and records why", async () => {
@@ -127,5 +128,32 @@ describe("AI chat client", () => {
     await expect(httpClient.complete(msgs, { maxTokens: 10, temperature: 0 })).rejects.toMatchObject({ code: "ai_unavailable" });
     expect(lastFailure?.reasons.length).toBe(env.AI_MODEL.split(",").length);
     expect(lastFailure?.reasons.every((r) => r.includes("500"))).toBe(true);
+  });
+
+  it("asks again without thinking options a model rejects, then prefers the model that answered", async () => {
+    const seen: string[] = [];
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body));
+      seen.push(`${body.model}${body.chat_template_kwargs ? "+opts" : ""}`);
+      if (body.model === env.AI_MODEL.split(",")[0]) return new Response("slow", { status: 504 });
+      if (body.chat_template_kwargs) return new Response("unknown field", { status: 400 });
+      expect(body.messages[0].content).toContain("/no_think");
+      return Response.json({ choices: [{ message: { content: "ok" } }] });
+    });
+    const second = env.AI_MODEL.split(",")[1];
+    expect((await httpClient.complete(msgs, { maxTokens: 10, temperature: 0 })).model).toBe(second);
+    seen.length = 0;
+    await httpClient.complete(msgs, { maxTokens: 10, temperature: 0 });
+    expect(seen).toEqual([`${second}+opts`, second]);
+  });
+
+  it("gives up within the time budget and calls it busy", async () => {
+    const saved = { ...timing };
+    Object.assign(timing, { perModelMs: 50, totalMs: 3_100 });
+    vi.stubGlobal("fetch", (_url: string, init: RequestInit) => new Promise((_, reject) => {
+      init.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+    }));
+    await expect(httpClient.complete(msgs, { maxTokens: 10, temperature: 0 })).rejects.toMatchObject({ code: "ai_busy" });
+    Object.assign(timing, saved);
   });
 });

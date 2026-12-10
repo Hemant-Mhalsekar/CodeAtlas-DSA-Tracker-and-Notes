@@ -20,6 +20,15 @@ const models = () => env.AI_MODEL.split(",").map((m) => m.trim()).filter(Boolean
 
 /** Why the last AI call failed (model + HTTP status + a short reason), shown on /api/ai/status. No secrets. */
 export let lastFailure: { at: string; reasons: string[] } | null = null;
+/** Which model answered last and how long it took, also on /api/ai/status. */
+export let lastSuccess: { at: string; model: string; ms: number } | null = null;
+/** The model that answered last is tried first next time, so one slow model doesn't slow every request. */
+let preferred: string | null = null;
+
+/** Time allowed for one model, and for the whole request across models. */
+export const timing = { perModelMs: 25_000, totalMs: 55_000 };
+/** Room for reasoning models to think before they answer; their thinking is thrown away. */
+const THINKING_ROOM = 1500;
 
 const short = async (res: Response) => {
   const text = (await res.text().catch(() => "")).replace(/\s+/g, " ").trim();
@@ -29,19 +38,46 @@ const short = async (res: Response) => {
 /** The key as pasted into Render, minus stray quotes or a "Bearer " prefix. */
 const apiKey = () => env.NVIDIA_API_KEY.trim().replace(/^["']|["']$/g, "").replace(/^Bearer\s+/i, "").trim();
 
+/** Models in the order to try: the last one that worked first, then the configured order. */
+const order = () => {
+  const list = models();
+  return preferred && list.includes(preferred) ? [preferred, ...list.filter((m) => m !== preferred)] : list;
+};
+
+type ChatBody = { choices?: { finish_reason?: string; message?: { content?: string | null } }[] };
+
+/** Strips <think>…</think>; thinking that never finished means there's no answer. */
+const answerOf = (body: ChatBody) =>
+  (body.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "").replace(/<think>[\s\S]*$/, "").trim();
+
 /** Calls the chat API, trying each configured model until one answers. */
 export const httpClient: AiClient = {
   async complete(messages, { maxTokens, temperature }) {
     const reasons: string[] = [];
-    for (const model of models()) {
+    const started = Date.now();
+    // Ask models not to think out loud ("/no_think" for Nemotron, chat_template_kwargs for others).
+    const quiet: ChatMessage[] = messages.map((m, i) => (i === 0 && m.role === "system" ? { ...m, content: `${m.content}\n/no_think` } : m));
+    for (const model of order()) {
+      const left = timing.totalMs - (Date.now() - started);
+      if (left < 3_000) {
+        reasons.push(`${model}: skipped, out of time`);
+        continue;
+      }
       try {
-        const res = await fetch(`${env.AI_BASE_URL.replace(/\/+$/, "")}/chat/completions`, {
-          method: "POST",
-          headers: { Authorization: `Bearer ${apiKey()}`, "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify({ model, messages, max_tokens: maxTokens, temperature, top_p: 0.9, stream: false }),
-          signal: AbortSignal.timeout(45_000),
-        });
-        if (res.status === 429) throw new HttpError(503, "The AI is busy right now. Try again in a minute.", "ai_busy");
+        const call = (extra: Record<string, unknown>) =>
+          fetch(`${env.AI_BASE_URL.replace(/\/+$/, "")}/chat/completions`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${apiKey()}`, "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify({ model, messages: quiet, max_tokens: maxTokens + THINKING_ROOM, temperature, top_p: 0.9, stream: false, ...extra }),
+            signal: AbortSignal.timeout(Math.min(timing.perModelMs, left)),
+          });
+        let res = await call({ chat_template_kwargs: { enable_thinking: false, thinking: false } });
+        // A model that doesn't accept those options: ask again plainly.
+        if (res.status === 400 || res.status === 422) res = await call({});
+        if (res.status === 429) {
+          reasons.push(`${model}: 429 busy`);
+          continue;
+        }
         if (res.status === 401 || res.status === 403) {
           reasons.push(`${model}: ${res.status} ${await short(res)}`);
           lastFailure = { at: new Date().toISOString(), reasons };
@@ -53,15 +89,15 @@ export const httpClient: AiClient = {
           reasons.push(`${model}: ${res.status} ${await short(res)}`);
           continue;
         }
-        const body = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-        // Some reasoning models put their thinking in <think> tags; keep only the answer. Thinking
-        // that ran out of tokens before </think> means there's no answer at all.
-        const text = (body.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "").replace(/<think>[\s\S]*$/, "").trim();
+        const body = (await res.json()) as ChatBody;
+        const text = answerOf(body);
         if (!text) {
-          reasons.push(`${model}: empty answer`);
+          reasons.push(`${model}: empty answer${body.choices?.[0]?.finish_reason === "length" ? " (ran out of tokens while thinking)" : ""}`);
           continue;
         }
+        preferred = model;
         lastFailure = null;
+        lastSuccess = { at: new Date().toISOString(), model, ms: Date.now() - started };
         return { text, model };
       } catch (e) {
         if (e instanceof HttpError) throw e;
@@ -70,9 +106,19 @@ export const httpClient: AiClient = {
     }
     lastFailure = { at: new Date().toISOString(), reasons };
     console.error("AI request failed:", reasons);
-    throw new HttpError(503, "The AI couldn't answer right now. Try again in a minute.", "ai_unavailable");
+    const busy = reasons.every((r) => r.includes("429") || r.includes("Timeout") || r.includes("out of time"));
+    throw busy
+      ? new HttpError(503, "The AI is busy right now. Try again in a minute.", "ai_busy")
+      : new HttpError(503, "The AI couldn't answer right now. Try again in a minute.", "ai_unavailable");
   },
 };
+
+/** Tests start each case fresh. */
+export function resetAiClientState() {
+  preferred = null;
+  lastFailure = null;
+  lastSuccess = null;
+}
 
 let client: AiClient = httpClient;
 /** Tests swap in a fake. */
@@ -89,7 +135,7 @@ export const hashOf = (value: unknown) => createHash("sha256").update(JSON.strin
 export async function usage(userId: string) {
   const row = await db.query.aiUsage.findFirst({ where: and(eq(aiUsage.userId, userId), eq(aiUsage.day, today())) });
   const used = row?.count ?? 0;
-  return { enabled: enabled(), limit: env.AI_DAILY_LIMIT, used, remaining: Math.max(0, env.AI_DAILY_LIMIT - used), lastFailure };
+  return { enabled: enabled(), limit: env.AI_DAILY_LIMIT, used, remaining: Math.max(0, env.AI_DAILY_LIMIT - used), lastFailure, lastSuccess };
 }
 
 const SYSTEM = [
