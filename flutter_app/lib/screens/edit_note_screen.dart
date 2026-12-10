@@ -1,9 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../state.dart';
 import '../util.dart';
-import '../widgets.dart';
 
 /// Edit a problem's notes, status, patterns and mistakes. Pops with the saved problem.
 class EditNoteScreen extends StatefulWidget {

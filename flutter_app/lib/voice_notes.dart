@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:audioplayers/audioplayers.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 
@@ -92,6 +92,7 @@ class _VoiceNotesState extends State<VoiceNotes> {
   }
 
   Future<void> _stopRecording({bool discard = false}) async {
+    final api = AppScope.read(context).api;
     _ticker?.cancel();
     final started = _startedAt;
     final path = await _recorder.stop();
@@ -105,7 +106,6 @@ class _VoiceNotesState extends State<VoiceNotes> {
       _toast('That was too short. Tap the mic, talk, then tap stop.');
       return;
     }
-    final api = AppScope.read(context).api;
     setState(() => _uploading = true);
     try {
       final file = File(path);
