@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../ai_coach.dart';
 import '../api.dart';
 import '../state.dart';
 import '../ui.dart';
@@ -114,6 +115,26 @@ class _ReviseScreenState extends State<ReviseScreen> {
         ),
         const SizedBox(height: 22),
         Appear(index: i++, child: _quizzes(context)),
+        const SizedBox(height: 10),
+        Appear(
+          index: i++,
+          child: Surface(
+            onTap: () => showMistakeCoach(context),
+            padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+            child: Row(children: [
+              Icon(Icons.auto_awesome_rounded, color: c.accent, size: 22),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('Mistake coach', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 2),
+                  Text('AI looks at the mistakes you tagged', style: TextStyle(fontSize: 12, color: c.muted)),
+                ]),
+              ),
+              Icon(Icons.chevron_right_rounded, color: c.faint),
+            ]),
+          ),
+        ),
         if (_list('topics').isNotEmpty) ...[const SizedBox(height: 22), Appear(index: i++, child: _chips(context, 'By pattern', _list('topics')))],
         if (_list('mistakes').isNotEmpty) ...[const SizedBox(height: 22), Appear(index: i++, child: _chips(context, 'By mistake', _list('mistakes')))],
         const SizedBox(height: 22),

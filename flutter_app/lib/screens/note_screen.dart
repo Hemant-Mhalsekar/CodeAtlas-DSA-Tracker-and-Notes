@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../ai_coach.dart';
 import '../api.dart';
 import '../state.dart';
 import '../ui.dart';
@@ -105,6 +106,7 @@ class _NoteScreenState extends State<NoteScreen> {
                     tooltip: fav ? 'Remove from favourites' : 'Add to favourites',
                     onTap: _toggleFavourite,
                   ),
+                  CircleButton(icon: Icons.auto_awesome_rounded, color: c.accent, tooltip: 'AI coach', onTap: () => showAiCoach(context, widget.id)),
                   if (hasNote) CircleButton(icon: Icons.ios_share_rounded, tooltip: 'Share', onTap: () => shareNote(item)),
                   if (url != null) CircleButton(icon: Icons.open_in_new_rounded, tooltip: 'Open on LeetCode', onTap: () => openLink(url)),
                   AppButton(label: hasNote ? 'Edit' : 'Add notes', expand: false, height: 40, onTap: _edit),

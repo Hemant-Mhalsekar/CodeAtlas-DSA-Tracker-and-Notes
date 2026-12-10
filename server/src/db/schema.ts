@@ -291,3 +291,21 @@ export const voiceNotes = pgTable("voice_notes", {
   data: bytea("data").notNull(),
   createdAt: createdAt(),
 }, (t) => [index("voice_notes_problem_idx").on(t.userProblemId, t.createdAt), index("voice_notes_user_idx").on(t.userId)]);
+
+// AI helpers: how many requests each user made per day (for the daily cap), and saved answers
+// so asking the same thing again costs nothing.
+export const aiUsage = pgTable("ai_usage", {
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  day: text("day").notNull(),
+  count: integer("count").notNull().default(0),
+}, (t) => [primaryKey({ columns: [t.userId, t.day] })]);
+
+export const aiResponses = pgTable("ai_responses", {
+  id: id(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  key: text("key").notNull(),
+  content: text("content").notNull(),
+  model: text("model").notNull(),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("ai_responses_user_kind_key_idx").on(t.userId, t.kind, t.key)]);
