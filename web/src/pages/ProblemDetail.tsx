@@ -9,6 +9,7 @@ import { cleanTranscript, useVoice } from "../hooks/useVoice";
 import { api, errorMessage, type ProblemDetail, type ProblemStatus, type ShareMode, type StructuredNote } from "../lib/api";
 import { formatDate, intervalLabel, MISTAKE_PRESETS, problemLabel, relativeDay, statusLabel } from "../lib/format";
 import { Markdown } from "../lib/markdown";
+import { AiProblemCoach } from "../components/AiCoach";
 import { CodeEditor, guessedLabel } from "../lib/code";
 import { localDay } from "../lib/dates";
 
@@ -431,19 +432,11 @@ function VoiceNotesPanel({ id }: { id: string }) {
   );
 }
 
-/** Placeholder until AI note structuring ships. */
-function AiComingSoon({ open, onClose }: { open: boolean; onClose: () => void }) {
+/** Hints, "why this pattern" and a review of the notes, powered by the server's AI. */
+function AiCoachModal({ open, onClose, problemId }: { open: boolean; onClose: () => void; problemId: string }) {
   return (
-    <Modal open={open} onClose={onClose} title="AI Structure Notes" footer={<button className="btn-primary" onClick={onClose}>Got it</button>}>
-      <div className="flex gap-4">
-        <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-primary-container text-primary"><Sparkles className="size-5" /></span>
-        <div className="space-y-2 text-ink-2">
-          <p className="font-medium text-ink">Coming soon!</p>
-          <p>This will turn a rambling voice note or quick note into a clean Approach, Complexity, Insights and Pitfalls write-up in one click.</p>
-          <p>AI models are kinda expensive to run, so the developer is still working out how to offer this without burning a hole in his pocket. It'll be added in a future update.</p>
-          <p className="text-[13px]">Until then, the voice note button is free and works great.</p>
-        </div>
-      </div>
+    <Modal open={open} onClose={onClose} title="AI coach">
+      <AiProblemCoach problemId={problemId} />
     </Modal>
   );
 }
@@ -566,7 +559,7 @@ function Editor({ p }: { p: ProblemDetail }) {
                 <span className="btn h-9 cursor-not-allowed bg-canvas px-3 text-[13px] text-muted" title="Voice notes need Chrome or Edge"><MicOff className="size-4" /> Voice note</span>
               )}
               <button className="btn h-9 bg-primary-container px-3 text-[13px] text-on-primary-container hover:bg-surface-2" onClick={() => setAiOpen(true)}>
-                <Sparkles className="size-4" /> AI Structure Notes
+                <Sparkles className="size-4" /> AI coach
               </button>
               <span className="text-xs text-ink-2">
                 {voice.listening ? <>Listening… adding to <b className="font-medium text-ink">{targetNames[target]}</b>. Click another section to switch.</> : <>Speaks into the section you last clicked (<b className="font-medium text-ink">{targetNames[target]}</b>).</>}
@@ -641,7 +634,7 @@ function Editor({ p }: { p: ProblemDetail }) {
           <div className="space-y-6 lg:sticky lg:top-32"><RevisionPanel p={p} /><VoiceNotesPanel id={p.id} /><FriendNotesPanel id={p.id} /><LearnPanel p={p} /></div>
         </aside>
       </div>
-      <AiComingSoon open={aiOpen} onClose={() => setAiOpen(false)} />
+      <AiCoachModal open={aiOpen} onClose={() => setAiOpen(false)} problemId={p.id} />
     </>
   );
 }

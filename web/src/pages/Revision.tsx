@@ -2,6 +2,7 @@ import { clsx } from "clsx";
 import { CalendarClock, CheckCircle2, History, Play } from "lucide-react";
 import { Link } from "react-router";
 import { DifficultyBadge, EmptyState, Skeleton } from "../components/ui";
+import { MistakeCoach } from "../components/AiCoach";
 import { useRevisionQueue } from "../hooks/queries";
 import { problemLabel, relativeDay } from "../lib/format";
 
@@ -49,6 +50,7 @@ export function RevisionPage() {
           </section>
 
           <div className="space-y-6 lg:col-span-4">
+            <MistakeCoach />
             <section className="card p-6">
               <div className="flex items-center gap-3">
                 <span className="grid size-10 place-items-center rounded-xl bg-easy-soft text-easy"><History className="size-5" /></span>

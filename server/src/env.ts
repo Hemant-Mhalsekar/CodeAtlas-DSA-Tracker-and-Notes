@@ -23,6 +23,12 @@ const schema = z.object({
   VAPID_PUBLIC_KEY: z.string().trim().optional().default(""),
   VAPID_PRIVATE_KEY: z.string().trim().optional().default(""),
   VAPID_SUBJECT: z.string().trim().default("mailto:codeatlas@example.com"),
+  // AI helpers via any OpenAI-compatible API; NVIDIA's API catalog by default. No key = AI off.
+  NVIDIA_API_KEY: z.string().trim().optional().default(""),
+  AI_BASE_URL: baseUrl("https://integrate.api.nvidia.com/v1"),
+  // Comma-separated: the first model that answers is used (catalogs retire models now and then).
+  AI_MODEL: z.string().trim().default("meta/llama-3.3-70b-instruct,meta/llama-3.1-70b-instruct,nvidia/llama-3.3-nemotron-super-49b-v1.5"),
+  AI_DAILY_LIMIT: z.coerce.number().int().min(1).max(500).default(20),
 });
 
 const parsed = schema.safeParse(process.env);
@@ -34,5 +40,6 @@ if (!parsed.success) {
 export const env = parsed.data;
 export const googleEnabled = Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
 export const emailEnabled = Boolean(env.RESEND_API_KEY);
+export const aiEnabled = Boolean(env.NVIDIA_API_KEY);
 export const pushEnabled = Boolean(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY);
 export const isProd = env.NODE_ENV === "production";
