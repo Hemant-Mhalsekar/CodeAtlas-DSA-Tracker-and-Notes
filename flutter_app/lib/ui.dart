@@ -155,10 +155,8 @@ ThemeData buildAppTheme(Brightness brightness) {
     scaffoldBackgroundColor: c.bg,
     extensions: [c],
     splashFactory: InkSparkle.splashFactory,
-    pageTransitionsTheme: const PageTransitionsTheme(builders: {
-      TargetPlatform.android: FadeSlidePageTransitions(),
-      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-    }),
+    // Android-only app: one transition for every page.
+    pageTransitionsTheme: const PageTransitionsTheme(builders: {TargetPlatform.android: FadeSlidePageTransitions()}),
     textTheme: Typography.material2021().black.apply(fontFamily: 'Inter', bodyColor: c.ink, displayColor: c.ink),
     appBarTheme: AppBarTheme(
       backgroundColor: c.bg,
