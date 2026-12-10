@@ -38,6 +38,7 @@ class _AiSheetState extends State<_AiSheet> {
   String? _answer;
   String? _error;
   bool _cached = false;
+  bool _shared = false;
   int? _remaining;
   int? _limit;
 
@@ -57,6 +58,7 @@ class _AiSheetState extends State<_AiSheet> {
       setState(() {
         _answer = r['content'] as String?;
         _cached = r['cached'] == true;
+        _shared = r['shared'] == true;
         _remaining = (r['remaining'] as num?)?.toInt();
         _limit = (r['limit'] as num?)?.toInt();
       });
@@ -138,7 +140,7 @@ class _AiSheetState extends State<_AiSheet> {
                           Row(children: [
                             Expanded(
                               child: Text(
-                                _cached ? 'Saved answer · free' : '${_remaining ?? '?'} of ${_limit ?? '?'} AI requests left today',
+                                _cached ? (_shared ? 'Shared answer · free' : 'Saved answer · free') : '${_remaining ?? '?'} of ${_limit ?? '?'} AI requests left today',
                                 style: TextStyle(fontSize: 12, color: c.muted),
                               ),
                             ),

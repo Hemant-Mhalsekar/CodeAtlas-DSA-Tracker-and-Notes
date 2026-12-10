@@ -24,7 +24,11 @@ aiRouter.post("/problems/:id/hint", async (req, res) => {
   denyDemo(user, "AI helpers");
   const { level, refresh: again } = refresh.extend({ level: z.union([z.literal(1), z.literal(2), z.literal(3)]) }).parse(req.body);
   const p = await loadOwned(user.id, String(req.params.id));
-  res.json(await ask(user.id, "hint", `${p.id}:${level}`, hintPrompt(p, level), { refresh: again, maxTokens: level === 3 ? 600 : 300 }));
+  res.json(await ask(user.id, "hint", `${p.id}:${level}`, hintPrompt(p, level), {
+    refresh: again,
+    maxTokens: level === 3 ? 600 : 300,
+    sharedKey: `${p.problem.id}:${level}`,
+  }));
 });
 
 aiRouter.post("/problems/:id/pattern", async (req, res) => {
@@ -32,7 +36,7 @@ aiRouter.post("/problems/:id/pattern", async (req, res) => {
   denyDemo(user, "AI helpers");
   const { refresh: again } = refresh.parse(req.body ?? {});
   const p = await loadOwned(user.id, String(req.params.id));
-  res.json(await ask(user.id, "pattern", p.id, patternPrompt(p), { refresh: again }));
+  res.json(await ask(user.id, "pattern", p.id, patternPrompt(p), { refresh: again, sharedKey: p.problem.id }));
 });
 
 aiRouter.post("/problems/:id/review", async (req, res) => {

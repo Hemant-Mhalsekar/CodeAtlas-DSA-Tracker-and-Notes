@@ -6,7 +6,7 @@ import { api, errorMessage } from "../lib/api";
 import { Markdown } from "../lib/markdown";
 
 export interface AiStatus { enabled: boolean; limit: number; used: number; remaining: number }
-interface AiAnswer extends AiStatus { content: string; cached: boolean }
+interface AiAnswer extends AiStatus { content: string; cached: boolean; shared?: boolean }
 
 export function useAiStatus() {
   return useQuery({ queryKey: ["ai", "status"], queryFn: async () => (await api.get<AiStatus>("/ai/status")).data, staleTime: 60_000 });
@@ -29,7 +29,7 @@ function Answer({ ask, onAgain }: { ask: ReturnType<typeof useAsk>; onAgain: () 
     <div className="animate-rise space-y-3">
       <div className="rounded-2xl border border-line bg-canvas p-4 text-[14px] leading-relaxed"><Markdown text={ask.data.content} /></div>
       <div className="flex items-center justify-between text-xs text-muted">
-        <span>{ask.data.cached ? "Saved answer · free" : `${ask.data.remaining} of ${ask.data.limit} AI requests left today`}</span>
+        <span>{ask.data.cached ? (ask.data.shared ? "Shared answer (someone asked this already) · free" : "Saved answer · free") : `${ask.data.remaining} of ${ask.data.limit} AI requests left today`}</span>
         <button className="inline-flex items-center gap-1 font-semibold text-primary hover:underline disabled:opacity-50" disabled={ask.data.remaining === 0} onClick={onAgain}>
           <RefreshCw className="size-3.5" /> Ask again
         </button>

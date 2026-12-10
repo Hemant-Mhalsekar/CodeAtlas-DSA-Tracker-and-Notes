@@ -7,7 +7,7 @@
 import { createHash } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
-import { aiResponses, aiUsage } from "../db/schema.js";
+import { aiResponses, aiShared, aiUsage } from "../db/schema.js";
 import { aiEnabled, env } from "../env.js";
 import { HttpError } from "../lib/http.js";
 
@@ -81,11 +81,23 @@ const SYSTEM = [
  * Returns the saved answer for (kind, key) if there is one; otherwise asks the AI (counting
  * towards the daily allowance), saves and returns it.
  */
-export async function ask(userId: string, kind: string, key: string, prompt: string, opts: { refresh?: boolean; maxTokens?: number } = {}) {
+export async function ask(
+  userId: string,
+  kind: string,
+  key: string,
+  prompt: string,
+  opts: { refresh?: boolean; maxTokens?: number; sharedKey?: string } = {},
+) {
   if (!enabled()) throw new HttpError(503, "AI helpers aren't set up on this server yet.", "ai_disabled");
   if (!opts.refresh) {
     const saved = await db.query.aiResponses.findFirst({ where: and(eq(aiResponses.userId, userId), eq(aiResponses.kind, kind), eq(aiResponses.key, key)) });
-    if (saved) return { content: saved.content, cached: true, ...(await usage(userId)) };
+    if (saved) return { content: saved.content, cached: true, shared: false, ...(await usage(userId)) };
+    // Someone already asked this about the same problem: everyone gets that answer for free.
+    if (opts.sharedKey) {
+      const [shared] = await db.update(aiShared).set({ uses: sql`${aiShared.uses} + 1` })
+        .where(and(eq(aiShared.kind, kind), eq(aiShared.key, opts.sharedKey))).returning();
+      if (shared) return { content: shared.content, cached: true, shared: true, ...(await usage(userId)) };
+    }
   }
   const before = await usage(userId);
   if (before.remaining <= 0) {
@@ -99,7 +111,11 @@ export async function ask(userId: string, kind: string, key: string, prompt: str
     .onConflictDoUpdate({ target: [aiUsage.userId, aiUsage.day], set: { count: sql`${aiUsage.count} + 1` } });
   await db.insert(aiResponses).values({ userId, kind, key, content: text, model })
     .onConflictDoUpdate({ target: [aiResponses.userId, aiResponses.kind, aiResponses.key], set: { content: text, model, createdAt: new Date() } });
-  return { content: text, cached: false, ...(await usage(userId)) };
+  // The first answer for a problem becomes the shared one; "ask again" only changes your own copy.
+  if (opts.sharedKey) {
+    await db.insert(aiShared).values({ kind, key: opts.sharedKey, content: text, model }).onConflictDoNothing();
+  }
+  return { content: text, cached: false, shared: false, ...(await usage(userId)) };
 }
 
 // ---- Prompts ----
@@ -114,9 +130,10 @@ interface ProblemLike {
 
 const clip = (s: string | null | undefined, n: number) => (s ?? "").trim().slice(0, n);
 
-export function describeProblem(p: ProblemLike) {
+/** The problem in one line. Shared answers use only the problem's own tags, never the user's. */
+export function describeProblem(p: ProblemLike, { personal = false } = {}) {
   const name = p.problem.frontendId ? `LeetCode ${p.problem.frontendId}. ${p.problem.title}` : p.problem.title;
-  const tags = [...new Set([...p.problem.tags, ...p.patterns])].slice(0, 8);
+  const tags = [...new Set([...p.problem.tags, ...(personal ? p.patterns : [])])].slice(0, 8);
   return `${name} (${p.problem.difficulty.toLowerCase()}${tags.length ? `; tags: ${tags.join(", ")}` : ""}${p.problem.url ? `; ${p.problem.url}` : ""})`;
 }
 
@@ -145,7 +162,7 @@ export function reviewPrompt(p: ProblemLike) {
     n.code && `Code (${n.codeLanguage ?? "unknown language"}):\n${clip(n.code, 4000)}`,
     p.notes && `Quick notes:\n${clip(p.notes, 1500)}`,
   ].filter(Boolean).join("\n\n");
-  return `Problem: ${describeProblem(p)}\n\nReview the user's notes for this problem. Say whether the approach is correct and optimal, check the stated complexity, point out missing edge cases or unclear parts, and suggest one thing to add so the notes are more useful for revision. Be specific to their notes.\n\n<user_notes>\n${notes}\n</user_notes>`;
+  return `Problem: ${describeProblem(p, { personal: true })}\n\nReview the user's notes for this problem. Say whether the approach is correct and optimal, check the stated complexity, point out missing edge cases or unclear parts, and suggest one thing to add so the notes are more useful for revision. Be specific to their notes.\n\n<user_notes>\n${notes}\n</user_notes>`;
 }
 
 export function mistakesPrompt(counts: [string, number][], pitfalls: { title: string; text: string }[], total: number) {

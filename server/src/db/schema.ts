@@ -309,3 +309,14 @@ export const aiResponses = pgTable("ai_responses", {
   model: text("model").notNull(),
   createdAt: createdAt(),
 }, (t) => [uniqueIndex("ai_responses_user_kind_key_idx").on(t.userId, t.kind, t.key)]);
+
+// Hints and "why this pattern" depend only on the problem, not on who asks, so the first answer
+// for a problem is shared with everyone (the problem's catalog id is the key).
+export const aiShared = pgTable("ai_shared", {
+  kind: text("kind").notNull(),
+  key: text("key").notNull(),
+  content: text("content").notNull(),
+  model: text("model").notNull(),
+  uses: integer("uses").notNull().default(0),
+  createdAt: createdAt(),
+}, (t) => [primaryKey({ columns: [t.kind, t.key] })]);
