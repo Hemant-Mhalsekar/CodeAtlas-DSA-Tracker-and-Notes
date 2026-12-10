@@ -196,7 +196,7 @@ class _EditNoteScreenState extends State<EditNoteScreen> {
                       controller: _note['code'],
                       maxLines: 14,
                       minLines: 6,
-                      style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+                      style: const TextStyle(fontFamily: 'JetBrainsMono', fontSize: 13),
                       decoration: const InputDecoration(hintText: 'Paste code'),
                     ),
                   ],
