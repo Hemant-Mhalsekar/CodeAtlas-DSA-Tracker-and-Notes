@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import { app, installFakeLeetCode, resetDb, signedInAgent } from "./helpers.js";
-import { setAiClient, type ChatMessage } from "../src/services/ai.js";
+import { httpClient, lastFailure, setAiClient, type ChatMessage } from "../src/services/ai.js";
 
 let calls: ChatMessage[][] = [];
 
@@ -91,5 +91,34 @@ describe("AI helpers", () => {
     const third = await signedInAgent("ravi");
     const pc = (await third.post("/api/problems").send({ title: "Ring sum", difficulty: "EASY", source: "OTHER" }).expect(201)).body;
     expect((await third.post(`/api/ai/problems/${pc.id}/hint`).send({ level: 2 }).expect(200)).body).toMatchObject({ content: first.content, shared: true });
+  });
+});
+
+describe("AI chat client", () => {
+  const msgs: ChatMessage[] = [{ role: "user", content: "hi" }];
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("skips models that fail and records why", async () => {
+    const seen: string[] = [];
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      const { model } = JSON.parse(String(init.body));
+      seen.push(model);
+      if (seen.length === 1) return new Response("model not found", { status: 404 });
+      return Response.json({ choices: [{ message: { content: "<think>hmm</think> ok" } }] });
+    });
+    const out = await httpClient.complete(msgs, { maxTokens: 10, temperature: 0 });
+    expect(out.text).toBe("ok");
+    expect(seen.length).toBe(2);
+  });
+
+  it("explains a rejected key and lists every model's failure", async () => {
+    vi.stubGlobal("fetch", async () => new Response("Unauthorized", { status: 401 }));
+    await expect(httpClient.complete(msgs, { maxTokens: 10, temperature: 0 })).rejects.toMatchObject({ code: "ai_key_rejected" });
+    expect(lastFailure?.reasons[0]).toContain("401");
+
+    vi.stubGlobal("fetch", async () => new Response("down", { status: 500 }));
+    await expect(httpClient.complete(msgs, { maxTokens: 10, temperature: 0 })).rejects.toMatchObject({ code: "ai_unavailable" });
+    expect(lastFailure?.reasons.length).toBe(3);
+    expect(lastFailure?.reasons.every((r) => r.includes("500"))).toBe(true);
   });
 });

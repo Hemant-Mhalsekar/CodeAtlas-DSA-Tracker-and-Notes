@@ -18,35 +18,57 @@ export interface AiClient {
 
 const models = () => env.AI_MODEL.split(",").map((m) => m.trim()).filter(Boolean);
 
+/** Why the last AI call failed (model + HTTP status + a short reason), shown on /api/ai/status. No secrets. */
+export let lastFailure: { at: string; reasons: string[] } | null = null;
+
+const short = async (res: Response) => {
+  const text = (await res.text().catch(() => "")).replace(/\s+/g, " ").trim();
+  return text.slice(0, 160);
+};
+
+/** The key as pasted into Render, minus stray quotes or a "Bearer " prefix. */
+const apiKey = () => env.NVIDIA_API_KEY.trim().replace(/^["']|["']$/g, "").replace(/^Bearer\s+/i, "").trim();
+
 /** Calls the chat API, trying each configured model until one answers. */
-const httpClient: AiClient = {
+export const httpClient: AiClient = {
   async complete(messages, { maxTokens, temperature }) {
-    let lastError: unknown = null;
+    const reasons: string[] = [];
     for (const model of models()) {
       try {
-        const res = await fetch(`${env.AI_BASE_URL}/chat/completions`, {
+        const res = await fetch(`${env.AI_BASE_URL.replace(/\/+$/, "")}/chat/completions`, {
           method: "POST",
-          headers: { Authorization: `Bearer ${env.NVIDIA_API_KEY}`, "Content-Type": "application/json", Accept: "application/json" },
+          headers: { Authorization: `Bearer ${apiKey()}`, "Content-Type": "application/json", Accept: "application/json" },
           body: JSON.stringify({ model, messages, max_tokens: maxTokens, temperature, top_p: 0.9, stream: false }),
           signal: AbortSignal.timeout(45_000),
         });
-        if ([400, 404, 410, 422].includes(res.status)) {
-          lastError = new Error(`model ${model}: ${res.status}`);
-          continue; // model retired or unknown: try the next one
-        }
         if (res.status === 429) throw new HttpError(503, "The AI is busy right now. Try again in a minute.", "ai_busy");
-        if (!res.ok) throw new Error(`AI API ${res.status}`);
+        if (res.status === 401 || res.status === 403) {
+          reasons.push(`${model}: ${res.status} ${await short(res)}`);
+          lastFailure = { at: new Date().toISOString(), reasons };
+          console.error("AI key rejected:", reasons);
+          throw new HttpError(503, "The AI key on the server was rejected. Check NVIDIA_API_KEY on Render.", "ai_key_rejected");
+        }
+        if (!res.ok) {
+          // Unknown or retired model, or a server error: note it and try the next model.
+          reasons.push(`${model}: ${res.status} ${await short(res)}`);
+          continue;
+        }
         const body = (await res.json()) as { choices?: { message?: { content?: string } }[] };
         const text = body.choices?.[0]?.message?.content?.trim() ?? "";
-        if (!text) throw new Error("empty answer");
+        if (!text) {
+          reasons.push(`${model}: empty answer`);
+          continue;
+        }
+        lastFailure = null;
         // Some reasoning models put their thinking in <think> tags; keep only the answer.
         return { text: text.replace(/<think>[\s\S]*?<\/think>/g, "").trim(), model };
       } catch (e) {
         if (e instanceof HttpError) throw e;
-        lastError = e;
+        reasons.push(`${model}: ${e instanceof Error ? `${e.name} ${e.message}` : String(e)}`);
       }
     }
-    console.error("AI request failed:", lastError);
+    lastFailure = { at: new Date().toISOString(), reasons };
+    console.error("AI request failed:", reasons);
     throw new HttpError(503, "The AI couldn't answer right now. Try again in a minute.", "ai_unavailable");
   },
 };
@@ -66,7 +88,7 @@ export const hashOf = (value: unknown) => createHash("sha256").update(JSON.strin
 export async function usage(userId: string) {
   const row = await db.query.aiUsage.findFirst({ where: and(eq(aiUsage.userId, userId), eq(aiUsage.day, today())) });
   const used = row?.count ?? 0;
-  return { enabled: enabled(), limit: env.AI_DAILY_LIMIT, used, remaining: Math.max(0, env.AI_DAILY_LIMIT - used) };
+  return { enabled: enabled(), limit: env.AI_DAILY_LIMIT, used, remaining: Math.max(0, env.AI_DAILY_LIMIT - used), lastFailure };
 }
 
 const SYSTEM = [
