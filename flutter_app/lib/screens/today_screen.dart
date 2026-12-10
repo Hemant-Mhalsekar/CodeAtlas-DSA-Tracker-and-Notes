@@ -1,18 +1,20 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
-import '../state.dart';
-import '../util.dart';
 import '../home_widget_sync.dart';
 import '../reminders.dart';
+import '../state.dart';
+import '../ui.dart';
+import '../util.dart';
 import '../widgets.dart';
 import 'focus_screen.dart';
-import 'settings_screen.dart';
+import 'quick_add.dart';
+import 'session_screen.dart';
+import 'shell.dart';
 
-/// Today: countdown, quick stats, the LeetCode daily and the plan for the next seven days.
+/// Today: what to do next, three numbers, the week and the day's plan.
 class TodayScreen extends StatefulWidget {
-  const TodayScreen({super.key, required this.onRevise});
-  final VoidCallback onRevise;
+  const TodayScreen({super.key});
 
   @override
   State<TodayScreen> createState() => _TodayScreenState();
@@ -22,23 +24,14 @@ class _TodayScreenState extends State<TodayScreen> {
   Json? _dash;
   Json? _daily;
   List<Json> _plan = [];
-  bool _loading = true;
+  bool _loaded = false;
   bool _offline = false;
   String? _error;
-  late String _today;
-  late String _day;
-  final _newTask = TextEditingController();
-  bool _adding = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _today = today();
-    _day = _today;
-  }
-
-  /// Reloads when the app's data changed somewhere else (a solve was logged, a note edited).
+  late String _today = today();
+  late String _day = _today;
   int _seenVersion = -1;
+
+  /// Reloads when data changed elsewhere (a solve was logged, a note edited).
   void _reloadIfChanged(AppState app) {
     if (app.dataVersion == _seenVersion) return;
     _seenVersion = app.dataVersion;
@@ -47,354 +40,450 @@ class _TodayScreenState extends State<TodayScreen> {
     });
   }
 
-  @override
-  void dispose() {
-    _newTask.dispose();
-    super.dispose();
+  void _apply(Object? dash, Object? plan, Object? daily) {
+    if (dash is Map) _dash = Map<String, dynamic>.from(dash);
+    if (plan is Map && plan['items'] is List) _plan = (plan['items'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    if (daily is Map) _daily = daily['daily'] is Map ? Map<String, dynamic>.from(daily['daily'] as Map) : null;
   }
 
   Future<void> _load() async {
     final api = AppScope.read(context).api;
     _today = today();
-    final to = addDays(_today, 6);
+    final planQuery = {'from': _today, 'to': addDays(_today, 6)};
+    final dailyQuery = {'today': _today};
+    // Show what's saved on the phone straight away, then refresh.
+    if (!_loaded) {
+      final dash = api.peek('/stats/dashboard');
+      if (dash != null) {
+        setState(() {
+          _apply(dash, api.peek('/plan', query: planQuery), api.peek('/daily', query: dailyQuery));
+          _loaded = true;
+        });
+      }
+    }
     try {
       final results = await Future.wait([
         api.get('/stats/dashboard'),
-        api.get('/plan', query: {'from': _today, 'to': to}),
-        api.get('/daily', query: {'today': _today}).then<ApiResult<dynamic>?>((r) => r, onError: (_) => null),
+        api.get('/plan', query: planQuery),
+        api.get('/daily', query: dailyQuery).then<ApiResult<dynamic>?>((r) => r, onError: (_) => null),
       ]);
       if (!mounted) return;
       setState(() {
-        _dash = Map<String, dynamic>.from(results[0]!.data as Map);
-        _plan = ((results[1]!.data as Map)['items'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-        final daily = results[2]?.data;
-        _daily = daily is Map && daily['daily'] is Map ? Map<String, dynamic>.from(daily['daily'] as Map) : null;
-        _offline = results[0]!.fromCache || results[1]!.fromCache;
+        _apply(results[0]!.data, results[1]!.data, results[2]?.data);
+        _offline = results[0]!.fromCache;
         _error = null;
-        _loading = false;
+        _loaded = true;
       });
       _syncOutside();
     } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = e.message;
-        _loading = false;
-      });
+      if (mounted) setState(() => _error = _loaded ? null : e.message);
     }
   }
+
+  int get _dueCount => ((_dash?['revision'] as Map?)?['dueCount'] as num?)?.toInt() ?? 0;
+  int get _streak => ((_dash?['streaks'] as Map?)?['current'] as num?)?.toInt() ?? 0;
+  int get _solvedToday {
+    final week = ((_dash?['week'] as List?) ?? const []).whereType<Map>();
+    return (week.firstWhere((w) => w['date'] == _today, orElse: () => const {})['count'] as num?)?.toInt() ?? 0;
+  }
+
+  bool _isDone(Json p) => p['done'] == true || p['autoDone'] == true;
 
   /// Keeps the home-screen widget and the daily reminder's text in step with Today.
   void _syncOutside() {
     final todays = _plan.where((p) => p['date'] == _today).toList();
-    final done = todays.where((p) => p['done'] == true || p['autoDone'] == true).length;
-    final next = todays.where((p) => p['done'] != true && p['autoDone'] != true).map((p) => '${p['title']}').firstOrNull;
-    final streak = ((_dash?['streaks'] as Map?)?['current'] as num?)?.toInt() ?? 0;
-    updateHomeWidget(due: _dueCount, streak: streak, planDone: done, planTotal: todays.length, next: next);
+    final next = todays.where((p) => !_isDone(p)).map((p) => '${p['title']}').firstOrNull;
+    updateHomeWidget(due: _dueCount, streak: _streak, planDone: todays.where(_isDone).length, planTotal: todays.length, next: next);
     Reminders.instance.updateDueCount(AppScope.read(context).prefs, _dueCount);
   }
 
-  Future<void> _run(Future<void> Function() action) async {
+  /// Ticks a task at once and saves in the background; undoes it if saving fails.
+  Future<void> _toggle(Json item) async {
+    if (item['autoDone'] == true) return;
+    final api = AppScope.read(context).api;
+    final was = item['done'] == true;
+    setState(() => item['done'] = !was);
     try {
-      await action();
-      await _load();
+      await api.patch('/plan/${item['id']}', {'done': !was});
+      _syncOutside();
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      setState(() => item['done'] = was);
+      toast(context, e.message);
     }
   }
 
-  Future<void> _addTask() async {
-    final title = _newTask.text.trim();
-    if (title.isEmpty) return;
+  Future<void> _itemMenu(Json item) async {
     final api = AppScope.read(context).api;
-    setState(() => _adding = true);
-    await _run(() async {
-      await api.post('/plan', {'date': _day, 'kind': 'CUSTOM', 'title': title});
-      _newTask.clear();
-    });
-    if (mounted) setState(() => _adding = false);
+    final url = item['url'] as String?;
+    final hard = context.c.hard;
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      useSafeArea: true,
+      builder: (sheet) => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (url != null) ListTile(leading: const Icon(Icons.open_in_new_rounded), title: const Text('Open on LeetCode'), onTap: () => Navigator.pop(sheet, 'open')),
+          ListTile(leading: const Icon(Icons.redo_rounded), title: const Text('Move to tomorrow'), onTap: () => Navigator.pop(sheet, 'tomorrow')),
+          ListTile(leading: Icon(Icons.delete_outline_rounded, color: hard), title: Text('Remove', style: TextStyle(color: hard)), onTap: () => Navigator.pop(sheet, 'remove')),
+        ]),
+      ),
+    );
+    if (action == null || !mounted) return;
+    if (action == 'open') {
+      await openLink(url!);
+      return;
+    }
+    try {
+      if (action == 'tomorrow') await api.patch('/plan/${item['id']}', {'date': addDays(item['date'] as String, 1)});
+      if (action == 'remove') await api.delete('/plan/${item['id']}');
+      await _load();
+    } on ApiException catch (e) {
+      if (mounted) toast(context, e.message);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    _reloadIfChanged(AppScope.of(context));
     final app = AppScope.of(context);
-    final scheme = Theme.of(context).colorScheme;
+    _reloadIfChanged(app);
+    final c = context.c;
     final interview = app.user?['interview'] as Map?;
     final interviewIn = interview?['date'] is String ? daysBetween(_today, interview!['date'] as String) : null;
 
-    return SafeArea(
-      child: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-          children: [
-            ScreenTitle(
-              '${greeting()}, ${app.firstName}',
-              subtitle: longDate(DateTime.now()),
-              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                IconButton.filledTonal(
-                  tooltip: 'Focus timer',
-                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FocusScreen())),
-                  icon: const Icon(Icons.timer_outlined),
-                ),
-                IconButton(
-                  tooltip: 'Settings',
-                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen())),
-                  icon: Badge(isLabelVisible: app.update != null, smallSize: 8, child: const Icon(Icons.settings_outlined)),
-                ),
+    final children = <Widget>[
+      ScreenTitle('Hi, ${app.firstName}', subtitle: longDate(DateTime.now()), trailing: const AvatarButton()),
+      if (app.update != null) _updateBanner(context, app),
+      if (_offline) OfflineNote(pending: app.api.pendingReviews),
+    ];
+
+    if (!_loaded && _error == null) {
+      children.addAll(const [Skeleton(height: 170, radius: 22), SizedBox(height: 16), Skeleton(height: 76), SizedBox(height: 16), SkeletonList(count: 4, height: 54)]);
+    } else if (!_loaded) {
+      children.add(MessageView(icon: Icons.cloud_off_rounded, title: "Couldn't load today", body: _error, action: AppButton(label: 'Try again', expand: false, height: 44, onTap: _load)));
+    } else {
+      var i = 0;
+      children.addAll([
+        Appear(index: i++, child: _hero(context)),
+        const SizedBox(height: 16),
+        Appear(index: i++, child: _stats(context)),
+        if (interviewIn != null && interviewIn >= 0) ...[
+          const SizedBox(height: 12),
+          Appear(
+            index: i++,
+            child: Surface(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(children: [
+                Icon(Icons.flag_outlined, size: 18, color: c.accent),
+                const SizedBox(width: 10),
+                Expanded(child: Text('${interview!['title'] ?? 'Interview'}', style: const TextStyle(fontWeight: FontWeight.w600))),
+                Text(interviewIn == 0 ? 'Today' : '$interviewIn day${interviewIn == 1 ? '' : 's'}', style: TextStyle(fontWeight: FontWeight.w700, color: c.accent)),
               ]),
             ),
-            if (_offline) OfflineNote(pending: app.api.pendingReviews),
-            if (app.update != null) ...[
-              Panel(
-                color: scheme.primaryContainer,
-                padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
-                onTap: () => openLink(app.update!['downloadUrl'] as String),
-                child: Row(children: [
-                  Icon(Icons.system_update_rounded, color: scheme.primary),
-                  const SizedBox(width: 12),
-                  Expanded(child: Text('Version ${app.update!['version']} is out. Tap to download; it installs over this one.', style: const TextStyle(fontSize: 13))),
-                  Icon(Icons.chevron_right_rounded, color: scheme.primary),
-                ]),
-              ),
-              const SizedBox(height: 12),
-            ],
-            if (_loading)
-              const Padding(padding: EdgeInsets.all(48), child: Center(child: CircularProgressIndicator()))
-            else if (_error != null)
-              MessageView(icon: Icons.cloud_off_rounded, title: "Couldn't load today", body: _error, action: FilledButton(onPressed: _load, child: const Text('Try again')))
-            else ...[
-              if (interviewIn != null && interviewIn >= 0) ...[
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  decoration: BoxDecoration(gradient: const LinearGradient(colors: [brand, brandLight]), borderRadius: BorderRadius.circular(18)),
-                  child: Row(children: [
-                    Expanded(child: Text('${interview!['title'] ?? 'Interview'}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600))),
-                    Text(interviewIn == 0 ? 'Today!' : '$interviewIn day${interviewIn == 1 ? '' : 's'}', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
-                  ]),
-                ),
-                const SizedBox(height: 12),
-              ],
-              _stats(context),
-              const SizedBox(height: 12),
-              if (_daily != null) ...[_dailyCard(context, _daily!), const SizedBox(height: 12)],
-              _weekStrip(context),
-              const SizedBox(height: 12),
-              _dayPlan(context),
-              if (_dueCount > 0 && _day == _today) ...[
-                const SizedBox(height: 12),
-                FilledButton.icon(
-                  onPressed: widget.onRevise,
-                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-                  icon: const Icon(Icons.layers_rounded),
-                  label: Text('Revise $_dueCount due problem${_dueCount == 1 ? '' : 's'}'),
-                ),
-              ],
-            ],
-            if (!_loading && _error == null) const SizedBox(height: 8),
-            if (!_loading && _error == null)
-              Text('Pull down to refresh', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: scheme.outline)),
-          ],
-        ),
+          ),
+        ],
+        const SizedBox(height: 18),
+        Appear(index: i++, child: _week(context)),
+        const SizedBox(height: 20),
+        Appear(index: i++, child: _planList(context)),
+        if (_daily != null) ...[const SizedBox(height: 18), Appear(index: i++, child: _dailyRow(context, _daily!))],
+      ]);
+    }
+
+    return SafeArea(
+      bottom: false,
+      child: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 32), children: children),
       ),
     );
   }
 
-  int get _dueCount => ((_dash?['revision'] as Map?)?['dueCount'] as num?)?.toInt() ?? 0;
+  Widget _updateBanner(BuildContext context, AppState app) {
+    final c = context.c;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Surface(
+        color: c.accentSoft,
+        border: false,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        onTap: () => openLink(app.update!['downloadUrl'] as String),
+        child: Row(children: [
+          Icon(Icons.system_update_rounded, color: c.accent),
+          const SizedBox(width: 12),
+          Expanded(child: Text('Version ${app.update!['version']} is ready. Tap to download.', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: c.accentInk))),
+        ]),
+      ),
+    );
+  }
+
+  /// The one thing to do next: the first open task, else the revision queue, else the daily.
+  Widget _hero(BuildContext context) {
+    final c = context.c;
+    final todays = _plan.where((p) => p['date'] == _today).toList();
+    final next = todays.where((p) => !_isDone(p)).firstOrNull;
+    final done = todays.where(_isDone).length;
+    var label = 'Next up';
+    String title;
+    String sub;
+    String action;
+    VoidCallback onAction;
+    if (next != null) {
+      title = '${next['title']}';
+      sub = [next['topic'], difficultyLabel(next['difficulty'] as String?)].whereType<String>().where((s) => s.isNotEmpty).join(' · ');
+      final url = next['url'] as String?;
+      action = url != null ? 'Open on LeetCode' : 'Mark as done';
+      onAction = url != null ? () => openLink(url) : () => _toggle(next);
+    } else if (_dueCount > 0) {
+      title = 'Revise $_dueCount problem${_dueCount == 1 ? '' : 's'}';
+      sub = 'About ${(_dueCount * 1.2).ceil()} min of flashcards';
+      action = 'Start revising';
+      onAction = () => push(context, const SessionScreen(deckId: 'due', deckName: 'Due now'));
+    } else if (_daily != null && _daily!['solvedToday'] != true) {
+      label = 'LeetCode daily';
+      title = problemTitle(_daily!);
+      sub = difficultyLabel(_daily!['difficulty'] as String?);
+      action = 'Open on LeetCode';
+      onAction = () => openLink(_daily!['url'] as String);
+    } else {
+      label = 'All clear';
+      title = todays.isEmpty ? 'Nothing planned today' : "Today's plan is done";
+      sub = 'Add a task or log something you solved.';
+      action = 'Add to plan';
+      onAction = () => showAddTask(context);
+    }
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(color: c.hero, borderRadius: BorderRadius.circular(22)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(child: Text(label.toUpperCase(), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.6, color: c.heroMuted))),
+          if (todays.isNotEmpty) Text('$done of ${todays.length} done', style: TextStyle(fontSize: 12, color: c.heroMuted)),
+        ]),
+        const SizedBox(height: 12),
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 250),
+          child: Column(
+            key: ValueKey(title),
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -0.3, color: c.onHero)),
+              if (sub.isNotEmpty) ...[const SizedBox(height: 4), Text(sub, style: TextStyle(fontSize: 13, color: c.heroMuted))],
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        Row(children: [
+          Expanded(
+            child: Pressable(
+              onTap: onAction,
+              child: Container(
+                height: 46,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: c.onHero, borderRadius: BorderRadius.circular(12)),
+                child: Text(action, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Color(0xFF17171A))),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Tooltip(
+            message: 'Focus timer',
+            child: Pressable(
+              onTap: () => push(context, const FocusScreen()),
+              child: Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(color: c.heroButton, borderRadius: BorderRadius.circular(12)),
+                child: Icon(Icons.timer_outlined, color: c.onHero, size: 21),
+              ),
+            ),
+          ),
+        ]),
+      ]),
+    );
+  }
 
   Widget _stats(BuildContext context) {
-    final week = ((_dash?['week'] as List?) ?? const []).cast<Map>();
-    final solvedToday = (week.firstWhere((w) => w['date'] == _today, orElse: () => const {})['count'] as num?)?.toInt() ?? 0;
-    final streak = ((_dash?['streaks'] as Map?)?['current'] as num?)?.toInt() ?? 0;
-    final scheme = Theme.of(context).colorScheme;
-    Widget tile(String value, String label, {IconData? icon, Color? color, VoidCallback? onTap}) => Expanded(
-          child: Panel(
+    final c = context.c;
+    Widget tile(int value, String label, {Color? color, VoidCallback? onTap}) => Expanded(
+          child: Surface(
             onTap: onTap,
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Text(value, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: color)),
-                if (icon != null) ...[const SizedBox(width: 4), Icon(icon, size: 18, color: color ?? scheme.primary)],
-              ]),
-              Text(label, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+              CountUp(value, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.5, color: color ?? c.ink)),
+              Text(label, style: TextStyle(fontSize: 12, color: c.muted)),
             ]),
           ),
         );
     return Row(children: [
-      tile('$solvedToday', 'solved today'),
+      tile(_dueCount, 'to revise', color: c.accent, onTap: () => ShellScope.maybeOf(context)?.goTo(1)),
       const SizedBox(width: 10),
-      tile('$streak', 'day streak', icon: Icons.local_fire_department_rounded, color: difficultyColor('MEDIUM', Theme.of(context).brightness)),
+      tile(_streak, 'day streak'),
       const SizedBox(width: 10),
-      tile('$_dueCount', 'to revise →', icon: Icons.layers_rounded, color: scheme.primary, onTap: widget.onRevise),
+      tile(_solvedToday, 'solved today'),
     ]);
   }
 
-  Widget _dailyCard(BuildContext context, Json q) {
-    final scheme = Theme.of(context).colorScheme;
+  Widget _week(BuildContext context) {
+    final c = context.c;
+    return SizedBox(
+      height: 66,
+      child: Row(children: [
+        for (var i = 0; i < 7; i++) ...[
+          if (i > 0) const SizedBox(width: 6),
+          Expanded(child: _dayChip(c, addDays(_today, i), i == 0)),
+        ],
+      ]),
+    );
+  }
+
+  Widget _dayChip(AppColors c, String d, bool isToday) {
+    final items = _plan.where((p) => p['date'] == d).toList();
+    final left = items.where((p) => !_isDone(p)).length;
+    final selected = d == _day;
+    final fg = selected ? c.bg : c.ink;
+    return Pressable(
+      haptic: true,
+      onTap: () => setState(() => _day = d),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+        decoration: BoxDecoration(
+          color: selected ? c.ink : c.surface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: selected ? c.ink : c.line),
+        ),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Text(isToday ? 'Today' : weekdayShort(d), style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w500, color: fg.withValues(alpha: 0.7))),
+          Text('${parseDay(d).day}', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: fg)),
+          const SizedBox(height: 3),
+          Container(
+            width: 5,
+            height: 5,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: items.isEmpty ? Colors.transparent : left == 0 ? c.easy : (selected ? c.bg : c.accent),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _planList(BuildContext context) {
+    final c = context.c;
+    final items = _plan.where((p) => p['date'] == _day).toList();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(2, 0, 2, 6),
+        child: Row(children: [
+          Expanded(child: Text(_day == _today ? "Today's plan" : longDate(parseDay(_day)), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
+          Pressable(
+            onTap: () => showAddTask(context, day: _day),
+            child: Padding(padding: const EdgeInsets.all(6), child: Text('Add', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.accent))),
+          ),
+        ]),
+      ),
+      AnimatedSwitcher(
+        duration: const Duration(milliseconds: 220),
+        child: Column(
+          key: ValueKey(_day),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: items.isEmpty
+              ? [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 18),
+                    child: Text('Nothing planned. Tap Add, or plan problems on the website.', style: TextStyle(color: c.muted)),
+                  ),
+                ]
+              : [for (final p in items) _planRow(context, p)],
+        ),
+      ),
+    ]);
+  }
+
+  Widget _planRow(BuildContext context, Json item) {
+    final c = context.c;
+    final done = _isDone(item);
+    final sub = [item['topic'], item['note'], if (item['autoDone'] == true) 'Done: you solved it'].whereType<String>().where((s) => s.isNotEmpty).join(' · ');
+    final url = item['url'] as String?;
+    return Pressable(
+      scale: 0.99,
+      onTap: url != null ? () => openLink(url) : () => _toggle(item),
+      onLongPress: () => _itemMenu(item),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(2, 9, 0, 9),
+        decoration: BoxDecoration(border: Border(top: BorderSide(color: c.line))),
+        child: Row(children: [
+          CheckBubble(checked: done, onTap: item['autoDone'] == true ? null : () => _toggle(item), size: 22),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              AnimatedDefaultTextStyle(
+                duration: const Duration(milliseconds: 200),
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: done ? c.faint : c.ink,
+                  decoration: done ? TextDecoration.lineThrough : TextDecoration.none,
+                  decorationColor: c.faint,
+                ),
+                child: Text('${item['title']}', maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
+              if (sub.isNotEmpty) ...[const SizedBox(height: 2), Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: c.muted))],
+            ]),
+          ),
+          if (item['difficulty'] is String) ...[const SizedBox(width: 8), DiffDot(item['difficulty'] as String)],
+          IconButton(
+            tooltip: 'More',
+            visualDensity: VisualDensity.compact,
+            onPressed: () => _itemMenu(item),
+            icon: Icon(Icons.more_horiz_rounded, color: c.faint),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _dailyRow(BuildContext context, Json q) {
+    final c = context.c;
     final api = AppScope.read(context).api;
     final solved = q['solvedToday'] == true;
     final planned = q['planned'] == true;
-    return Panel(
+    return Surface(
       onTap: () => openLink(q['url'] as String),
+      padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
       child: Row(children: [
-        CircleAvatar(backgroundColor: scheme.primaryContainer, child: Icon(Icons.auto_awesome_rounded, color: scheme.primary)),
+        Icon(Icons.auto_awesome_outlined, color: c.accent, size: 20),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('LEETCODE DAILY', style: TextStyle(fontSize: 11, letterSpacing: 0.8, fontWeight: FontWeight.w600, color: scheme.onSurfaceVariant)),
-            Text(problemTitle(q), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
-            const SizedBox(height: 4),
-            Row(children: [
-              DifficultyBadge(q['difficulty'] as String?),
-              if (solved) ...[const SizedBox(width: 8), Text('Solved today', style: TextStyle(fontSize: 12, color: difficultyColor('EASY', Theme.of(context).brightness)))],
-            ]),
+            Text('LEETCODE DAILY', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 0.6, color: c.muted)),
+            const SizedBox(height: 2),
+            Text(problemTitle(q), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
           ]),
         ),
-        if (!solved)
-          planned
-              ? Text('Planned', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: difficultyColor('EASY', Theme.of(context).brightness)))
-              : OutlinedButton.icon(
-                  onPressed: () => _run(() async => api.post('/daily/plan', {'today': _today})),
-                  icon: const Icon(Icons.add_rounded, size: 18),
-                  label: const Text('Add'),
-                ),
-      ]),
-    );
-  }
-
-  Widget _weekStrip(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return SizedBox(
-      height: 78,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: 7,
-        separatorBuilder: (context, index) => const SizedBox(width: 8),
-        itemBuilder: (context, i) {
-          final d = addDays(_today, i);
-          final items = _plan.where((p) => p['date'] == d).toList();
-          final left = items.where((p) => p['done'] != true && p['autoDone'] != true).length;
-          final selected = d == _day;
-          return GestureDetector(
-            onTap: () => setState(() => _day = d),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: 58,
-              decoration: BoxDecoration(
-                color: selected ? scheme.primary : (Theme.of(context).brightness == Brightness.dark ? const Color(0xFF18181E) : Colors.white),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: selected ? scheme.primary : scheme.outlineVariant),
-              ),
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Text(i == 0 ? 'Today' : weekdayShort(d), style: TextStyle(fontSize: 11, color: selected ? scheme.onPrimary.withValues(alpha: 0.85) : scheme.onSurfaceVariant)),
-                Text('${parseDay(d).day}', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: selected ? scheme.onPrimary : null)),
-                const SizedBox(height: 3),
-                Container(
-                  width: 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: items.isEmpty ? Colors.transparent : left == 0 ? difficultyColor('EASY', Theme.of(context).brightness) : (selected ? scheme.onPrimary : scheme.primary),
-                  ),
-                ),
-              ]),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _dayPlan(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final api = AppScope.read(context).api;
-    final items = _plan.where((p) => p['date'] == _day).toList();
-    final done = items.where((p) => p['done'] == true || p['autoDone'] == true).length;
-    return Panel(
-      padding: EdgeInsets.zero,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
-          child: Row(children: [
-            Expanded(child: Text(_day == _today ? "Today's plan" : shortDate(_day), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16))),
-            if (items.isNotEmpty) Text('$done/${items.length} done', style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant)),
-          ]),
-        ),
-        if (items.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(99),
-              child: LinearProgressIndicator(value: done / items.length, minHeight: 6, color: difficultyColor('EASY', Theme.of(context).brightness), backgroundColor: scheme.surfaceContainerHighest),
-            ),
+        const SizedBox(width: 8),
+        if (solved)
+          Text('Solved', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.easy))
+        else if (planned)
+          Text('Planned', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.muted))
+        else
+          AppButton(
+            label: 'Plan',
+            kind: ButtonKind.secondary,
+            height: 36,
+            expand: false,
+            onTap: () async {
+              try {
+                await api.post('/daily/plan', {'today': _today});
+                await _load();
+              } on ApiException catch (e) {
+                if (context.mounted) toast(context, e.message);
+              }
+            },
           ),
-        if (items.isEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-            child: Text('Nothing planned. Add a task below, or plan problems on the website.', style: TextStyle(color: scheme.onSurfaceVariant)),
-          ),
-        for (final item in items) _planRow(context, item, api),
-        const Divider(height: 1),
-        Padding(
-          padding: const EdgeInsets.all(10),
-          child: Row(children: [
-            Expanded(
-              child: TextField(
-                controller: _newTask,
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => _addTask(),
-                decoration: const InputDecoration(hintText: 'Add a task', isDense: true, contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12)),
-              ),
-            ),
-            const SizedBox(width: 8),
-            IconButton.filled(
-              onPressed: _adding ? null : _addTask,
-              icon: _adding ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.add_rounded),
-              tooltip: 'Add task',
-            ),
-          ]),
-        ),
-      ]),
-    );
-  }
-
-  Widget _planRow(BuildContext context, Json item, ApiClient api) {
-    final scheme = Theme.of(context).colorScheme;
-    final auto = item['autoDone'] == true;
-    final done = item['done'] == true || auto;
-    final url = item['url'] as String?;
-    final sub = [item['topic'], item['note']].whereType<String>().where((s) => s.isNotEmpty).join(' · ');
-    return ListTile(
-      contentPadding: const EdgeInsets.only(left: 6, right: 4),
-      leading: Checkbox(
-        value: done,
-        onChanged: auto ? null : (v) => _run(() async => api.patch('/plan/${item['id']}', {'done': v == true})),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-      ),
-      title: Text(
-        '${item['title']}',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(fontWeight: FontWeight.w600, decoration: done ? TextDecoration.lineThrough : null, color: done ? scheme.outline : null),
-      ),
-      subtitle: sub.isEmpty ? (auto ? const Text('Done: you solved it') : null) : Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis),
-      onTap: url == null ? null : () => openLink(url),
-      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (item['difficulty'] is String) DifficultyBadge(item['difficulty'] as String),
-        PopupMenuButton<String>(
-          tooltip: 'More',
-          onSelected: (v) {
-            if (v == 'open' && url != null) openLink(url);
-            if (v == 'tomorrow') _run(() async => api.patch('/plan/${item['id']}', {'date': addDays(item['date'] as String, 1)}));
-            if (v == 'remove') _run(() async => api.delete('/plan/${item['id']}'));
-          },
-          itemBuilder: (_) => [
-            if (url != null) const PopupMenuItem(value: 'open', child: Text('Open on LeetCode')),
-            const PopupMenuItem(value: 'tomorrow', child: Text('Move to tomorrow')),
-            const PopupMenuItem(value: 'remove', child: Text('Remove')),
-          ],
-        ),
       ]),
     );
   }

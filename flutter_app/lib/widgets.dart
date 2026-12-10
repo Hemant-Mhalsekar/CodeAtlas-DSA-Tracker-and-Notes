@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'ui.dart';
 import 'util.dart';
 
 Future<void> openLink(String url) async {
@@ -13,14 +14,7 @@ class DifficultyBadge extends StatelessWidget {
   final String? difficulty;
 
   @override
-  Widget build(BuildContext context) {
-    final c = difficultyColor(difficulty, Theme.of(context).brightness);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(color: c.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(99)),
-      child: Text(difficultyLabel(difficulty), style: TextStyle(color: c, fontSize: 12, fontWeight: FontWeight.w600)),
-    );
-  }
+  Widget build(BuildContext context) => DiffDot(difficulty);
 }
 
 class Pill extends StatelessWidget {
@@ -179,7 +173,7 @@ class CodeBlock extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         child: SelectableText.rich(
           TextSpan(
-            style: const TextStyle(color: _cText, fontFamily: 'monospace', fontSize: 12.5, height: 1.5),
+            style: const TextStyle(color: _cText, fontFamily: 'JetBrainsMono', fontSize: 12.5, height: 1.5),
             children: highlightCode(code.replaceAll('\t', '    ')),
           ),
         ),
@@ -258,7 +252,7 @@ List<InlineSpan> inlineSpans(String text, BuildContext context) {
     if (m[1] != null) {
       spans.add(TextSpan(
         text: ' ${t.substring(1, t.length - 1)} ',
-        style: TextStyle(fontFamily: 'monospace', fontSize: 13, backgroundColor: scheme.surfaceContainerHighest, color: scheme.onSurface),
+        style: TextStyle(fontFamily: 'JetBrainsMono', fontSize: 13, backgroundColor: scheme.surfaceContainerHighest, color: scheme.onSurface),
       ));
     } else if (m[2] != null) {
       spans.add(TextSpan(text: t.substring(2, t.length - 2), style: TextStyle(fontWeight: FontWeight.w700, color: scheme.onSurface)));
@@ -308,9 +302,11 @@ class Markdown extends StatelessWidget {
 
 /// Everything written about a problem: mistakes, approach, complexity, insights, pitfalls, code, quick notes.
 class NoteView extends StatelessWidget {
-  const NoteView(this.problem, {super.key, this.collapseCode = false});
+  const NoteView(this.problem, {super.key, this.collapseCode = false, this.showCode = true, this.showMistakes = true});
   final Map<String, dynamic> problem;
   final bool collapseCode;
+  final bool showCode;
+  final bool showMistakes;
 
   @override
   Widget build(BuildContext context) {
@@ -323,21 +319,30 @@ class NoteView extends StatelessWidget {
 
     final quick = (problem['notes'] as String?)?.trim();
     final mistakes = ((problem['mistakes'] as List?) ?? const []).cast<String>();
-    final heading = Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700, color: scheme.onSurface);
+    final c = context.c;
+    final heading = TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, letterSpacing: 0.6, color: c.muted);
     final sections = <Widget>[];
     void section(String title, Widget body, {IconData? icon, Color? iconColor}) {
       sections.add(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           if (icon != null) ...[Icon(icon, size: 17, color: iconColor), const SizedBox(width: 6)],
-          Text(title, style: heading),
+          Text(title.toUpperCase(), style: heading),
         ]),
         const SizedBox(height: 6),
         body,
       ]));
     }
 
-    if (mistakes.isNotEmpty) {
-      sections.add(Wrap(spacing: 6, runSpacing: 6, children: [for (final m in mistakes) Pill(m, color: difficultyColor('HARD', Theme.of(context).brightness))]));
+    if (mistakes.isNotEmpty && showMistakes) {
+      sections.add(Container(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        decoration: BoxDecoration(color: c.warnBg, borderRadius: BorderRadius.circular(14)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('What tripped you up', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: c.medium)),
+          const SizedBox(height: 4),
+          Text(mistakes.join(' · '), style: TextStyle(fontSize: 14.5, height: 1.4, color: c.warnInk)),
+        ]),
+      ));
     }
     if (field('approach') case final a?) section('Approach', Markdown(a));
     final time = field('timeComplexity');
@@ -346,10 +351,11 @@ class NoteView extends StatelessWidget {
       Widget box(String label, String value, String? sub) => Expanded(
             child: Container(
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: scheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(12)),
+              decoration: BoxDecoration(color: c.surface, border: Border.all(color: c.line), borderRadius: BorderRadius.circular(14)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(label, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
-                Text(value, style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w700)),
+                Text(label, style: TextStyle(fontSize: 11.5, color: c.muted)),
+                const SizedBox(height: 3),
+                Text(value, style: const TextStyle(fontFamily: mono, fontSize: 14, fontWeight: FontWeight.w500)),
                 if (sub != null) Text(sub, style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant)),
               ]),
             ),
@@ -360,23 +366,19 @@ class NoteView extends StatelessWidget {
         if (space != null) box('Space', space, field('spaceNote')),
       ]));
     }
-    if (field('insights') case final s?) section('Key insights', Markdown(s), icon: Icons.lightbulb_outline_rounded, iconColor: difficultyColor('MEDIUM', Theme.of(context).brightness));
+    if (field('insights') case final s?) section('Key insights', Markdown(s));
     if (field('pitfalls') case final s?) {
       sections.add(Container(
         padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: difficultyColor('MEDIUM', Theme.of(context).brightness).withValues(alpha: 0.08),
-          border: Border.all(color: difficultyColor('MEDIUM', Theme.of(context).brightness).withValues(alpha: 0.3)),
-          borderRadius: BorderRadius.circular(12),
-        ),
+        decoration: BoxDecoration(color: c.surface, border: Border.all(color: c.line), borderRadius: BorderRadius.circular(14)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [Icon(Icons.warning_amber_rounded, size: 17, color: difficultyColor('MEDIUM', Theme.of(context).brightness)), const SizedBox(width: 6), Text('Pitfalls', style: heading)]),
+          Text('PITFALLS', style: heading),
           const SizedBox(height: 6),
           Markdown(s),
         ]),
       ));
     }
-    if (field('code') case final code?) {
+    if (field('code') case final code? when showCode) {
       final lang = field('codeLanguage');
       final title = lang == null ? 'Code' : 'Code · $lang';
       if (collapseCode) {
@@ -385,7 +387,7 @@ class NoteView extends StatelessWidget {
           child: ExpansionTile(
             tilePadding: EdgeInsets.zero,
             childrenPadding: EdgeInsets.zero,
-            title: Text(title, style: heading),
+            title: Text(title.toUpperCase(), style: heading),
             children: [CodeBlock(code)],
           ),
         ));
@@ -413,8 +415,8 @@ class Heatmap extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final levels = dark
-        ? const [Color(0xFF24242C), Color(0xFF33295E), Color(0xFF4B3A99), Color(0xFF6D52D6), Color(0xFFA78BFA)]
-        : const [Color(0xFFECECF1), Color(0xFFE7DEFF), Color(0xFFCBBEFF), Color(0xFFA78BFA), Color(0xFF7655E9)];
+        ? const [Color(0xFF232329), Color(0xFF2E2752), Color(0xFF4A3D8F), Color(0xFF6D57D6), Color(0xFF9E8AF7)]
+        : const [Color(0xFFECECE8), Color(0xFFE1DAFB), Color(0xFFC4B5F5), Color(0xFF8F76E8), Color(0xFF5B3FD0)];
     int level(int n) => n <= 0 ? 0 : n == 1 ? 1 : n <= 3 ? 2 : n <= 5 ? 3 : 4;
     // The server sends whole weeks starting on Monday, with this week partly filled, so cut at a week boundary.
     final firstWeek = days.isEmpty ? 0 : ((days.length - 1) ~/ 7 - 15).clamp(0, days.length);
@@ -456,25 +458,7 @@ class Panel extends StatelessWidget {
   final Color? color;
 
   @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return Material(
-      color: color ?? (dark ? const Color(0xFF18181E) : Colors.white),
-      borderRadius: BorderRadius.circular(18),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: dark ? const Color(0xFF2A2A34) : const Color(0xFFECECF1)),
-          ),
-          padding: padding,
-          child: child,
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Surface(padding: padding, onTap: onTap, color: color, child: child);
 }
 
 /// Big page title with an optional small line above it.
@@ -486,15 +470,14 @@ class ScreenTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final c = context.c;
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+      child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (subtitle != null)
-              Text(subtitle!.toUpperCase(), style: TextStyle(fontSize: 11.5, letterSpacing: 0.8, fontWeight: FontWeight.w600, color: scheme.onSurfaceVariant)),
-            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+            if (subtitle != null) Text(subtitle!, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: c.muted)),
+            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700, letterSpacing: -0.6, height: 1.2)),
           ]),
         ),
         if (trailing != null) trailing!,
@@ -502,7 +485,6 @@ class ScreenTitle extends StatelessWidget {
     );
   }
 }
-
 
 /// Plain-text version of a problem's notes, for Android's share menu.
 String noteAsText(Map<String, dynamic> item) {

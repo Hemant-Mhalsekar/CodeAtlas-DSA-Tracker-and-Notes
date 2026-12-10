@@ -6,7 +6,7 @@ import 'reminders.dart';
 import 'screens/login_screen.dart';
 import 'screens/shell.dart';
 import 'state.dart';
-import 'util.dart';
+import 'ui.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -15,7 +15,9 @@ Future<void> main() async {
   final prefs = await SharedPreferences.getInstance();
   // Re-arm the daily reminder (and pick up a changed time zone); never block start-up on it.
   Reminders.instance.reschedule(prefs).catchError((_) {});
-  runApp(CodeAtlasApp(state: AppState(prefs)));
+  final state = AppState(prefs);
+  state.api.warmUp();
+  runApp(CodeAtlasApp(state: state));
 }
 
 /// Transparent system bars with icons that suit the theme.
@@ -34,36 +36,13 @@ SystemUiOverlayStyle systemBars(Brightness brightness) {
 }
 
 ThemeData buildTheme(Brightness brightness) {
-  final dark = brightness == Brightness.dark;
-  final scheme = ColorScheme.fromSeed(
-    seedColor: brand,
-    brightness: brightness,
-    primary: dark ? brandLight : brand,
-    surface: dark ? const Color(0xFF0F0F14) : const Color(0xFFF7F7FA),
-  );
-  return ThemeData(
-    useMaterial3: true,
-    colorScheme: scheme,
-    scaffoldBackgroundColor: scheme.surface,
-    appBarTheme: AppBarTheme(
-      backgroundColor: scheme.surface,
-      surfaceTintColor: Colors.transparent,
-      elevation: 0,
-      scrolledUnderElevation: 0,
-      systemOverlayStyle: systemBars(brightness),
-    ),
-    navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: dark ? const Color(0xFF18181E) : Colors.white,
-      indicatorColor: scheme.primaryContainer,
-      surfaceTintColor: Colors.transparent,
-    ),
-    inputDecorationTheme: InputDecorationTheme(
-      filled: true,
-      fillColor: dark ? const Color(0xFF18181E) : Colors.white,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-    ),
-  );
+  final t = buildAppTheme(brightness);
+  return t.copyWith(appBarTheme: t.appBarTheme.copyWith(systemOverlayStyle: systemBars(brightness)));
 }
+
+// Built once: a new ThemeData on every rebuild would make the whole app redraw.
+final _lightTheme = buildTheme(Brightness.light);
+final _darkTheme = buildTheme(Brightness.dark);
 
 class CodeAtlasApp extends StatelessWidget {
   const CodeAtlasApp({super.key, required this.state});
@@ -78,8 +57,8 @@ class CodeAtlasApp extends StatelessWidget {
         builder: (context, _) => MaterialApp(
           title: 'CodeAtlas',
           debugShowCheckedModeBanner: false,
-          theme: buildTheme(Brightness.light),
-          darkTheme: buildTheme(Brightness.dark),
+          theme: _lightTheme,
+          darkTheme: _darkTheme,
           themeMode: state.themeMode,
           builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
             value: systemBars(Theme.of(context).brightness),

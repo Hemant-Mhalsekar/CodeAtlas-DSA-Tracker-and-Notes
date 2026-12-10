@@ -107,6 +107,23 @@ class ApiClient {
     throw ApiException(message, status: res.statusCode);
   }
 
+  /// The copy of a GET saved on the phone, if any. Screens show it straight away and then refresh,
+  /// so the app opens instantly even while the free server is waking up.
+  dynamic peek(String path, {Map<String, String>? query}) {
+    final saved = _prefs.getString('$_cachePrefix${_uri(path, query)}');
+    if (saved == null) return null;
+    try {
+      return jsonDecode(saved);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Starts waking the server (it sleeps when idle) without waiting for it.
+  void warmUp() {
+    _http.get(_uri('/health')).timeout(_timeout).then((_) {}, onError: (_) {});
+  }
+
   /// GET, saving the result for offline use when [cache] is true.
   Future<ApiResult<dynamic>> get(String path, {Map<String, String>? query, bool cache = true}) async {
     final uri = _uri(path, query);

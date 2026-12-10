@@ -52,15 +52,15 @@ String whenLabel(int days) => days <= 1 ? 'tomorrow' : days < 30 ? '$days days' 
 
 // ---- Colours shared with the website ----
 
-const brand = Color(0xFF6440D6);
+const brand = Color(0xFF5B3FD0);
 const brandLight = Color(0xFF8B6CF6);
 
 Color difficultyColor(String? d, Brightness b) {
   final dark = b == Brightness.dark;
   return switch (d) {
-    'EASY' => dark ? const Color(0xFF3ECF7A) : const Color(0xFF008A3B),
-    'MEDIUM' => dark ? const Color(0xFFF0A440) : const Color(0xFFB56100),
-    'HARD' => dark ? const Color(0xFFFF6B6B) : const Color(0xFFBA1A1A),
+    'EASY' => dark ? const Color(0xFF3ECF8E) : const Color(0xFF0F7B4A),
+    'MEDIUM' => dark ? const Color(0xFFF0A440) : const Color(0xFFB25E00),
+    'HARD' => dark ? const Color(0xFFFF6B6B) : const Color(0xFFC2362F),
     _ => Colors.grey,
   };
 }
