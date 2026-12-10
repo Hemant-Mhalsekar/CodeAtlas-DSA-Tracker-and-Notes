@@ -36,7 +36,7 @@ LeetCode tells you *how many* problems you've solved. It doesn't help you rememb
 - **Plans your prep:** weekly planner, monthly goals, interview countdown, focus timer, and daily reminders by email or push.
 - **Practise under pressure:** timed mock interviews with a score history, plus LeetCode contest tracking.
 - **Better with friends:** leaderboards, challenges and shared notes.
-- **On your phone:** an installable app (open the site on your phone and add it to your home screen) for today's plan, flashcard revision from your notes (works offline), reading notes and progress.
+- **On your phone:** an Android app (Settings → Phone app → Download APK) for today's plan, flashcard revision and quizzes from your notes (works offline), notes, voice notes, reminders, a home-screen widget, friends and progress.
 - **Show it off:** 28 achievements to unlock, and a live stats card for your GitHub README. Light and dark themes.
 - **Company prep:** problems reported at 38 companies (Google, Amazon, Meta…), your progress on each, and a one-click plan for the weeks before an interview.
 - **Quick to use, easy to leave:** LeetCode's daily question on your dashboard, a ⌘K command palette, and one-click export of your notes (Markdown), problems (CSV) or everything (JSON).

@@ -41,14 +41,8 @@ const ConnectPage = page(() => import("./pages/Connect"), "ConnectPage");
 const SettingsPage = page(() => import("./pages/Settings"), "SettingsPage");
 const SharedNotePage = page(() => import("./pages/SharedNote"), "SharedNotePage");
 const PrivacyPage = page(() => import("./pages/Privacy"), "PrivacyPage");
-// The phone app (/app): its own small shell and tabs.
-const MobileLayout = page(() => import("./mobile/MobileLayout"), "MobileLayout");
-const MobileToday = page(() => import("./mobile/Today"), "MobileToday");
-const MobileRevise = page(() => import("./mobile/Revise"), "MobileRevise");
-const MobileReviseSession = page(() => import("./mobile/ReviseSession"), "MobileReviseSession");
-const MobileNotes = page(() => import("./mobile/Notes"), "MobileNotes");
-const MobileNote = page(() => import("./mobile/Notes"), "MobileNote");
-const MobileProgress = page(() => import("./mobile/Progress"), "MobileProgress");
+// The old installable web app lived at /app; it now points people to the Android app.
+const GetTheAppPage = page(() => import("./pages/GetTheApp"), "GetTheAppPage");
 
 /** Wraps a lazy page for routes outside the app shell (the shell has its own Suspense). */
 const standalone = (el: JSX.Element) => <Suspense fallback={<div className="grid min-h-screen place-items-center text-primary"><Spinner className="size-6" /></div>}>{el}</Suspense>;
@@ -75,19 +69,8 @@ const router = createBrowserRouter([
   { path: "/login", element: <LoginPage /> },
   { path: "/signup", element: <SignupPage /> },
   { path: "/revision/session", element: standalone(<RevisionSessionPage />) },
-  {
-    path: "/app",
-    element: standalone(<MobileLayout />),
-    children: [
-      { index: true, element: <MobileToday /> },
-      { path: "revise", element: <MobileRevise /> },
-      { path: "revise/:deck", element: <MobileReviseSession /> },
-      { path: "notes", element: <MobileNotes /> },
-      { path: "notes/:id", element: <MobileNote /> },
-      { path: "progress", element: <MobileProgress /> },
-      { path: "*", element: <MobileToday /> },
-    ],
-  },
+  { path: "/app/*", element: standalone(<GetTheAppPage />) },
+
   // Public profiles open without logging in (shared links), inside the app shell when logged in.
   { element: <AppLayout allowGuest />, children: [{ path: "/u/:username", element: <ProfilePage /> }, { path: "/n/:token", element: <SharedNotePage /> }] },
   {
