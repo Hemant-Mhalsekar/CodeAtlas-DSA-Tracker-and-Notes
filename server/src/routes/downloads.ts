@@ -8,7 +8,8 @@ export const downloadsRouter = Router();
 
 const REPO = "Hemant-Mhalsekar/CodeAtlas-DSA-Tracker-and-Notes";
 const RELEASES_PAGE = `https://github.com/${REPO}/releases`;
-const CACHE_MS = 10 * 60_000;
+// Short, so a new release (or a deleted old one) shows up within a couple of minutes.
+const CACHE_MS = 2 * 60_000;
 
 type Release = { tag_name?: string; draft?: boolean; prerelease?: boolean; html_url?: string; assets?: { name?: string; browser_download_url?: string }[] };
 export type AppRelease = { version: string; downloadUrl: string; notesUrl: string | null };
@@ -72,8 +73,7 @@ async function fromApi(): Promise<AppRelease | null> {
 let cache: { at: number; value: AppRelease | null } | null = null;
 
 async function lookup(): Promise<AppRelease | null> {
-  // A found release is kept for 10 minutes; "nothing yet" only for 2, so a new release shows up soon.
-  if (cache && Date.now() - cache.at < (cache.value ? CACHE_MS : 2 * 60_000)) return cache.value;
+  if (cache && Date.now() - cache.at < CACHE_MS) return cache.value;
   let value: AppRelease | null = null;
   for (const source of [fromGitRefs, fromApi]) {
     try {
