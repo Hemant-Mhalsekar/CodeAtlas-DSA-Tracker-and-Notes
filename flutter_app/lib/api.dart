@@ -80,6 +80,7 @@ class ApiClient {
   static const _cachePrefix = 'cache:';
   static const _pendingKey = 'pending_reviews';
   static const _timeout = Duration(seconds: 45); // the free server can take a while to wake up
+  static const _postTimeout = Duration(seconds: 75); // AI answers can take up to a minute
 
   Map<String, String> get _headers => {
         'Content-Type': 'application/json',
@@ -148,7 +149,7 @@ class ApiClient {
       final http.Response res;
       switch (method) {
         case 'POST':
-          res = await _http.post(uri, headers: _headers, body: encoded).timeout(_timeout);
+          res = await _http.post(uri, headers: _headers, body: encoded).timeout(_postTimeout);
         case 'PATCH':
           res = await _http.patch(uri, headers: _headers, body: encoded).timeout(_timeout);
         case 'DELETE':

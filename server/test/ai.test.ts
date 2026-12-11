@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import { app, installFakeLeetCode, resetDb, signedInAgent } from "./helpers.js";
 import { env } from "../src/env.js";
-import { httpClient, lastFailure, resetAiClientState, setAiClient, timing, type ChatMessage } from "../src/services/ai.js";
+import { httpClient, lastFailure, parseSpokenNote, resetAiClientState, setAiClient, timing, type ChatMessage } from "../src/services/ai.js";
 
 let calls: ChatMessage[][] = [];
 
@@ -155,5 +155,36 @@ describe("AI chat client", () => {
     }));
     await expect(httpClient.complete(msgs, { maxTokens: 10, temperature: 0 })).rejects.toMatchObject({ code: "ai_busy" });
     Object.assign(timing, saved);
+  });
+});
+
+describe("notes from a voice explanation", () => {
+  it("turns a transcript into note fields and counts one request", async () => {
+    const agent = await signedInAgent("hemant");
+    const p = (await agent.post("/api/problems").send({ title: "Two Sum", difficulty: "EASY", source: "OTHER" }).expect(201)).body;
+    let prompt: ChatMessage[] = [];
+    setAiClient({
+      async complete(messages) {
+        prompt = messages;
+        return { text: 'Sure! ```json\n{"approach":["Walk the array","Look up target minus x in a HashMap"],"timeComplexity":"`O(n)`","pitfalls":"Don\'t reuse the same index."}\n```', model: "fake" };
+      },
+    });
+    const said = "so I walk the array and for each number I check if target minus x is in the hash map which is o of n";
+    const out = (await agent.post(`/api/ai/problems/${p.id}/voice-notes`).send({ transcript: said }).expect(200)).body;
+    expect(out.note).toEqual({ approach: "- Walk the array\n- Look up target minus x in a HashMap", timeComplexity: "`O(n)`", pitfalls: "Don't reuse the same index." });
+    expect(out.used).toBe(1);
+    expect(prompt[1].content).toContain("<transcript>");
+    expect(prompt[1].content).toContain("Two Sum");
+
+    await agent.post(`/api/ai/problems/${p.id}/voice-notes`).send({ transcript: "hi" }).expect(400);
+  });
+
+  it("keeps the transcript when the model doesn't reply with JSON", async () => {
+    const agent = await signedInAgent("hemant");
+    const p = (await agent.post("/api/problems").send({ title: "Two Sum", difficulty: "EASY", source: "OTHER" }).expect(201)).body;
+    setAiClient({ async complete() { return { text: "I can't do that", model: "fake" }; } });
+    const said = "use two pointers from both ends and move the smaller one";
+    expect((await agent.post(`/api/ai/problems/${p.id}/voice-notes`).send({ transcript: said }).expect(200)).body.note).toEqual({ approach: said });
+    expect(parseSpokenNote('{"approach": "x", "evil": "y", "timeComplexity": 5}')).toEqual({ approach: "x" });
   });
 });

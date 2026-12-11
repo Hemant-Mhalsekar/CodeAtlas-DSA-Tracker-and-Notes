@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../ai_coach.dart';
 import '../api.dart';
+import '../dictate_notes.dart';
 import '../state.dart';
 import '../ui.dart';
 import '../util.dart';
@@ -146,10 +147,16 @@ class _NoteScreenState extends State<NoteScreen> {
                                     CodeBlock(note['code'] as String),
                                   ])
                                 : _empty(context, 'No code saved', 'Accepted solutions are saved by the Chrome extension, or paste code with Edit.'),
-                            'voice' => Surface(child: VoiceNotes(problemId: widget.id)),
+                            'voice' => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                                DictateNotes(item: item, onSaved: (saved) => setState(() => _item = saved)),
+                                const SizedBox(height: 22),
+                                const SectionLabel('Recordings'),
+                                const SizedBox(height: 10),
+                                Surface(child: VoiceNotes(problemId: widget.id)),
+                              ]),
                             _ => hasNote
                                 ? NoteView(item, showCode: false)
-                                : _empty(context, 'No notes yet', 'Tap Add notes to write the approach, the complexity and what tripped you up.'),
+                                : _empty(context, 'No notes yet', 'Tap Add notes to write the approach, the complexity and what tripped you up, or explain it out loud in the Voice tab.'),
                           },
                         ),
                       ),
