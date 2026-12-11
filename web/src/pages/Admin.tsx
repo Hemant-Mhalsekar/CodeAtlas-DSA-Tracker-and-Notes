@@ -1,11 +1,12 @@
 import { clsx } from "clsx";
-import { Activity, AlertTriangle, BarChart3, Bot, CheckCircle2, ChevronLeft, ChevronRight, Database, Loader2, LogOut, RefreshCw, RotateCcw, Search, Server, Trash2, Users, XCircle } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { Activity, AlertTriangle, BarChart3, Bot, CheckCircle2, ChevronLeft, ChevronRight, Copy, Database, Download, KeyRound, Loader2, Lock, LogOut, RefreshCw, RotateCcw, ScrollText, Search, Server, ShieldCheck, Trash2, Users, XCircle } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Modal, Skeleton } from "../components/ui";
 import { useMe } from "../hooks/queries";
-import { api, errorMessage } from "../lib/api";
+import { AxiosError } from "axios";
+import { api, errorMessage, type ApiErrorBody } from "../lib/api";
 import { formatDate, timeAgo } from "../lib/format";
 import { NotFound } from "../components/NotFound";
 
@@ -50,7 +51,30 @@ interface UserDetail {
   ai: { usedToday: number; limit: number };
 }
 
-const get = async <T,>(path: string, params?: object) => (await api.get<T>(`/admin${path}`, { params })).data;
+interface AdminSession {
+  totpEnabled: boolean;
+  unlocked: boolean;
+  hardLimitAt: string | null;
+  idleMinutes: number;
+  backupCodesLeft: number | null;
+  lockedUntil: string | null;
+  userId: string;
+  byUsernameOnly: boolean;
+}
+interface AuditEntry { id: string; adminUsername: string; action: string; targetId: string | null; targetLabel: string | null; detail: string | null; ip: string | null; userAgent: string | null; at: string }
+
+const codeOf = (e: unknown) => (e instanceof AxiosError ? (e.response?.data as ApiErrorBody | undefined)?.code : undefined);
+
+/** Set by the page: called when the server says admin has locked (idle too long, or 12 hours up). */
+let onLocked: () => void = () => undefined;
+const get = async <T,>(path: string, params?: object) => {
+  try {
+    return (await api.get<T>(`/admin${path}`, { params })).data;
+  } catch (e) {
+    if (codeOf(e) === "admin_locked") onLocked();
+    throw e;
+  }
+};
 const bytes = (n: number) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(0)} KB` : n < 1073741824 ? `${(n / 1048576).toFixed(1)} MB` : `${(n / 1073741824).toFixed(2)} GB`);
 const ago = (iso: string | null) => (iso ? timeAgo(iso) : "never");
 
@@ -59,12 +83,18 @@ const TABS = [
   { id: "ai", label: "AI", icon: Bot },
   { id: "health", label: "Health", icon: Server },
   { id: "users", label: "Users", icon: Users },
+  { id: "log", label: "Log", icon: ScrollText },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
 
-/** /admin: only for usernames in ADMIN_USERNAMES on the server. Everyone else sees "not found". */
+/**
+ * /admin: only for accounts listed on the server (everyone else sees "not found"), and only after
+ * a code from an authenticator app. Locks after 30 minutes idle and 12 hours at most.
+ */
 export function AdminPage() {
   const { data: me, isLoading } = useMe();
+  const qc = useQueryClient();
+  const session = useQuery({ queryKey: ["admin", "session"], queryFn: () => get<AdminSession>("/session"), enabled: Boolean(me?.isAdmin), staleTime: 60_000 });
   const fromHash = (): Tab => (TABS.some((t) => t.id === location.hash.slice(1)) ? (location.hash.slice(1) as Tab) : "overview");
   const [tab, setTab] = useState<Tab>(fromHash);
   useEffect(() => {
@@ -75,16 +105,38 @@ export function AdminPage() {
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
-  if (isLoading) return <Skeleton className="h-64" />;
+  useEffect(() => {
+    onLocked = () => {
+      qc.setQueryData<AdminSession>(["admin", "session"], (s) => (s ? { ...s, unlocked: false } : s));
+      qc.removeQueries({ predicate: (q) => q.queryKey[0] === "admin" && q.queryKey[1] !== "session" });
+    };
+    return () => {
+      onLocked = () => undefined;
+    };
+  }, [qc]);
+  const lock = useMutation({
+    mutationFn: () => api.post("/admin/lock"),
+    onSettled: () => onLocked(),
+  });
+
+  if (isLoading || (me?.isAdmin && session.isLoading)) return <Skeleton className="h-64" />;
   if (!me?.isAdmin) return <NotFound />;
+  const s = session.data;
+  if (!s) return <Loading error={session.error} retry={() => void session.refetch()} />;
+  if (!s.totpEnabled) return <SetupScreen session={s} />;
+  if (!s.unlocked) return <UnlockScreen session={s} />;
   return (
     <>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[28px] font-bold tracking-tight">Admin</h1>
-          <p className="mt-1 text-ink-2">How CodeAtlas is doing. Only you can see this page.</p>
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 text-ink-2">
+            <span className="inline-flex items-center gap-1 text-easy"><ShieldCheck className="size-4" /> Unlocked</span>
+            <span className="text-[13px] text-muted">· locks after {s.idleMinutes} minutes idle{s.hardLimitAt && ` or at ${new Date(s.hardLimitAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`}</span>
+            <button className="btn-ghost h-7 px-2 text-[13px]" onClick={() => lock.mutate()} disabled={lock.isPending}><Lock className="size-3.5" /> Lock now</button>
+          </p>
         </div>
-        <div className="flex rounded-xl border border-line bg-surface p-1" role="tablist">
+        <div className="flex flex-wrap rounded-xl border border-line bg-surface p-1" role="tablist">
           {TABS.map((t) => (
             <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
               className={clsx("flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium", tab === t.id ? "bg-primary-container text-primary" : "text-ink-2 hover:text-ink")}>
@@ -93,11 +145,157 @@ export function AdminPage() {
           ))}
         </div>
       </div>
+      {s.byUsernameOnly && <IdWarning userId={s.userId} />}
+      {s.backupCodesLeft !== null && s.backupCodesLeft <= 3 && (
+        <div className="card mb-6 flex items-center gap-3 border-medium/40 bg-medium-soft/60 p-4 text-[13px]"><AlertTriangle className="size-5 shrink-0 text-medium" /> Only {s.backupCodesLeft} backup codes left. Make new ones in the Log tab.</div>
+      )}
       {tab === "overview" && <OverviewTab />}
       {tab === "ai" && <AiTab />}
       {tab === "health" && <HealthTab />}
       {tab === "users" && <UsersTab />}
+      {tab === "log" && <LogTab session={s} />}
     </>
+  );
+}
+
+function IdWarning({ userId }: { userId: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="card mb-6 space-y-2 border-medium/40 bg-medium-soft/60 p-4 text-[13px]">
+      <p className="flex items-center gap-2 font-semibold"><AlertTriangle className="size-4 text-medium" /> You're an admin by username</p>
+      <p className="text-ink-2">Switch to your account ID so a future account with your username could never become admin. On Render, add <b>ADMIN_USER_IDS</b> with this value, then remove ADMIN_USERNAMES:</p>
+      <div className="flex items-center gap-2">
+        <code className="rounded-lg bg-surface px-2.5 py-1.5 font-mono text-[12px]">{userId}</code>
+        <button className="btn-secondary h-8 text-[13px]" onClick={() => void navigator.clipboard.writeText(userId).then(() => setCopied(true))}><Copy className="size-3.5" /> {copied ? "Copied" : "Copy"}</button>
+      </div>
+    </div>
+  );
+}
+
+// ---- Locked: set up the authenticator app, or enter its code ----
+
+function LockFrame({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="mx-auto max-w-md py-8">
+      <div className="card space-y-5 p-7">
+        <div className="flex items-center gap-3">
+          <span className="grid size-11 place-items-center rounded-2xl bg-primary-container text-primary"><ShieldCheck className="size-6" /></span>
+          <div><h1 className="text-xl font-bold tracking-tight">{title}</h1><p className="text-[13px] text-ink-2">Admin needs a code from your authenticator app.</p></div>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function CodeInput({ value, onChange, onSubmit, placeholder = "123 456", label = "Code" }: { value: string; onChange: (v: string) => void; onSubmit: () => void; placeholder?: string; label?: string }) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => ref.current?.focus(), []);
+  return (
+    <input ref={ref} className="input h-12 w-full text-center font-mono text-xl tracking-[0.3em]" inputMode="text" autoComplete="one-time-code" aria-label={label}
+      placeholder={placeholder} value={value} maxLength={20} onChange={(e) => onChange(e.target.value)} onKeyDown={(e) => e.key === "Enter" && onSubmit()} />
+  );
+}
+
+function SetupScreen({ session }: { session: AdminSession }) {
+  const qc = useQueryClient();
+  const [code, setCode] = useState("");
+  const [codes, setCodes] = useState<string[] | null>(null);
+  const [saved, setSaved] = useState(false);
+  const start = useMutation({ mutationFn: async () => (await api.post<{ secret: string; otpauthUrl: string; qr: string }>("/admin/setup/start")).data });
+  const confirm = useMutation({
+    mutationFn: async () => (await api.post<{ backupCodes: string[] }>("/admin/setup/confirm", { code })).data,
+    onSuccess: (d) => setCodes(d.backupCodes),
+  });
+  const finish = () => void qc.invalidateQueries({ queryKey: ["admin", "session"] });
+
+  if (codes) {
+    return (
+      <LockFrame title="Save your backup codes">
+        <p className="text-[13px] text-ink-2">If you lose your phone, each of these opens admin once. They're shown only now: keep them somewhere safe (a password manager is ideal), not on the same phone.</p>
+        <BackupCodes codes={codes} />
+        <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} /> I've saved them somewhere safe</label>
+        <button className="btn-primary h-11 w-full" disabled={!saved} onClick={finish}>Open admin</button>
+      </LockFrame>
+    );
+  }
+  return (
+    <LockFrame title="Set up two-step verification">
+      {session.lockedUntil && <p className="rounded-lg bg-hard-soft px-3 py-2 text-[13px] text-hard">Too many wrong codes. Try again after {new Date(session.lockedUntil).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.</p>}
+      {!start.data ? (
+        <>
+          <ol className="list-decimal space-y-1.5 pl-5 text-[13px] text-ink-2">
+            <li>Install an authenticator app on your phone: Google Authenticator, Microsoft Authenticator, Authy, or your password manager.</li>
+            <li>Scan the QR code shown next.</li>
+            <li>Type the 6-digit code it shows.</li>
+          </ol>
+          <button className="btn-primary h-11 w-full" onClick={() => start.mutate()} disabled={start.isPending}>{start.isPending ? <Loader2 className="size-4 animate-spin" /> : <KeyRound className="size-4" />} Show QR code</button>
+          {start.isError && <p className="text-[13px] text-hard">{errorMessage(start.error)}</p>}
+        </>
+      ) : (
+        <>
+          <div className="flex flex-col items-center gap-3">
+            <img src={start.data.qr} alt="QR code for your authenticator app" className="size-52 rounded-xl border border-line bg-white p-2" />
+            <details className="w-full text-[12px] text-ink-2">
+              <summary className="cursor-pointer text-center">Can't scan? Enter this key instead</summary>
+              <code className="mt-2 block break-all rounded-lg bg-canvas p-2 text-center font-mono">{start.data.secret.match(/.{1,4}/g)?.join(" ")}</code>
+            </details>
+          </div>
+          <CodeInput value={code} onChange={setCode} onSubmit={() => code.trim() && confirm.mutate()} />
+          <button className="btn-primary h-11 w-full" disabled={confirm.isPending || code.replace(/\s/g, "").length < 6} onClick={() => confirm.mutate()}>
+            {confirm.isPending && <Loader2 className="size-4 animate-spin" />} Turn on and continue
+          </button>
+          {confirm.isError && <p className="text-[13px] text-hard">{errorMessage(confirm.error)}</p>}
+        </>
+      )}
+    </LockFrame>
+  );
+}
+
+function UnlockScreen({ session }: { session: AdminSession }) {
+  const qc = useQueryClient();
+  const [code, setCode] = useState("");
+  const [backup, setBackup] = useState(false);
+  const unlock = useMutation({
+    mutationFn: async () => (await api.post("/admin/unlock", { code })).data,
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["admin", "session"] }),
+    onError: () => setCode(""),
+  });
+  const submit = () => code.trim() && !unlock.isPending && unlock.mutate();
+  return (
+    <LockFrame title="Unlock admin">
+      {session.lockedUntil && !unlock.isError && <p className="rounded-lg bg-hard-soft px-3 py-2 text-[13px] text-hard">Too many wrong codes. Try again after {new Date(session.lockedUntil).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.</p>}
+      <p className="text-[13px] text-ink-2">{backup ? "Enter one of your backup codes. Each works once." : "Open your authenticator app and enter the 6-digit code for CodeAtlas Admin."}</p>
+      <CodeInput key={String(backup)} value={code} onChange={setCode} onSubmit={submit} placeholder={backup ? "xxxx-xxxx-xxxx" : "123 456"} label={backup ? "Backup code" : "Code"} />
+      <button className="btn-primary h-11 w-full" disabled={unlock.isPending || code.replace(/\s/g, "").length < 6} onClick={submit}>
+        {unlock.isPending && <Loader2 className="size-4 animate-spin" />} Unlock
+      </button>
+      {unlock.isError && <p className="text-[13px] text-hard">{errorMessage(unlock.error)}</p>}
+      <button className="w-full text-center text-[13px] text-ink-2 hover:text-ink" onClick={() => { setBackup(!backup); setCode(""); unlock.reset(); }}>
+        {backup ? "Use the authenticator app instead" : "Lost your phone? Use a backup code"}
+      </button>
+    </LockFrame>
+  );
+}
+
+function BackupCodes({ codes }: { codes: string[] }) {
+  const [copied, setCopied] = useState(false);
+  const text = `CodeAtlas admin backup codes (each works once)\n\n${codes.join("\n")}\n`;
+  const download = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+    a.download = "codeatlas-admin-backup-codes.txt";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  return (
+    <div className="space-y-3">
+      <ul className="grid grid-cols-2 gap-2 rounded-xl bg-canvas p-3 font-mono text-[13px]">{codes.map((c) => <li key={c}>{c}</li>)}</ul>
+      <div className="flex gap-2">
+        <button className="btn-secondary h-9 flex-1 text-[13px]" onClick={() => void navigator.clipboard.writeText(text).then(() => setCopied(true))}><Copy className="size-4" /> {copied ? "Copied" : "Copy"}</button>
+        <button className="btn-secondary h-9 flex-1 text-[13px]" onClick={download}><Download className="size-4" /> Download</button>
+      </div>
+    </div>
   );
 }
 
@@ -466,5 +664,102 @@ function UserModal({ id, onClose }: { id: string | null; onClose: () => void }) 
         </div>
       )}
     </Modal>
+  );
+}
+
+// ---- Log ----
+
+const ACTIONS: Record<string, string> = {
+  totp_setup: "Turned on two-step verification",
+  unlock: "Unlocked admin",
+  unlock_backup_code: "Unlocked admin with a backup code",
+  unlock_failed: "Wrong code",
+  unlock_locked_out: "Locked out after wrong codes",
+  lock: "Locked admin",
+  backup_codes_renewed: "Made new backup codes",
+  totp_reset_from_server: "Two-step verification reset from the server",
+  view_user: "Viewed user",
+  reset_ai_allowance: "Reset AI allowance",
+  sign_out_user: "Signed user out everywhere",
+  delete_user: "Deleted account",
+  delete_shared_answer: "Deleted shared AI answer",
+};
+const WARN = new Set(["unlock_failed", "unlock_locked_out", "delete_user", "totp_reset_from_server", "unlock_backup_code"]);
+
+function LogTab({ session }: { session: AdminSession }) {
+  const [page, setPage] = useState(0);
+  const q = useQuery({ queryKey: ["admin", "audit", page], queryFn: () => get<{ items: AuditEntry[]; total: number; pageSize: number }>("/audit", { page }), placeholderData: keepPreviousData });
+  const d = q.data;
+  const pages = d ? Math.max(1, Math.ceil(d.total / d.pageSize)) : 1;
+  return (
+    <div className="grid gap-6 lg:grid-cols-3">
+      <div className="lg:col-span-2">
+        <Card title="Admin log" icon={<ScrollText className="size-[18px] text-primary" />} action={<Refresh fetching={q.isFetching} onClick={() => void q.refetch()} />}>
+          {!d ? <Skeleton className="h-40" /> : d.items.length === 0 ? <p className="text-[13px] text-muted">Nothing yet.</p> : (
+            <ul className="divide-y divide-line text-[13px]">
+              {d.items.map((e) => (
+                <li key={e.id} className="flex items-start gap-3 py-2.5">
+                  <span className={clsx("mt-1.5 size-2 shrink-0 rounded-full", WARN.has(e.action) ? "bg-hard" : "bg-line-strong")} />
+                  <div className="min-w-0 flex-1">
+                    <p><b className="font-medium">{ACTIONS[e.action] ?? e.action}</b>{e.targetLabel && <span className="text-ink-2"> · {e.action === "delete_shared_answer" ? e.targetLabel : `@${e.targetLabel}`}</span>}{e.detail && <span className="text-ink-2"> · {e.detail}</span>}</p>
+                    <p className="truncate text-xs text-muted" title={e.userAgent ?? ""}>@{e.adminUsername} · {e.ip ?? "unknown IP"} · {shortAgent(e.userAgent)}</p>
+                  </div>
+                  <time className="shrink-0 text-xs text-muted" dateTime={e.at} title={new Date(e.at).toLocaleString()}>{timeAgo(e.at)}</time>
+                </li>
+              ))}
+            </ul>
+          )}
+          {d && pages > 1 && (
+            <div className="mt-3 flex items-center justify-end gap-2 text-[13px]">
+              <button className="btn-secondary h-8 px-2" disabled={page === 0} onClick={() => setPage(page - 1)} aria-label="Newer"><ChevronLeft className="size-4" /></button>
+              <span className="text-ink-2">Page {page + 1} of {pages}</span>
+              <button className="btn-secondary h-8 px-2" disabled={page + 1 >= pages} onClick={() => setPage(page + 1)} aria-label="Older"><ChevronRight className="size-4" /></button>
+            </div>
+          )}
+          <p className="mt-3 text-xs text-muted">The log can't be edited or cleared from the website. IPs come through Vercel's proxy, so treat them as a hint.</p>
+        </Card>
+      </div>
+      <SecurityCard session={session} />
+    </div>
+  );
+}
+
+function shortAgent(ua: string | null) {
+  if (!ua) return "unknown browser";
+  const browser = /Edg\//.test(ua) ? "Edge" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "Browser";
+  const os = /Mac OS X/.test(ua) ? "macOS" : /Windows/.test(ua) ? "Windows" : /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iOS" : /Linux/.test(ua) ? "Linux" : "";
+  return os ? `${browser} on ${os}` : browser;
+}
+
+function SecurityCard({ session }: { session: AdminSession }) {
+  const qc = useQueryClient();
+  const [code, setCode] = useState("");
+  const [open, setOpen] = useState(false);
+  const renew = useMutation({
+    mutationFn: async () => (await api.post<{ backupCodes: string[] }>("/admin/backup-codes", { code })).data,
+    onSuccess: () => {
+      setCode("");
+      void qc.invalidateQueries({ queryKey: ["admin", "session"] });
+      void qc.invalidateQueries({ queryKey: ["admin", "audit"] });
+    },
+  });
+  return (
+    <Card title="Security" icon={<ShieldCheck className="size-[18px] text-primary" />}>
+      <div className="space-y-3 text-[13px]">
+        <p className="flex items-center gap-2"><CheckCircle2 className="size-4 text-easy" /> Two-step verification is on</p>
+        <p className="text-ink-2">{session.backupCodesLeft} of 10 backup codes left.</p>
+        {!open && !renew.data && <button className="btn-secondary h-9 w-full text-[13px]" onClick={() => setOpen(true)}><KeyRound className="size-4" /> Make new backup codes</button>}
+        {open && !renew.data && (
+          <div className="space-y-2">
+            <p className="text-ink-2">Enter a code from your app. The old backup codes will stop working.</p>
+            <CodeInput value={code} onChange={setCode} onSubmit={() => renew.mutate()} />
+            <button className="btn-primary h-9 w-full text-[13px]" disabled={renew.isPending || code.replace(/\s/g, "").length < 6} onClick={() => renew.mutate()}>Make new codes</button>
+            {renew.isError && <p className="text-hard">{errorMessage(renew.error)}</p>}
+          </div>
+        )}
+        {renew.data && <><p className="font-medium">Your new backup codes (shown once):</p><BackupCodes codes={renew.data.backupCodes} /></>}
+        <p className="border-t border-line pt-3 text-xs text-muted">Lost your phone and your backup codes? Two-step verification can only be reset by someone with database access, using the admin:reset-2fa script in the server folder.</p>
+      </div>
+    </Card>
   );
 }

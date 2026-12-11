@@ -332,3 +332,32 @@ export const jobRuns = pgTable("job_runs", {
   ok: boolean("ok"),
   summary: text("summary"),
 }, (t) => [index("job_runs_job_idx").on(t.job, t.startedAt)]);
+
+// Two-step verification for the admin page (authenticator app). The secret is encrypted with a
+// key derived from JWT_SECRET; backup codes are stored as SHA-256 hashes and work once.
+export const adminSecurity = pgTable("admin_security", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  totpSecret: text("totp_secret").notNull(),
+  enabledAt: timestamp("enabled_at", { withTimezone: true }),
+  // The last 30-second step a code was accepted for, so a code can't be used twice.
+  lastStep: integer("last_step").notNull().default(0),
+  backupCodes: text("backup_codes").array().notNull().default([]),
+  failedAttempts: integer("failed_attempts").notNull().default(0),
+  lockedUntil: timestamp("locked_until", { withTimezone: true }),
+  createdAt: createdAt(),
+});
+
+// Everything done on the admin page, and every unlock attempt. Never edited or deleted by the app.
+export const adminAudit = pgTable("admin_audit", {
+  id: id(),
+  // Kept as text (not a foreign key) so the log survives the admin's or the target's deletion.
+  adminId: text("admin_id").notNull(),
+  adminUsername: text("admin_username").notNull(),
+  action: text("action").notNull(),
+  targetId: text("target_id"),
+  targetLabel: text("target_label"),
+  detail: text("detail"),
+  ip: text("ip"),
+  userAgent: text("user_agent"),
+  at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("admin_audit_at_idx").on(t.at)]);

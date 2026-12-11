@@ -120,6 +120,13 @@
       "when": 1797011423241,
       "tag": "0016_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797013569717,
+      "tag": "0017_admin_security",
+      "breakpoints": true
     }
   ]
 }
