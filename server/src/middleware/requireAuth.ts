@@ -67,13 +67,25 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
   }
   if (!user) throw unauthorized();
   req.user = user;
-  // "Last active" for the admin page; written at most every few minutes per user.
-  if (!user.lastSeenAt || Date.now() - user.lastSeenAt.getTime() > LAST_USED_RESOLUTION_MS) {
+  // "Last active" and app/extension versions for the admin page; written at most every few minutes.
+  const client = clientVersion(req.headers["x-codeatlas-client"]);
+  const stale = !user.lastSeenAt || Date.now() - user.lastSeenAt.getTime() > LAST_USED_RESOLUTION_MS;
+  const newVersion = client && (client.kind === "android" ? user.appVersion !== client.version : user.extensionVersion !== client.version);
+  if (stale || newVersion) {
     const now = new Date();
-    user.lastSeenAt = now;
-    await db.update(users).set({ lastSeenAt: now }).where(eq(users.id, user.id)).catch(() => undefined);
+    const set: Partial<User> = { lastSeenAt: now };
+    if (client?.kind === "android") Object.assign(set, { appVersion: client.version, appSeenAt: now });
+    if (client?.kind === "extension") Object.assign(set, { extensionVersion: client.version, extensionSeenAt: now });
+    Object.assign(user, set);
+    await db.update(users).set(set).where(eq(users.id, user.id)).catch(() => undefined);
   }
   next();
+}
+
+/** "android/2.2.0+15" or "extension/0.3.4" from the X-CodeAtlas-Client header. */
+export function clientVersion(header: string | string[] | undefined) {
+  const m = typeof header === "string" ? header.trim().match(/^(android|extension)\/([0-9][0-9A-Za-z.+-]{0,30})$/) : null;
+  return m ? { kind: m[1] as "android" | "extension", version: m[2] } : null;
 }
 
 /** Like requireAuth, but lets logged-out visitors through (req.user stays undefined). */

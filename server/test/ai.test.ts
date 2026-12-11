@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import { app, installFakeLeetCode, resetDb, signedInAgent } from "./helpers.js";
 import { env } from "../src/env.js";
-import { httpClient, lastFailure, parseSpokenNote, resetAiClientState, setAiClient, timing, type ChatMessage } from "../src/services/ai.js";
+import { httpClient, lastFailure, parseSpokenNote, rate, resetAiClientState, resetRate, setAiClient, timing, waitForSlot, type ChatMessage } from "../src/services/ai.js";
 
 let calls: ChatMessage[][] = [];
 
@@ -187,4 +187,60 @@ describe("notes from a voice explanation", () => {
     expect((await agent.post(`/api/ai/problems/${p.id}/voice-notes`).send({ transcript: said }).expect(200)).body.note).toEqual({ approach: said });
     expect(parseSpokenNote('{"approach": "x", "evil": "y", "timeComplexity": 5}')).toEqual({ approach: "x" });
   });
+});
+
+describe("AI rate limit", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    resetRate();
+  });
+
+  it("keeps calls under our per-minute cap: people wait briefly, then hear it's busy", async () => {
+    resetRate();
+    Object.assign(rate, { perMinute: 2, maxWaitMs: 60 });
+    vi.stubGlobal("fetch", async () => Response.json({ choices: [{ message: { content: "ok" } }] }));
+    const msgs: ChatMessage[] = [{ role: "system", content: "coach" }, { role: "user", content: "hi" }];
+    await httpClient.complete(msgs, { maxTokens: 10, temperature: 0 });
+    await httpClient.complete(msgs, { maxTokens: 10, temperature: 0 });
+    await expect(httpClient.complete(msgs, { maxTokens: 10, temperature: 0 })).rejects.toMatchObject({ code: "ai_busy" });
+  });
+
+  it("gives background work at most half the budget", async () => {
+    resetRate();
+    Object.assign(rate, { perMinute: 4 });
+    await waitForSlot({ background: true });
+    await waitForSlot({ background: true });
+    // A third background call would wait; a person still gets in straight away.
+    let third = false;
+    void waitForSlot({ background: true }).then(() => (third = true));
+    await waitForSlot();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(third).toBe(false);
+  });
+});
+
+describe("pre-generating NeetCode 150 answers", () => {
+  it("makes the pattern and three hints for every problem once, without using anyone's allowance", async () => {
+    const { startPrewarm, prewarmIdle, prewarmCoverage, prewarmState } = await import("../src/services/prewarm.js");
+    let made = 0;
+    setAiClient({ async complete(_m, opts) { expect(opts.background).toBe(true); made++; return { text: `answer ${made}`, model: "fake" }; } });
+    expect(startPrewarm()).toBe(true);
+    expect(startPrewarm()).toBe(false);
+    await prewarmIdle();
+    const s = prewarmState();
+    expect(s).toMatchObject({ running: false, problemsDone: 150, problemsTotal: 150, generated: 600, failed: 0 });
+    expect(await prewarmCoverage()).toEqual({ complete: 150, total: 150 });
+
+    // Run again: nothing left to make.
+    startPrewarm();
+    await prewarmIdle();
+    expect(prewarmState().generated).toBe(0);
+    expect(made).toBe(600);
+
+    // Someone asking now gets the shared answer for free.
+    const agent = await signedInAgent("hemant");
+    const p = (await agent.post("/api/problems").send({ leetcode: "two-sum" }).expect(201)).body;
+    const r = (await agent.post(`/api/ai/problems/${p.id}/hint`).send({ level: 2 }).expect(200)).body;
+    expect(r).toMatchObject({ cached: true, shared: true, used: 0 });
+  }, 60_000);
 });

@@ -2,7 +2,7 @@ import { and, eq, lt, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { jobRuns } from "../db/schema.js";
 
-export const JOBS = { sync: "LeetCode sync", notifications: "Reminders & weekly emails" } as const;
+export const JOBS = { sync: "LeetCode sync", notifications: "Reminders & weekly emails", prewarm: "AI answers for NeetCode 150" } as const;
 export type JobName = keyof typeof JOBS;
 
 /**

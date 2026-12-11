@@ -5,6 +5,7 @@ import '../state.dart';
 import '../ui.dart';
 import '../widgets.dart';
 import 'challenges_screen.dart';
+import 'feedback_screen.dart';
 import 'focus_screen.dart';
 import 'friends_screen.dart';
 import 'settings_screen.dart';
@@ -159,6 +160,7 @@ class _YouScreenState extends State<YouScreen> {
             _link(context, Icons.workspace_premium_outlined, 'Badges', earned == null ? 'Your achievements' : '$earned of $total earned',
                 _achievements == null ? null : () => push(context, AchievementsScreen(data: _achievements!))),
             _link(context, Icons.timer_outlined, 'Focus timer', 'Timed practice sessions', () => push(context, const FocusScreen())),
+            _link(context, Icons.feedback_outlined, 'Send feedback', 'Report a bug, suggest an idea', () => push(context, const FeedbackScreen())),
           ]),
         ),
       ),

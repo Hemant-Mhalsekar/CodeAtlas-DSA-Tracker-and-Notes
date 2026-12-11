@@ -77,6 +77,11 @@ export const users = pgTable("users", {
   verifyExpiresAt: timestamp("verify_expires_at", { withTimezone: true }),
   // Last request from any of the user's sessions (updated at most every few minutes). Admin page only.
   lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+  // Versions of the phone app and Chrome extension this user last used (from the X-CodeAtlas-Client header).
+  appVersion: text("app_version"),
+  appSeenAt: timestamp("app_seen_at", { withTimezone: true }),
+  extensionVersion: text("extension_version"),
+  extensionSeenAt: timestamp("extension_seen_at", { withTimezone: true }),
   createdAt: createdAt(),
 }, (t) => [index("users_leetcode_username_idx").on(t.leetcodeUsername), index("users_demo_idx").on(t.isDemo, t.demoExpiresAt)]);
 
@@ -361,3 +366,57 @@ export const adminAudit = pgTable("admin_audit", {
   userAgent: text("user_agent"),
   at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("admin_audit_at_idx").on(t.at)]);
+
+// Bug reports, ideas and questions from users, with the admin's status and reply.
+export const FEEDBACK_KINDS = ["BUG", "IDEA", "QUESTION"] as const;
+export const FEEDBACK_STATUSES = ["OPEN", "PLANNED", "IN_PROGRESS", "DONE", "WONT_DO"] as const;
+export const feedback = pgTable("feedback", {
+  id: id(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  kind: text("kind").$type<(typeof FEEDBACK_KINDS)[number]>().notNull(),
+  title: text("title").notNull(),
+  body: text("body").notNull(),
+  // Where it was sent from: the page or screen, website / android / extension, and the app version.
+  page: text("page"),
+  platform: text("platform").notNull().default("web"),
+  appVersion: text("app_version"),
+  status: text("status").$type<(typeof FEEDBACK_STATUSES)[number]>().notNull().default("OPEN"),
+  reply: text("reply"),
+  repliedAt: timestamp("replied_at", { withTimezone: true }),
+  // False when there's a reply or status change the user hasn't looked at yet.
+  seenByUser: boolean("seen_by_user").notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
+}, (t) => [index("feedback_user_idx").on(t.userId, t.createdAt), index("feedback_status_idx").on(t.status, t.createdAt)]);
+
+// A message shown to everyone at the top of the website and app (maintenance, new features).
+export const announcements = pgTable("announcements", {
+  id: id(),
+  message: text("message").notNull(),
+  tone: text("tone").$type<"info" | "warning">().notNull().default("info"),
+  link: text("link"),
+  startsAt: timestamp("starts_at", { withTimezone: true }).notNull().defaultNow(),
+  endsAt: timestamp("ends_at", { withTimezone: true }),
+  createdBy: text("created_by").notNull(),
+  createdAt: createdAt(),
+}, (t) => [index("announcements_window_idx").on(t.startsAt, t.endsAt)]);
+
+// Solo topic tracks: someone working through one topic's NeetCode 150 problems, Easy to Hard.
+// Progress comes from their solved problems; this only remembers that they started, the
+// optional deadline, and when they finished.
+export const topicTracks = pgTable("topic_tracks", {
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  topicId: text("topic_id").notNull(),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+  deadline: text("deadline"),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
+}, (t) => [primaryKey({ columns: [t.userId, t.topicId] })]);
+
+// The weekly topic challenge: everyone gets the same topic each week (Monday to Sunday, UTC);
+// people who join appear on that week's leaderboard.
+export const weeklyEntries = pgTable("weekly_entries", {
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  week: text("week").notNull(),
+  joinedAt: timestamp("joined_at", { withTimezone: true }).notNull().defaultNow(),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
+}, (t) => [primaryKey({ columns: [t.userId, t.week] }), index("weekly_entries_week_idx").on(t.week)]);

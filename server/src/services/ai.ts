@@ -13,7 +13,8 @@ import { HttpError } from "../lib/http.js";
 
 export interface ChatMessage { role: "system" | "user" | "assistant"; content: string }
 export interface AiClient {
-  complete(messages: ChatMessage[], opts: { maxTokens: number; temperature: number }): Promise<{ text: string; model: string }>;
+  /** `background` work (pre-generating answers) waits for a free slot and never takes more than half the rate. */
+  complete(messages: ChatMessage[], opts: { maxTokens: number; temperature: number; background?: boolean }): Promise<{ text: string; model: string }>;
 }
 
 const models = () => env.AI_MODEL.split(",").map((m) => m.trim()).filter(Boolean);
@@ -55,7 +56,51 @@ export function aiTraffic(now = Date.now()) {
     peakMinuteToday: peak.day === today ? peak.count : 0,
     peakAt: peak.day === today ? peak.at || null : null,
     rateLimit: 40,
+    ourLimit: rate.perMinute,
+    waiting: waiting,
   };
+}
+
+// ---- Staying under the provider's per-minute limit ----
+
+/** Our own cap (below NVIDIA's ~40/min, so a burst never gets rate-limited) and how long a person may wait for a slot. */
+export const rate = { perMinute: env.AI_RATE_LIMIT, maxWaitMs: 20_000 };
+let waiting = 0;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Waits until a call fits in the last minute's budget, then counts it. People wait up to
+ * `rate.maxWaitMs` (then get "busy"); background work uses at most half the budget and waits
+ * as long as it takes, so it never crowds people out.
+ */
+export async function waitForSlot({ background = false, deadline = Date.now() + rate.maxWaitMs } = {}) {
+  const cap = background ? Math.max(1, Math.floor(rate.perMinute / 2)) : rate.perMinute;
+  waiting++;
+  try {
+    for (;;) {
+      const now = Date.now();
+      const recent = calls.filter((t) => t > now - 60_000);
+      if (recent.length < cap) {
+        noteCall(now);
+        return;
+      }
+      // The slot frees up when the call `cap` places back leaves the 60-second window.
+      const freeAt = recent[recent.length - cap] + 60_000 + 25;
+      if (!background && freeAt > deadline) {
+        throw new HttpError(503, "The AI is busy right now. Try again in a minute.", "ai_busy");
+      }
+      await sleep(Math.max(25, Math.min(freeAt - now, 1000)));
+    }
+  } finally {
+    waiting--;
+  }
+}
+
+/** Tests: forget recent calls. */
+export function resetRate() {
+  calls.length = 0;
+  rate.perMinute = env.AI_RATE_LIMIT;
+  rate.maxWaitMs = 20_000;
 }
 export const aiModels = () => models();
 
@@ -76,25 +121,27 @@ const answerOf = (body: ChatBody) =>
 
 /** Calls the chat API, trying each configured model until one answers. */
 export const httpClient: AiClient = {
-  async complete(messages, { maxTokens, temperature }) {
+  async complete(messages, { maxTokens, temperature, background = false }) {
     const reasons: string[] = [];
     const started = Date.now();
+    // Nobody is waiting on background work, so it can take longer.
+    const total = background ? 10 * 60_000 : timing.totalMs;
     // Ask models not to think out loud ("/no_think" for Nemotron, chat_template_kwargs for others).
     const quiet: ChatMessage[] = messages.map((m, i) => (i === 0 && m.role === "system" ? { ...m, content: `${m.content}\n/no_think` } : m));
     for (const model of order()) {
-      const left = timing.totalMs - (Date.now() - started);
+      const left = total - (Date.now() - started);
       if (left < 3_000) {
         reasons.push(`${model}: skipped, out of time`);
         continue;
       }
       try {
-        const call = (extra: Record<string, unknown>) => {
-          noteCall();
+        const call = async (extra: Record<string, unknown>) => {
+          await waitForSlot({ background, deadline: started + total - 3_000 });
           return fetch(`${env.AI_BASE_URL.replace(/\/+$/, "")}/chat/completions`, {
             method: "POST",
             headers: { Authorization: `Bearer ${apiKey()}`, "Content-Type": "application/json", Accept: "application/json" },
             body: JSON.stringify({ model, messages: quiet, max_tokens: maxTokens + THINKING_ROOM, temperature, top_p: 0.9, stream: false, ...extra }),
-            signal: AbortSignal.timeout(Math.min(timing.perModelMs, left)),
+            signal: AbortSignal.timeout(Math.max(1_000, Math.min(timing.perModelMs, total - (Date.now() - started)))),
           });
         };
         let res = await call({ chat_template_kwargs: { enable_thinking: false, thinking: false } });
@@ -154,6 +201,7 @@ export function setAiClient(c: AiClient | null) {
 
 /** On when the server has a key (or a test installed a fake client). */
 const enabled = () => aiEnabled || client !== httpClient;
+export const aiAvailable = () => enabled();
 
 const today = () => new Date().toISOString().slice(0, 10);
 export const hashOf = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 16);
@@ -319,3 +367,19 @@ export async function notesFromSpeech(userId: string, problemLine: string, trans
   if (!Object.keys(note).length) note = { approach: transcript.trim() };
   return { note, ...(await usage(userId)) };
 }
+
+/**
+ * Generates and stores a shared answer nobody has asked for yet (pre-generating popular
+ * problems). Runs as background work: it waits for spare rate and counts towards no one's allowance.
+ */
+export async function generateShared(kind: string, key: string, prompt: string, maxTokens: number) {
+  if (!enabled()) throw new HttpError(503, "AI helpers aren't set up on this server yet.", "ai_disabled");
+  const { text, model } = await client.complete(
+    [{ role: "system", content: SYSTEM }, { role: "user", content: prompt }],
+    { maxTokens, temperature: 0.3, background: true },
+  );
+  await db.insert(aiShared).values({ kind, key, content: text, model }).onConflictDoNothing();
+}
+
+/** Problem details as the prompts expect them, for a catalog problem nobody's notes are attached to. */
+export const bareProblem = (problem: ProblemLike["problem"]): ProblemLike => ({ problem, patterns: [], mistakes: [], notes: null, note: {} });

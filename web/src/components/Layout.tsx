@@ -4,7 +4,9 @@ import { DemoBanner } from "./Demo";
 import { ThemeToggle } from "./ThemeToggle";
 import { AchievementCelebration } from "./Achievements";
 import { clsx } from "clsx";
-import { Award, LogOut, Menu, RefreshCw, Search, Settings, ShieldCheck, Timer, UserRound, X } from "lucide-react";
+import { Award, LogOut, Menu, MessageSquarePlus, RefreshCw, Search, Settings, ShieldCheck, Timer, UserRound, X } from "lucide-react";
+import { AnnouncementBanner } from "./AnnouncementBanner";
+import { useFeedback } from "../pages/Feedback";
 import { Suspense, useState } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -67,6 +69,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         <NavLink to="/settings" onClick={onNavigate} className={({ isActive }) => clsx("flex items-center gap-3 rounded-xl px-3 py-2 font-medium", isActive ? "bg-primary-container text-primary" : "text-ink-2 hover:bg-canvas")}>
           <Settings className="size-[18px]" /> Settings
         </NavLink>
+        <FeedbackLink onNavigate={onNavigate} />
         {user?.isAdmin && (
           <NavLink to="/admin" onClick={onNavigate} className={({ isActive }) => clsx("flex items-center gap-3 rounded-xl px-3 py-2 font-medium", isActive ? "bg-primary-container text-primary" : "text-ink-2 hover:bg-canvas")}>
             <ShieldCheck className="size-[18px]" /> Admin
@@ -83,6 +86,17 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         )}
       </div>
     </div>
+  );
+}
+
+function FeedbackLink({ onNavigate }: { onNavigate?: () => void }) {
+  const { data } = useFeedback();
+  const unread = data?.unread ?? 0;
+  return (
+    <NavLink to="/feedback" onClick={onNavigate} className={({ isActive }) => clsx("flex items-center gap-3 rounded-xl px-3 py-2 font-medium", isActive ? "bg-primary-container text-primary" : "text-ink-2 hover:bg-canvas")}>
+      <MessageSquarePlus className="size-[18px]" /> <span className="flex-1">Feedback</span>
+      {unread > 0 && <span className="rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-white" aria-label={`${unread} new replies`}>{unread}</span>}
+    </NavLink>
   );
 }
 
@@ -228,6 +242,7 @@ export function AppLayout({ allowGuest = false }: { allowGuest?: boolean }) {
           <UserMenu />
         </div>
       </header>
+      <AnnouncementBanner />
       <PhoneAppBanner />
       <DemoBanner user={user} />
       <AchievementCelebration />

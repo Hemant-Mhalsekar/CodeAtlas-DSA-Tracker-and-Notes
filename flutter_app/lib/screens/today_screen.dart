@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../announcement_banner.dart';
 import '../api.dart';
 import '../home_widget_sync.dart';
 import '../reminders.dart';
@@ -154,6 +155,7 @@ class _TodayScreenState extends State<TodayScreen> {
     final children = <Widget>[
       ScreenTitle('Hi, ${app.firstName}', subtitle: longDate(DateTime.now()), trailing: const AvatarButton()),
       if (app.update != null) _updateBanner(context, app),
+      const AnnouncementBanner(),
       if (_offline) OfflineNote(pending: app.api.pendingReviews),
     ];
 

@@ -1,17 +1,18 @@
 import { Router } from "express";
-import { and, count, desc, eq, gte, ilike, inArray, isNotNull, or, sql, sum } from "drizzle-orm";
+import { and, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, or, sql, sum } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db/index.js";
 import QRCode from "qrcode";
-import { adminAudit, adminSecurity, aiShared, aiUsage, extensionTokens, jobRuns, leetcodeSnapshots, problems, reviews, userProblems, users, voiceNotes } from "../db/schema.js";
+import { adminAudit, adminSecurity, announcements, feedback, FEEDBACK_KINDS, FEEDBACK_STATUSES, aiShared, aiUsage, extensionTokens, jobRuns, leetcodeSnapshots, problems, reviews, userProblems, users, voiceNotes } from "../db/schema.js";
 import { adminByUsernameOnly, adminUnlock, audit, clearAdminCookie, requireAdmin, requireAdminUnlocked, requireSameOrigin, setAdminCookie, ADMIN_IDLE_MS, ADMIN_MAX_MS } from "../lib/admin.js";
 import { decryptSecret, encryptSecret, hashBackupCode, newBackupCodes, newSecret, otpauthUrl, verifyCode } from "../lib/totp.js";
 import { HttpError, notFound } from "../lib/http.js";
 import { currentUser, requireAuth } from "../middleware/requireAuth.js";
 import { aiEnabled, env } from "../env.js";
-import { aiModels, aiTraffic, lastFailure, lastSuccess } from "../services/ai.js";
+import { aiAvailable, aiModels, aiTraffic, lastFailure, lastSuccess } from "../services/ai.js";
 import { MAX_LIVE_DEMOS } from "../services/demo.js";
 import { JOBS } from "../services/jobs.js";
+import { prewarmCoverage, prewarmState, startPrewarm, stopPrewarm } from "../services/prewarm.js";
 
 /**
  * The admin page: how CodeAtlas is doing. Only accounts in ADMIN_USER_IDS / ADMIN_USERNAMES get
@@ -189,6 +190,13 @@ adminRouter.get("/overview", async (_req, res) => {
     db.select({ day: dayOf(users.createdAt), n: count() }).from(users)
       .where(and(real, gte(users.createdAt, daysAgo(13)))).groupBy(dayOf(users.createdAt)),
   ]);
+  // Versions in use over the last 30 days.
+  const month = daysAgo(29);
+  const [appVersions, extVersions, [openFeedback]] = await Promise.all([
+    db.select({ version: users.appVersion, n: count() }).from(users).where(and(real, gte(users.appSeenAt, month))).groupBy(users.appVersion).orderBy(desc(count())),
+    db.select({ version: users.extensionVersion, n: count() }).from(users).where(and(real, gte(users.extensionSeenAt, month))).groupBy(users.extensionVersion).orderBy(desc(count())),
+    db.select({ n: count() }).from(feedback).where(eq(feedback.status, "OPEN")),
+  ]);
   res.json({
     users: { total: num(u.total), newThisWeek: num(u.newWeek), activeToday: num(u.activeToday), activeThisWeek: num(u.activeWeek), leetcodeLinked: num(u.linked) },
     problems: { total: num(p.total), today: num(p.today) },
@@ -196,6 +204,11 @@ adminRouter.get("/overview", async (_req, res) => {
     voiceNotes: { total: num(v.total), today: num(v.today) },
     demos: { live: num(demos.live), max: MAX_LIVE_DEMOS },
     signups: series(signups, 14),
+    versions: {
+      app: appVersions.map((v) => ({ version: v.version ?? "?", users: num(v.n) })),
+      extension: extVersions.map((v) => ({ version: v.version ?? "?", users: num(v.n) })),
+    },
+    openFeedback: num(openFeedback.n),
   });
 });
 
@@ -240,7 +253,19 @@ adminRouter.get("/ai", async (_req, res) => {
       })),
     },
     topUsersToday: topUsers,
+    prewarm: { ...prewarmState(), coverage: await prewarmCoverage() },
   });
+});
+
+/** Starts (or stops) pre-generating shared answers for the NeetCode 150. */
+adminRouter.post("/ai/prewarm", async (req, res) => {
+  const { action } = z.object({ action: z.enum(["start", "stop"]) }).parse(req.body ?? {});
+  if (action === "start") {
+    if (!aiAvailable()) throw new HttpError(400, "AI is off on the server.", "ai_disabled");
+    startPrewarm();
+  } else stopPrewarm();
+  await audit(req, action === "start" ? "prewarm_start" : "prewarm_stop");
+  res.json(prewarmState());
 });
 
 /** Removes a shared answer (a bad one): the next person who asks gets a fresh answer. */
@@ -367,5 +392,77 @@ adminRouter.delete("/users/:id", async (req, res) => {
   await db.delete(users).where(eq(users.id, u.id));
   await audit(req, "delete_user", { id: u.id, label: u.username }, `${u.email}`);
   console.log(`[admin] ${me.username} deleted account ${u.username}`);
+  res.status(204).end();
+});
+
+// ---- Feedback inbox ----
+
+adminRouter.get("/feedback", async (req, res) => {
+  const { status, kind, page } = z.object({
+    status: z.enum([...FEEDBACK_STATUSES, "ALL"]).default("OPEN"),
+    kind: z.enum([...FEEDBACK_KINDS, "ALL"]).default("ALL"),
+    page: z.coerce.number().int().min(0).max(1000).default(0),
+  }).parse(req.query);
+  const where = and(status === "ALL" ? undefined : eq(feedback.status, status), kind === "ALL" ? undefined : eq(feedback.kind, kind));
+  const [items, [total], counts] = await Promise.all([
+    db.select({
+      id: feedback.id, kind: feedback.kind, title: feedback.title, body: feedback.body, page: feedback.page, platform: feedback.platform,
+      appVersion: feedback.appVersion, status: feedback.status, reply: feedback.reply, repliedAt: feedback.repliedAt, createdAt: feedback.createdAt,
+      userId: feedback.userId, username: users.username,
+    }).from(feedback).innerJoin(users, eq(users.id, feedback.userId)).where(where).orderBy(desc(feedback.createdAt)).limit(30).offset(page * 30),
+    db.select({ n: count() }).from(feedback).where(where),
+    db.select({ status: feedback.status, n: count() }).from(feedback).groupBy(feedback.status),
+  ]);
+  res.json({ items, total: num(total.n), page, pageSize: 30, counts: Object.fromEntries(counts.map((c) => [c.status, num(c.n)])) });
+});
+
+/** Changes a report's status and/or replies to it; the user sees a "new reply" badge. */
+adminRouter.patch("/feedback/:id", async (req, res) => {
+  const input = z.object({
+    status: z.enum(FEEDBACK_STATUSES).optional(),
+    reply: z.string().trim().max(2000).optional(),
+  }).parse(req.body ?? {});
+  const row = await db.query.feedback.findFirst({ where: eq(feedback.id, String(req.params.id)) });
+  if (!row) throw notFound("That report is gone.");
+  const set: Partial<typeof feedback.$inferInsert> = {};
+  if (input.status && input.status !== row.status) set.status = input.status;
+  if (input.reply !== undefined && input.reply !== (row.reply ?? "")) Object.assign(set, { reply: input.reply || null, repliedAt: input.reply ? new Date() : null });
+  if (!Object.keys(set).length) return void res.status(204).end();
+  set.seenByUser = false;
+  await db.update(feedback).set(set).where(eq(feedback.id, row.id));
+  await audit(req, "feedback_update", { id: row.id, label: row.title }, [set.status && `status ${set.status}`, set.reply !== undefined && (set.reply ? "replied" : "removed reply")].filter(Boolean).join(", "));
+  res.status(204).end();
+});
+
+// ---- Announcement banner ----
+
+adminRouter.get("/announcements", async (_req, res) => {
+  const items = await db.select().from(announcements).orderBy(desc(announcements.startsAt)).limit(20);
+  res.json({ items });
+});
+
+adminRouter.post("/announcements", async (req, res) => {
+  const me = currentUser(req);
+  const input = z.object({
+    message: z.string().trim().min(3).max(280),
+    tone: z.enum(["info", "warning"]).default("info"),
+    link: z.url({ protocol: /^https?$/ }).max(300).optional().or(z.literal("").transform(() => undefined)),
+    hours: z.number().int().min(1).max(24 * 60).optional(),
+  }).parse(req.body ?? {});
+  const now = new Date();
+  // One banner at a time: end the one that's showing.
+  await db.update(announcements).set({ endsAt: now }).where(or(isNull(announcements.endsAt), gte(announcements.endsAt, now)));
+  const [a] = await db.insert(announcements).values({
+    message: input.message, tone: input.tone, link: input.link ?? null, startsAt: now,
+    endsAt: input.hours ? new Date(now.getTime() + input.hours * 3600_000) : null, createdBy: me.username,
+  }).returning();
+  await audit(req, "announcement_start", { id: a.id, label: input.message.slice(0, 80) });
+  res.status(201).json(a);
+});
+
+adminRouter.post("/announcements/:id/end", async (req, res) => {
+  const [a] = await db.update(announcements).set({ endsAt: new Date() }).where(eq(announcements.id, String(req.params.id))).returning();
+  if (!a) throw notFound("Not found.");
+  await audit(req, "announcement_end", { id: a.id, label: a.message.slice(0, 80) });
   res.status(204).end();
 });

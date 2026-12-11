@@ -28,6 +28,8 @@ import { companiesRouter } from "./routes/companies.js";
 import { downloadsRouter } from "./routes/downloads.js";
 import { voiceRouter } from "./routes/voice.js";
 import { adminRouter } from "./routes/admin.js";
+import { topicsRouter } from "./routes/topics.js";
+import { announcementsRouter, feedbackRouter } from "./routes/feedback.js";
 import { aiRouter } from "./routes/ai.js";
 
 export function createApp() {
@@ -65,6 +67,9 @@ export function createApp() {
   app.use("/api/voice", voiceRouter);
   app.use("/api/ai", aiRouter);
   app.use("/api/admin", adminRouter);
+  app.use("/api/feedback", feedbackRouter);
+  app.use("/api/announcements", announcementsRouter);
+  app.use("/api", topicsRouter);
   app.use("/api", insightsRouter);
   // socialRouter first: it serves public profiles to logged-out visitors before requiring auth.
   app.use("/api", socialRouter);

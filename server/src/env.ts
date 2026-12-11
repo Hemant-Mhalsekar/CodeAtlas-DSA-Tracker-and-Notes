@@ -29,6 +29,8 @@ const schema = z.object({
   // Comma-separated: the first model that answers is used (catalogs retire models now and then).
   AI_MODEL: z.string().trim().default("z-ai/glm-5.3-flash,nvidia/nemotron-3.5-lightning-30b-a3b,minimaxai/minimax-m3.1-flash,mistralai/mistral-large-4-1t-a52b"),
   AI_DAILY_LIMIT: z.coerce.number().int().min(1).max(500).default(20),
+  // Calls per minute we allow ourselves to the AI provider (NVIDIA's free tier allows about 40).
+  AI_RATE_LIMIT: z.coerce.number().int().min(1).max(1000).default(36),
   // Who can open /admin on the website: account IDs (preferred: they can never be taken over),
   // or usernames (older setting, still accepted). Comma-separated.
   ADMIN_USER_IDS: z.string().default("").transform((v) => v.split(",").map((u) => u.trim()).filter(Boolean)),

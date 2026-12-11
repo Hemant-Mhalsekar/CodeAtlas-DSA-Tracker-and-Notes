@@ -13,7 +13,7 @@ beforeEach(async () => {
 
 const zero: AchievementStats = {
   solved: 0, hard: 0, longestStreak: 0, notes: 0, reviews: 0, topicsCompleted: 0, topicsTotal: 18, topicsStarted: 0,
-  mocks: 0, bestMock: 0, focusMinutes: 0, friends: 0, challenges: 0, sharedNotes: 0, contests: 0,
+  mocks: 0, bestMock: 0, focusMinutes: 0, friends: 0, challenges: 0, sharedNotes: 0, contests: 0, weeklyWins: 0,
 };
 
 describe("achievement rules", () => {

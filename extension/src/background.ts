@@ -23,7 +23,7 @@ async function api<T>(path: string, init: RequestInit = {}, override?: { token: 
   try {
     res = await fetch(`${s.apiBase ?? SITE_URL}/api${path}`, {
       ...init,
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${s.token}`, ...(init.headers ?? {}) },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${s.token}`, "X-CodeAtlas-Client": `extension/${__VERSION__}`, ...(init.headers ?? {}) },
     });
   } catch {
     throw new ApiError("Couldn't reach CodeAtlas. Check your connection (the server may be waking up — try again in a minute).", "network");

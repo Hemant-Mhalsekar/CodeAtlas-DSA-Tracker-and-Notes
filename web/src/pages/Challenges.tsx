@@ -6,6 +6,7 @@ import { Link, useSearchParams } from "react-router";
 import { Alert, Avatar, DifficultyBadge, EmptyState, Field, Modal, Skeleton } from "../components/ui";
 import { useChallengeAction, useChallenges, useFriends, useSkillMap } from "../hooks/queries";
 import { api, errorMessage, type Challenge, type GoalKind } from "../lib/api";
+import { WeeklyChallengeCard } from "./Tracks";
 import { addDays, localDay, startOfLocalDayIso } from "../lib/dates";
 import { problemLabel, timeAgo } from "../lib/format";
 
@@ -36,6 +37,10 @@ export function ChallengesPage() {
           <p className="mt-1 text-ink-2">Race your friends to a target. Progress counts solves inside the challenge dates, synced from LeetCode or logged here.</p>
         </div>
         <button className="btn-primary" onClick={() => setCreating(true)}><Plus className="size-4" /> New challenge</button>
+      </div>
+      <div className="mb-8">
+        <WeeklyChallengeCard />
+        <p className="mt-2 text-xs text-muted">Want to master a topic at your own pace? Try a <Link to="/tracks" className="font-medium text-primary hover:underline">topic track</Link>.</p>
       </div>
       {isLoading || !data ? <div className="grid gap-6 lg:grid-cols-2"><Skeleton className="h-64" /><Skeleton className="h-64" /></div> : (
         <div className="space-y-8">

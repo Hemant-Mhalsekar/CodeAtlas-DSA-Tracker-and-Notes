@@ -17,6 +17,9 @@ const page = <K extends string>(load: () => Promise<Record<K, ComponentType>>, n
 import { NotFound } from "./components/NotFound";
 const DashboardPage = page(() => import("./pages/Dashboard"), "DashboardPage");
 const AdminPage = page(() => import("./pages/Admin"), "AdminPage");
+const FeedbackPage = page(() => import("./pages/Feedback"), "FeedbackPage");
+const TracksPage = page(() => import("./pages/Tracks"), "TracksPage");
+const TrackPage = page(() => import("./pages/Tracks"), "TrackPage");
 const ProblemsPage = page(() => import("./pages/Problems"), "ProblemsPage");
 const ProblemDetailPage = page(() => import("./pages/ProblemDetail"), "ProblemDetailPage");
 const NotesPage = page(() => import("./pages/Notes"), "NotesPage");
@@ -91,6 +94,9 @@ const router = createBrowserRouter([
       { path: "/connect", element: <ConnectPage /> },
       { path: "/settings", element: <SettingsPage /> },
       { path: "/admin", element: <AdminPage /> },
+      { path: "/feedback", element: <FeedbackPage /> },
+      { path: "/tracks", element: <TracksPage /> },
+      { path: "/tracks/:id", element: <TrackPage /> },
       { path: "*", element: <NotFound /> },
     ],
   },
