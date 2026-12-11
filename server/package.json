@@ -13,7 +13,8 @@
     "db:migrate": "tsx --env-file=.env src/db/migrate.ts",
     "db:migrate:prod": "node dist/db/migrate.js",
     "lc:check": "tsx src/scripts/lcCheck.ts",
-    "db:seed": "tsx --env-file=.env src/scripts/seedDemo.ts"
+    "db:seed": "tsx --env-file=.env src/scripts/seedDemo.ts",
+    "admin:reset-2fa": "tsx src/scripts/resetAdmin2fa.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
@@ -27,6 +28,7 @@
     "passport": "^0.7.0",
     "passport-google-oauth20": "^2.0.0",
     "pg": "^8.23.1",
+    "qrcode": "^1.5.4",
     "web-push": "^4.0.0",
     "zod": "^4.6.7"
   },
@@ -39,6 +41,7 @@
     "@types/passport": "^1.0.17",
     "@types/passport-google-oauth20": "^2.0.17",
     "@types/pg": "^8.23.1",
+    "@types/qrcode": "^1.5.6",
     "@types/supertest": "^7.2.1",
     "@types/web-push": "^3.6.4",
     "drizzle-kit": "^0.31.11",

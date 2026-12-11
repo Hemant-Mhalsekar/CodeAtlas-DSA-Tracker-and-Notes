@@ -2,8 +2,10 @@ import { Router } from "express";
 import { and, count, desc, eq, gte, ilike, inArray, isNotNull, or, sql, sum } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db/index.js";
-import { aiShared, aiUsage, extensionTokens, jobRuns, leetcodeSnapshots, problems, reviews, userProblems, users, voiceNotes } from "../db/schema.js";
-import { requireAdmin } from "../lib/admin.js";
+import QRCode from "qrcode";
+import { adminAudit, adminSecurity, aiShared, aiUsage, extensionTokens, jobRuns, leetcodeSnapshots, problems, reviews, userProblems, users, voiceNotes } from "../db/schema.js";
+import { adminByUsernameOnly, adminUnlock, audit, clearAdminCookie, requireAdmin, requireAdminUnlocked, requireSameOrigin, setAdminCookie, ADMIN_IDLE_MS, ADMIN_MAX_MS } from "../lib/admin.js";
+import { decryptSecret, encryptSecret, hashBackupCode, newBackupCodes, newSecret, otpauthUrl, verifyCode } from "../lib/totp.js";
 import { HttpError, notFound } from "../lib/http.js";
 import { currentUser, requireAuth } from "../middleware/requireAuth.js";
 import { aiEnabled, env } from "../env.js";
@@ -11,9 +13,145 @@ import { aiModels, aiTraffic, lastFailure, lastSuccess } from "../services/ai.js
 import { MAX_LIVE_DEMOS } from "../services/demo.js";
 import { JOBS } from "../services/jobs.js";
 
-/** The admin page: how CodeAtlas is doing. Only usernames in ADMIN_USERNAMES get in. */
+/**
+ * The admin page: how CodeAtlas is doing. Only accounts in ADMIN_USER_IDS / ADMIN_USERNAMES get
+ * in (everyone else: 404), and only after entering a code from their authenticator app.
+ */
 export const adminRouter = Router();
-adminRouter.use(requireAuth, requireAdmin);
+adminRouter.use(requireAuth, requireAdmin, requireSameOrigin);
+
+// ---- Two-step verification: set up, unlock, lock ----
+
+const MAX_FAILURES = 5;
+const LOCKOUT_MS = 15 * 60 * 1000;
+
+const securityOf = (userId: string) => db.query.adminSecurity.findFirst({ where: eq(adminSecurity.userId, userId) });
+
+adminRouter.get("/session", async (req, res) => {
+  const me = currentUser(req);
+  const sec = await securityOf(me.id);
+  const unlock = adminUnlock(req);
+  res.json({
+    totpEnabled: Boolean(sec?.enabledAt),
+    unlocked: Boolean(unlock && sec?.enabledAt),
+    hardLimitAt: unlock ? new Date(unlock.unlockedAt + ADMIN_MAX_MS).toISOString() : null,
+    idleMinutes: ADMIN_IDLE_MS / 60_000,
+    backupCodesLeft: sec?.enabledAt ? sec.backupCodes.length : null,
+    lockedUntil: sec?.lockedUntil && sec.lockedUntil > new Date() ? sec.lockedUntil : null,
+    userId: me.id,
+    byUsernameOnly: adminByUsernameOnly(me),
+  });
+});
+
+/** Starts setup: a new secret and its QR code. Only before two-step verification is on. */
+adminRouter.post("/setup/start", async (req, res) => {
+  const me = currentUser(req);
+  const sec = await securityOf(me.id);
+  if (sec?.enabledAt) throw new HttpError(409, "Two-step verification is already set up.", "totp_enabled");
+  const secret = newSecret();
+  const stored = encryptSecret(secret, env.JWT_SECRET);
+  await db.insert(adminSecurity).values({ userId: me.id, totpSecret: stored })
+    .onConflictDoUpdate({ target: adminSecurity.userId, set: { totpSecret: stored, lastStep: 0, failedAttempts: 0, lockedUntil: null } });
+  const url = otpauthUrl(secret, me.username);
+  res.json({ secret, otpauthUrl: url, qr: await QRCode.toDataURL(url, { margin: 1, width: 220 }) });
+});
+
+/** Counts a wrong code; after five, unlocking is refused for 15 minutes. */
+async function wrongCode(req: Parameters<typeof audit>[0], userId: string, failures: number) {
+  const n = failures + 1;
+  const lock = n >= MAX_FAILURES;
+  await db.update(adminSecurity)
+    .set({ failedAttempts: lock ? 0 : n, lockedUntil: lock ? new Date(Date.now() + LOCKOUT_MS) : null })
+    .where(eq(adminSecurity.userId, userId));
+  await audit(req, lock ? "unlock_locked_out" : "unlock_failed");
+  throw lock
+    ? new HttpError(429, "Too many wrong codes. Admin is locked for 15 minutes.", "admin_lockout")
+    : new HttpError(400, `That code didn't work. ${MAX_FAILURES - n} ${MAX_FAILURES - n === 1 ? "try" : "tries"} left before a 15-minute lock.`, "bad_code");
+}
+
+function refuseIfLocked(sec: { lockedUntil: Date | null }) {
+  if (sec.lockedUntil && sec.lockedUntil > new Date()) {
+    const mins = Math.ceil((sec.lockedUntil.getTime() - Date.now()) / 60_000);
+    throw new HttpError(429, `Too many wrong codes. Try again in ${mins} minute${mins === 1 ? "" : "s"}.`, "admin_lockout");
+  }
+}
+
+const codeBody = z.object({ code: z.string().trim().min(6).max(20) });
+
+/** Finishes setup with the first code from the app; returns the backup codes (shown once). */
+adminRouter.post("/setup/confirm", async (req, res) => {
+  const me = currentUser(req);
+  const { code } = codeBody.parse(req.body ?? {});
+  const sec = await securityOf(me.id);
+  if (!sec) throw new HttpError(400, "Start the setup first.", "no_setup");
+  if (sec.enabledAt) throw new HttpError(409, "Two-step verification is already set up.", "totp_enabled");
+  refuseIfLocked(sec);
+  const step = verifyCode(decryptSecret(sec.totpSecret, env.JWT_SECRET), code, sec.lastStep);
+  if (step === null) await wrongCode(req, me.id, sec.failedAttempts);
+  const codes = newBackupCodes();
+  await db.update(adminSecurity)
+    .set({ enabledAt: new Date(), lastStep: step!, backupCodes: codes.map(hashBackupCode), failedAttempts: 0, lockedUntil: null })
+    .where(eq(adminSecurity.userId, me.id));
+  await audit(req, "totp_setup");
+  res.json({ backupCodes: codes, ...setAdminCookie(res, me) });
+});
+
+/** Unlocks admin with a 6-digit code, or a backup code (each works once). */
+adminRouter.post("/unlock", async (req, res) => {
+  const me = currentUser(req);
+  const { code } = codeBody.parse(req.body ?? {});
+  const sec = await securityOf(me.id);
+  if (!sec?.enabledAt) throw new HttpError(400, "Set up two-step verification first.", "no_setup");
+  refuseIfLocked(sec);
+  const digits = code.replace(/\s+/g, "");
+  if (/^\d{6}$/.test(digits)) {
+    const step = verifyCode(decryptSecret(sec.totpSecret, env.JWT_SECRET), digits, sec.lastStep);
+    if (step === null) await wrongCode(req, me.id, sec.failedAttempts);
+    await db.update(adminSecurity).set({ lastStep: step!, failedAttempts: 0 }).where(eq(adminSecurity.userId, me.id));
+    await audit(req, "unlock");
+    return void res.json({ backupCodesLeft: sec.backupCodes.length, ...setAdminCookie(res, me) });
+  }
+  const hash = hashBackupCode(code);
+  if (!sec.backupCodes.includes(hash)) await wrongCode(req, me.id, sec.failedAttempts);
+  const left = sec.backupCodes.filter((h) => h !== hash);
+  await db.update(adminSecurity).set({ backupCodes: left, failedAttempts: 0 }).where(eq(adminSecurity.userId, me.id));
+  await audit(req, "unlock_backup_code", undefined, `${left.length} backup codes left`);
+  res.json({ backupCodesLeft: left.length, ...setAdminCookie(res, me) });
+});
+
+adminRouter.post("/lock", async (req, res) => {
+  clearAdminCookie(res);
+  await audit(req, "lock");
+  res.status(204).end();
+});
+
+// Everything below needs the code.
+adminRouter.use(requireAdminUnlocked);
+
+/** New backup codes (the old ones stop working). Needs a current code from the app. */
+adminRouter.post("/backup-codes", async (req, res) => {
+  const me = currentUser(req);
+  const { code } = codeBody.parse(req.body ?? {});
+  const sec = await securityOf(me.id);
+  if (!sec?.enabledAt) throw new HttpError(400, "Set up two-step verification first.", "no_setup");
+  refuseIfLocked(sec);
+  const step = verifyCode(decryptSecret(sec.totpSecret, env.JWT_SECRET), code, sec.lastStep);
+  if (step === null) await wrongCode(req, me.id, sec.failedAttempts);
+  const codes = newBackupCodes();
+  await db.update(adminSecurity).set({ backupCodes: codes.map(hashBackupCode), lastStep: step!, failedAttempts: 0 }).where(eq(adminSecurity.userId, me.id));
+  await audit(req, "backup_codes_renewed");
+  res.json({ backupCodes: codes });
+});
+
+/** The audit log, newest first. */
+adminRouter.get("/audit", async (req, res) => {
+  const { page } = z.object({ page: z.coerce.number().int().min(0).max(1000).default(0) }).parse(req.query);
+  const [items, [total]] = await Promise.all([
+    db.select().from(adminAudit).orderBy(desc(adminAudit.at)).limit(50).offset(page * 50),
+    db.select({ n: count() }).from(adminAudit),
+  ]);
+  res.json({ items, total: num(total.n), page, pageSize: 50 });
+});
 
 const startOfUtcDay = (d = new Date()) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
 const daysAgo = (n: number) => new Date(startOfUtcDay().getTime() - n * 86_400_000);
@@ -110,6 +248,7 @@ adminRouter.delete("/ai/shared", async (req, res) => {
   const { kind, key } = z.object({ kind: z.string().min(1), key: z.string().min(1) }).parse(req.body ?? {});
   const gone = await db.delete(aiShared).where(and(eq(aiShared.kind, kind), eq(aiShared.key, key))).returning({ key: aiShared.key });
   if (!gone.length) throw notFound("That shared answer is already gone.");
+  await audit(req, "delete_shared_answer", { id: key, label: kind });
   res.status(204).end();
 });
 
@@ -177,6 +316,7 @@ adminRouter.get("/users/:id", async (req, res) => {
   const id = String(req.params.id);
   const u = await db.query.users.findFirst({ where: eq(users.id, id) });
   if (!u) throw notFound("User not found.");
+  await audit(req, "view_user", { id: u.id, label: u.username });
   const [[p], [r], [v], [ai], [ext], snap] = await Promise.all([
     db.select({ n: count() }).from(userProblems).where(eq(userProblems.userId, id)),
     db.select({ n: count(), last: sql<Date | null>`max(${reviews.reviewedAt})` }).from(reviews).where(eq(reviews.userId, id)),
@@ -204,6 +344,7 @@ const target = async (id: string) => {
 adminRouter.post("/users/:id/reset-ai", async (req, res) => {
   const u = await target(String(req.params.id));
   await db.delete(aiUsage).where(and(eq(aiUsage.userId, u.id), eq(aiUsage.day, today())));
+  await audit(req, "reset_ai_allowance", { id: u.id, label: u.username });
   res.status(204).end();
 });
 
@@ -212,6 +353,7 @@ adminRouter.post("/users/:id/sign-out", async (req, res) => {
   const u = await target(String(req.params.id));
   await db.update(users).set({ sessionVersion: sql`${users.sessionVersion} + 1` }).where(eq(users.id, u.id));
   await db.update(extensionTokens).set({ revokedAt: new Date() }).where(and(eq(extensionTokens.userId, u.id), sql`${extensionTokens.revokedAt} is null`));
+  await audit(req, "sign_out_user", { id: u.id, label: u.username });
   res.status(204).end();
 });
 
@@ -223,6 +365,7 @@ adminRouter.delete("/users/:id", async (req, res) => {
   const { confirm } = z.object({ confirm: z.string().trim() }).parse(req.body ?? {});
   if (confirm.toLowerCase() !== u.username.toLowerCase()) throw new HttpError(400, "Type their username exactly to confirm.", "confirm_mismatch");
   await db.delete(users).where(eq(users.id, u.id));
+  await audit(req, "delete_user", { id: u.id, label: u.username }, `${u.email}`);
   console.log(`[admin] ${me.username} deleted account ${u.username}`);
   res.status(204).end();
 });
