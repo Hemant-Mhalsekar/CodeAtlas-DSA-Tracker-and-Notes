@@ -75,6 +75,8 @@ export const users = pgTable("users", {
   demoExpiresAt: timestamp("demo_expires_at", { withTimezone: true }),
   verifyToken: text("verify_token"),
   verifyExpiresAt: timestamp("verify_expires_at", { withTimezone: true }),
+  // Last request from any of the user's sessions (updated at most every few minutes). Admin page only.
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
   createdAt: createdAt(),
 }, (t) => [index("users_leetcode_username_idx").on(t.leetcodeUsername), index("users_demo_idx").on(t.isDemo, t.demoExpiresAt)]);
 
@@ -320,3 +322,13 @@ export const aiShared = pgTable("ai_shared", {
   uses: integer("uses").notNull().default(0),
   createdAt: createdAt(),
 }, (t) => [primaryKey({ columns: [t.kind, t.key] })]);
+
+// Background job runs (LeetCode sync, reminders) for the admin page. Old rows are trimmed.
+export const jobRuns = pgTable("job_runs", {
+  id: id(),
+  job: text("job").notNull(),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+  ok: boolean("ok"),
+  summary: text("summary"),
+}, (t) => [index("job_runs_job_idx").on(t.job, t.startedAt)]);

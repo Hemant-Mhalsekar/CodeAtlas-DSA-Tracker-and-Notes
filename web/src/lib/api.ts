@@ -43,6 +43,8 @@ export interface User {
   isDemo: boolean;
   demoExpiresAt: string | null;
   createdAt: string;
+  /** Only sent for admins (ADMIN_USERNAMES on the server). */
+  isAdmin?: boolean;
 }
 
 export interface UserCard {

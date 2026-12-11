@@ -5,6 +5,7 @@ import { HttpError } from "../lib/http.js";
 import { syncAllUsers } from "../jobs/cron.js";
 import { sendDueNotifications } from "../services/digest.js";
 import { cleanupDemoUsers } from "../services/demo.js";
+import { recordJob } from "../services/jobs.js";
 
 export const internalRouter = Router();
 
@@ -36,6 +37,9 @@ internalRouter.post("/sync-all", (req, res) => {
 /** Called hourly by a scheduled GitHub Action: sends daily digests and Monday weekly reports that are due. */
 internalRouter.post("/send-notifications", async (req, res) => {
   if (!authorized(req.headers.authorization)) throw new HttpError(401, "Not allowed.", "unauthorized");
-  const removedDemos = await cleanupDemoUsers();
-  res.json({ ...(await sendDueNotifications()), removedDemos });
+  const result = await recordJob("notifications", async () => {
+    const removedDemos = await cleanupDemoUsers();
+    return { ...(await sendDueNotifications()), removedDemos };
+  }, (r) => `${r.digests} digests, ${r.weekly} weekly emails, ${r.errors} errors; ${r.removedDemos} old demos removed`);
+  res.json(result);
 });

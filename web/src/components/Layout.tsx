@@ -4,7 +4,7 @@ import { DemoBanner } from "./Demo";
 import { ThemeToggle } from "./ThemeToggle";
 import { AchievementCelebration } from "./Achievements";
 import { clsx } from "clsx";
-import { Award, LogOut, Menu, RefreshCw, Search, Settings, Timer, UserRound, X } from "lucide-react";
+import { Award, LogOut, Menu, RefreshCw, Search, Settings, ShieldCheck, Timer, UserRound, X } from "lucide-react";
 import { Suspense, useState } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -67,6 +67,11 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         <NavLink to="/settings" onClick={onNavigate} className={({ isActive }) => clsx("flex items-center gap-3 rounded-xl px-3 py-2 font-medium", isActive ? "bg-primary-container text-primary" : "text-ink-2 hover:bg-canvas")}>
           <Settings className="size-[18px]" /> Settings
         </NavLink>
+        {user?.isAdmin && (
+          <NavLink to="/admin" onClick={onNavigate} className={({ isActive }) => clsx("flex items-center gap-3 rounded-xl px-3 py-2 font-medium", isActive ? "bg-primary-container text-primary" : "text-ink-2 hover:bg-canvas")}>
+            <ShieldCheck className="size-[18px]" /> Admin
+          </NavLink>
+        )}
         {user && (
           <div className="mt-3 flex items-center gap-3 rounded-xl bg-canvas px-3 py-2.5">
             <Avatar name={user.displayName || user.username} src={user.avatarUrl} size={34} />

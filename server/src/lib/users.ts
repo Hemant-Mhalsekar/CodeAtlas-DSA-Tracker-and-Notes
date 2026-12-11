@@ -1,4 +1,5 @@
 import type { User } from "../db/schema.js";
+import { isAdmin } from "./admin.js";
 
 /** The shape of a user the API is allowed to send to the browser. */
 export function publicUser(u: User) {
@@ -17,6 +18,7 @@ export function publicUser(u: User) {
     isDemo: u.isDemo,
     demoExpiresAt: u.demoExpiresAt,
     createdAt: u.createdAt,
+    ...(isAdmin(u) ? { isAdmin: true } : {}),
   };
 }
 
