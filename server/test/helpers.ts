@@ -93,3 +93,25 @@ export function profile(username: string, over: Partial<LeetCodeProfile> = {}): 
     ...over,
   };
 }
+
+// ---- Admin ----
+
+import { codeAt as _codeAt, stepAt as _stepAt } from "../src/lib/totp.js";
+export const ORIGIN = "http://localhost:5173";
+type Agent = Awaited<ReturnType<typeof signedInAgent>>;
+
+/** Sets up two-step verification for an agent (returns the secret and backup codes). */
+export async function setUp2fa(agent: Agent) {
+  const start = (await agent.post("/api/admin/setup/start").set("Origin", ORIGIN).expect(200)).body;
+  const done = (await agent.post("/api/admin/setup/confirm").set("Origin", ORIGIN).send({ code: _codeAt(start.secret, _stepAt()) }).expect(200)).body;
+  return { secret: start.secret as string, backupCodes: done.backupCodes as string[] };
+}
+
+/** A signed-in admin who has entered their code. */
+export async function unlockedAdmin(username = "boss") {
+  const agent = await signedInAgent(username);
+  const sec = await setUp2fa(agent);
+  return Object.assign(agent, sec);
+}
+
+

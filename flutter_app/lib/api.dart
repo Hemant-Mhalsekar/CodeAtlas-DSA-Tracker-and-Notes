@@ -86,6 +86,8 @@ class ApiClient {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
         if (token != null) 'Authorization': 'Bearer $token',
+        // Lets the server's admin page see which app versions are in use.
+        'X-CodeAtlas-Client': 'android/$appVersion${appBuild > 0 ? '+$appBuild' : ''}',
       };
 
   Uri _uri(String path, [Map<String, String>? query]) {

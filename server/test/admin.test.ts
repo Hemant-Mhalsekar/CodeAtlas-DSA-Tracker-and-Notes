@@ -5,23 +5,7 @@ import { aiShared, aiUsage, users } from "../src/db/schema.js";
 import { eq } from "drizzle-orm";
 import { app, installFakeLeetCode, resetDb, signedInAgent } from "./helpers.js";
 import { codeAt, stepAt } from "../src/lib/totp.js";
-
-const ORIGIN = "http://localhost:5173";
-type Agent = Awaited<ReturnType<typeof signedInAgent>>;
-
-/** Sets up two-step verification for an agent (returns the secret and backup codes). */
-async function setUp2fa(agent: Agent) {
-  const start = (await agent.post("/api/admin/setup/start").set("Origin", ORIGIN).expect(200)).body;
-  const done = (await agent.post("/api/admin/setup/confirm").set("Origin", ORIGIN).send({ code: codeAt(start.secret, stepAt()) }).expect(200)).body;
-  return { secret: start.secret as string, backupCodes: done.backupCodes as string[] };
-}
-
-/** A signed-in admin who has entered their code. */
-async function unlockedAdmin(username = "boss") {
-  const agent = await signedInAgent(username);
-  const sec = await setUp2fa(agent);
-  return Object.assign(agent, sec);
-}
+import { ORIGIN, setUp2fa, unlockedAdmin } from "./helpers.js";
 
 beforeEach(async () => {
   await resetDb();
@@ -71,7 +55,7 @@ describe("admin page", () => {
     const health = (await boss.get("/api/admin/health").expect(200)).body;
     expect(health.database.bytes).toBeGreaterThan(0);
     expect(health.database.tables.length).toBeGreaterThan(0);
-    expect(health.jobs.map((j: { job: string }) => j.job)).toEqual(["sync", "notifications"]);
+    expect(health.jobs.map((j: { job: string }) => j.job)).toEqual(["sync", "notifications", "prewarm"]);
 
     const list = (await boss.get("/api/admin/users?q=hem").expect(200)).body;
     expect(list.total).toBe(1);

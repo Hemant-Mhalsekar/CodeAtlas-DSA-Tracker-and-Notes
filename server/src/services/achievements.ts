@@ -10,6 +10,7 @@ import {
 } from "../db/schema.js";
 import { getSkillMap } from "./learn.js";
 import { getSummaries } from "./summaries.js";
+import { weeklyWins } from "./topics.js";
 
 export type Tier = "bronze" | "silver" | "gold";
 export type Group = "Solving" | "Consistency" | "Notes & revision" | "Skills" | "Practice" | "Social";
@@ -30,6 +31,7 @@ export interface AchievementStats {
   challenges: number;
   sharedNotes: number;
   contests: number;
+  weeklyWins: number;
 }
 
 interface Definition {
@@ -83,12 +85,14 @@ export const ACHIEVEMENTS: Definition[] = [
   { id: "friend-1", name: "Study buddy", description: "Add a friend", icon: "users", tier: "bronze", group: "Social", stat: "friends", target: 1 },
   { id: "challenge-1", name: "Challenger", description: "Start or join a friend challenge", icon: "flag", tier: "bronze", group: "Social", stat: "challenges", target: 1 },
   { id: "share-1", name: "Open book", description: "Share a note", icon: "share", tier: "bronze", group: "Social", stat: "sharedNotes", target: 1 },
+  { id: "weekly-1", name: "Topic of the week", description: "Finish a weekly topic challenge", icon: "calendar", tier: "bronze", group: "Practice", stat: "weeklyWins", target: 1 },
+  { id: "weekly-4", name: "Regular", description: "Finish 4 weekly topic challenges", icon: "calendar", tier: "silver", group: "Practice", stat: "weeklyWins", target: 4 },
 ];
 
 const count = sql<number>`count(*)::int`;
 
 export async function achievementStats(userId: string): Promise<AchievementStats> {
-  const [summary, [notes], [rev], skill, [mocks], [focus], [friends], [chal], [shared], snap] = await Promise.all([
+  const [summary, [notes], [rev], skill, [mocks], [focus], [friends], [chal], [shared], snap, weekly] = await Promise.all([
     getSummaries([userId]).then((m) => m.get(userId)!),
     db.select({ n: count }).from(userProblems)
       .where(and(eq(userProblems.userId, userId), sql`(coalesce(length(${userProblems.notes}), 0) > 0 or ${userProblems.note} <> '{}'::jsonb)`)),
@@ -104,6 +108,7 @@ export async function achievementStats(userId: string): Promise<AchievementStats
       .where(or(eq(challenges.creatorId, userId), and(eq(challengeMembers.userId, userId), eq(challengeMembers.status, "JOINED")))),
     db.select({ n: count }).from(userProblems).where(and(eq(userProblems.userId, userId), ne(userProblems.shareMode, "PRIVATE"), isNotNull(userProblems.shareToken))),
     db.query.leetcodeSnapshots.findFirst({ where: eq(leetcodeSnapshots.userId, userId), columns: { contest: true, contestHistory: true } }),
+    weeklyWins(userId),
   ]);
   return {
     solved: summary.totalSolved,
@@ -121,6 +126,7 @@ export async function achievementStats(userId: string): Promise<AchievementStats
     challenges: chal?.n ?? 0,
     sharedNotes: shared?.n ?? 0,
     contests: Math.max(snap?.contest?.attended ?? 0, snap?.contestHistory?.length ?? 0),
+    weeklyWins: weekly,
   };
 }
 

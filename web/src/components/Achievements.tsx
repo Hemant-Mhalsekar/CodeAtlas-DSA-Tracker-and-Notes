@@ -3,7 +3,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { clsx } from "clsx";
 import {
-  Award, BookOpen, Brain, Check, Compass, Flag, Flame, Hourglass, Library, Lock, Map as MapIcon, Mountain, PenLine, RotateCcw, Share2,
+  Award, BookOpen, Brain, CalendarCheck, Check, Compass, Flag, Flame, Hourglass, Library, Lock, Map as MapIcon, Mountain, PenLine, RotateCcw, Share2,
   Swords, Target, Timer, Trophy, Users, type LucideIcon,
 } from "lucide-react";
 import { useEffect, useMemo } from "react";
@@ -15,7 +15,7 @@ import { formatDate } from "../lib/format";
 const ICONS: Record<string, LucideIcon> = {
   check: Check, trophy: Trophy, mountain: Mountain, flame: Flame, pen: PenLine, notebook: BookOpen, library: Library, rotate: RotateCcw,
   brain: Brain, compass: Compass, target: Target, map: MapIcon, timer: Timer, award: Award, hourglass: Hourglass, swords: Swords,
-  users: Users, flag: Flag, share: Share2,
+  users: Users, flag: Flag, share: Share2, calendar: CalendarCheck,
 };
 
 const TIERS: Record<AchievementTier, { ring: string; label: string }> = {

@@ -1,5 +1,5 @@
 import { clsx } from "clsx";
-import { Activity, AlertTriangle, BarChart3, Bot, CheckCircle2, ChevronLeft, ChevronRight, Copy, Database, Download, KeyRound, Loader2, Lock, LogOut, RefreshCw, RotateCcw, ScrollText, Search, Server, ShieldCheck, Trash2, Users, XCircle } from "lucide-react";
+import { Activity, AlertTriangle, BarChart3, Bot, Inbox, Megaphone, Pause, Play, Smartphone, CheckCircle2, ChevronLeft, ChevronRight, Copy, Database, Download, KeyRound, Loader2, Lock, LogOut, RefreshCw, RotateCcw, ScrollText, Search, Server, ShieldCheck, Trash2, Users, XCircle } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -9,6 +9,7 @@ import { AxiosError } from "axios";
 import { api, errorMessage, type ApiErrorBody } from "../lib/api";
 import { formatDate, timeAgo } from "../lib/format";
 import { NotFound } from "../components/NotFound";
+import { KINDS, STATUS, type FeedbackKind, type FeedbackStatus } from "./Feedback";
 
 // ---- Types (mirror server/src/routes/admin.ts) ----
 
@@ -20,6 +21,8 @@ interface Overview {
   voiceNotes: { total: number; today: number };
   demos: { live: number; max: number };
   signups: DayCount[];
+  versions: { app: { version: string; users: number }[]; extension: { version: string; users: number }[] };
+  openFeedback: number;
 }
 interface SharedAnswer { kind: string; key: string; problem: string; level: number | null; uses: number; model: string; createdAt: string; preview: string }
 interface AiInfo {
@@ -28,7 +31,8 @@ interface AiInfo {
   models: string[];
   today: { requests: number; people: number };
   week: DayCount[];
-  traffic: { lastMinute: number; lastHour: number; peakMinuteToday: number; peakAt: string | null; rateLimit: number };
+  traffic: { lastMinute: number; lastHour: number; peakMinuteToday: number; peakAt: string | null; rateLimit: number; ourLimit: number; waiting: number };
+  prewarm: { running: boolean; stopping: boolean; startedAt: string | null; finishedAt: string | null; problemsDone: number; problemsTotal: number; generated: number; failed: number; current: string | null; lastError: string | null; coverage: { complete: number; total: number } };
   lastSuccess: { at: string; model: string; ms: number } | null;
   lastFailure: { at: string; reasons: string[] } | null;
   shared: { answers: number; requestsSaved: number; top: SharedAnswer[] };
@@ -83,6 +87,8 @@ const TABS = [
   { id: "ai", label: "AI", icon: Bot },
   { id: "health", label: "Health", icon: Server },
   { id: "users", label: "Users", icon: Users },
+  { id: "feedback", label: "Feedback", icon: Inbox },
+  { id: "banner", label: "Banner", icon: Megaphone },
   { id: "log", label: "Log", icon: ScrollText },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
@@ -153,6 +159,8 @@ export function AdminPage() {
       {tab === "ai" && <AiTab />}
       {tab === "health" && <HealthTab />}
       {tab === "users" && <UsersTab />}
+      {tab === "feedback" && <FeedbackTab />}
+      {tab === "banner" && <BannerTab />}
       {tab === "log" && <LogTab session={s} />}
     </>
   );
@@ -367,8 +375,29 @@ function OverviewTab() {
           <Stat label="Live demo accounts" value={`${d.demos.live} / ${d.demos.max}`} tone={d.demos.live > d.demos.max * 0.8 ? "warn" : undefined} sub="New demos are refused at the cap; old ones are removed hourly." />
         </div>
       </div>
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Card title="App versions in use" icon={<Smartphone className="size-[18px] text-primary" />}><VersionList rows={d.versions.app} empty="Nobody has opened the Android app since version tracking started (app 2.3.0)." /></Card>
+        <Card title="Extension versions in use" icon={<Smartphone className="size-[18px] text-primary" />}><VersionList rows={d.versions.extension} empty="Nobody has used the extension since version tracking started (extension 0.3.4)." /></Card>
+        <Stat label="Open feedback" value={d.openFeedback} tone={d.openFeedback > 0 ? "warn" : undefined} sub={<button className="font-medium text-primary hover:underline" onClick={() => (location.hash = "feedback")}>Open the inbox</button>} />
+      </div>
       <p className="text-xs text-muted">"Active" counts anyone who used the website, app or extension. It's tracked from this release on, so it starts low. Demo accounts aren't counted in user numbers.</p>
     </div>
+  );
+}
+
+function VersionList({ rows, empty }: { rows: { version: string; users: number }[]; empty: string }) {
+  if (!rows.length) return <p className="text-[13px] text-muted">{empty}</p>;
+  const total = rows.reduce((a, r) => a + r.users, 0);
+  return (
+    <ul className="space-y-2 text-[13px]">
+      {rows.map((r) => (
+        <li key={r.version}>
+          <div className="flex justify-between"><span className="font-mono text-[12px]">{r.version}</span><span className="text-ink-2">{r.users} {r.users === 1 ? "person" : "people"}</span></div>
+          <div className="mt-1 h-1.5 rounded-full bg-canvas"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.max(3, (r.users / total) * 100)}%` }} /></div>
+        </li>
+      ))}
+      <li className="pt-1 text-xs text-muted">Last 30 days</li>
+    </ul>
   );
 }
 
@@ -395,7 +424,7 @@ function AiTab() {
         <Stat label="AI requests today" value={d.today.requests} sub={`${d.today.people} ${d.today.people === 1 ? "person" : "people"} · limit ${d.dailyLimit} each`} />
         <Stat label="Busiest minute today" value={`${t.peakMinuteToday} / ${t.rateLimit}`} tone={t.peakMinuteToday >= t.rateLimit ? "bad" : t.peakMinuteToday >= t.rateLimit * 0.75 ? "warn" : undefined}
           sub={t.peakAt ? `at ${new Date(t.peakAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · since the server started` : "Calls to NVIDIA per minute"} />
-        <Stat label="Right now" value={t.lastMinute} sub={`calls in the last minute · ${t.lastHour} in the last hour`} />
+        <Stat label="Right now" value={t.lastMinute} sub={`calls in the last minute (we cap at ${t.ourLimit}) · ${t.lastHour} in the last hour${t.waiting ? ` · ${t.waiting} waiting` : ""}`} />
         <Stat label="Saved by shared answers" value={d.shared.requestsSaved} sub={`${d.shared.answers} shared answers stored`} />
       </div>
 
@@ -419,6 +448,8 @@ function AiTab() {
         </Card>
         <Card title="AI requests, last 7 days" icon={<Bot className="size-[18px] text-primary" />}><DayBars data={d.week} unit="requests" /></Card>
       </div>
+
+      <PrewarmCard p={d.prewarm} enabled={d.enabled} onChange={() => void qc.invalidateQueries({ queryKey: ["admin", "ai"] })} />
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2">
@@ -463,6 +494,35 @@ function AiTab() {
     </div>
   );
 }
+
+function PrewarmCard({ p, enabled, onChange }: { p: AiInfo["prewarm"]; enabled: boolean; onChange: () => void }) {
+  const act = useMutation({ mutationFn: (action: "start" | "stop") => api.post("/admin/ai/prewarm", { action }), onSuccess: onChange });
+  // Poll while it runs.
+  useEffect(() => {
+    if (!p.running) return;
+    const t = setInterval(onChange, 5000);
+    return () => clearInterval(t);
+  }, [p.running, onChange]);
+  const covered = p.coverage.complete;
+  return (
+    <Card title="Ready-made answers for the NeetCode 150" icon={<Bot className="size-[18px] text-primary" />}
+      action={p.running
+        ? <button className="btn-secondary h-8 text-[13px]" disabled={act.isPending || p.stopping} onClick={() => act.mutate("stop")}><Pause className="size-4" /> {p.stopping ? "Stopping…" : "Stop"}</button>
+        : <button className="btn-primary h-8 text-[13px]" disabled={act.isPending || !enabled || covered === p.coverage.total} onClick={() => act.mutate("start")}><Play className="size-4" /> {covered ? "Fill the rest" : "Start"}</button>}>
+      <div className="space-y-3 text-[13px]">
+        <p className="text-ink-2">Makes the "why this pattern" answer and all three hints for each NeetCode 150 problem ahead of time, so people get them instantly and free. It uses at most half the AI rate, so people asking questions always come first. It takes about an hour for all 600 answers.</p>
+        <div className="flex justify-between"><span><b>{covered}</b> of {p.coverage.total} problems ready</span><span className="text-ink-2">{pct(covered, p.coverage.total)}%</span></div>
+        <div className="h-2 rounded-full bg-canvas"><div className="h-full rounded-full bg-primary transition-all" style={{ width: `${pct(covered, p.coverage.total)}%` }} /></div>
+        {p.running && <p className="flex items-center gap-2 text-primary"><Loader2 className="size-4 animate-spin" /> Working on {p.current ?? "…"} · {p.generated} made this run{p.failed ? ` · ${p.failed} failed` : ""}</p>}
+        {!p.running && p.finishedAt && <p className="text-ink-2">Last run finished {ago(p.finishedAt)}: {p.generated} made{p.failed ? `, ${p.failed} failed` : ""}.</p>}
+        {p.lastError && <p className="break-words text-xs text-hard">Last error: {p.lastError}</p>}
+        <p className="text-xs text-muted">It runs on the server: you can close this page. If Render restarts the server it stops; press the button again to carry on where it left off.</p>
+        {act.isError && <p className="text-hard">{errorMessage(act.error)}</p>}
+      </div>
+    </Card>
+  );
+}
+const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 
 // ---- Health ----
 
@@ -679,6 +739,11 @@ const ACTIONS: Record<string, string> = {
   backup_codes_renewed: "Made new backup codes",
   totp_reset_from_server: "Two-step verification reset from the server",
   view_user: "Viewed user",
+  feedback_update: "Updated feedback",
+  announcement_start: "Showed a banner",
+  announcement_end: "Ended a banner",
+  prewarm_start: "Started making NeetCode 150 answers",
+  prewarm_stop: "Stopped making NeetCode 150 answers",
   reset_ai_allowance: "Reset AI allowance",
   sign_out_user: "Signed user out everywhere",
   delete_user: "Deleted account",
@@ -761,5 +826,154 @@ function SecurityCard({ session }: { session: AdminSession }) {
         <p className="border-t border-line pt-3 text-xs text-muted">Lost your phone and your backup codes? Two-step verification can only be reset by someone with database access, using the admin:reset-2fa script in the server folder.</p>
       </div>
     </Card>
+  );
+}
+
+// ---- Feedback inbox ----
+
+interface InboxItem { id: string; kind: FeedbackKind; title: string; body: string; page: string | null; platform: string; appVersion: string | null; status: FeedbackStatus; reply: string | null; repliedAt: string | null; createdAt: string; userId: string; username: string }
+
+function FeedbackTab() {
+  const [status, setStatus] = useState<FeedbackStatus | "ALL">("OPEN");
+  const [kind, setKind] = useState<FeedbackKind | "ALL">("ALL");
+  const [page, setPage] = useState(0);
+  const q = useQuery({
+    queryKey: ["admin", "feedback", status, kind, page],
+    queryFn: () => get<{ items: InboxItem[]; total: number; pageSize: number; counts: Partial<Record<FeedbackStatus, number>> }>("/feedback", { status, kind, page }),
+    placeholderData: keepPreviousData,
+  });
+  const d = q.data;
+  const pages = d ? Math.max(1, Math.ceil(d.total / d.pageSize)) : 1;
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        {(["OPEN", "PLANNED", "IN_PROGRESS", "DONE", "WONT_DO", "ALL"] as const).map((s) => (
+          <button key={s} onClick={() => { setStatus(s); setPage(0); }} className={clsx("rounded-full border px-3 py-1 text-[13px] font-medium", status === s ? "border-primary bg-primary-container text-primary" : "border-line text-ink-2 hover:border-line-strong")}>
+            {s === "ALL" ? "All" : s === "OPEN" ? "New" : STATUS[s].label}{s !== "ALL" && d?.counts[s] ? ` · ${d.counts[s]}` : ""}
+          </button>
+        ))}
+        <select className="input ml-auto h-9 w-auto pr-8 text-[13px]" value={kind} onChange={(e) => { setKind(e.target.value as FeedbackKind | "ALL"); setPage(0); }} aria-label="Kind">
+          <option value="ALL">All kinds</option>
+          {KINDS.map((k) => <option key={k.id} value={k.id}>{k.id === "BUG" ? "Bugs" : k.id === "IDEA" ? "Ideas" : "Questions"}</option>)}
+        </select>
+      </div>
+      {!d ? <Loading error={q.error} retry={() => void q.refetch()} /> : d.items.length === 0 ? (
+        <div className="card p-8 text-center text-[13px] text-muted">Nothing here.</div>
+      ) : (
+        <ul className="space-y-3">{d.items.map((f) => <InboxCard key={f.id} f={f} />)}</ul>
+      )}
+      {d && pages > 1 && (
+        <div className="flex items-center justify-end gap-2 text-[13px]">
+          <button className="btn-secondary h-8 px-2" disabled={page === 0} onClick={() => setPage(page - 1)} aria-label="Previous page"><ChevronLeft className="size-4" /></button>
+          <span className="text-ink-2">Page {page + 1} of {pages}</span>
+          <button className="btn-secondary h-8 px-2" disabled={page + 1 >= pages} onClick={() => setPage(page + 1)} aria-label="Next page"><ChevronRight className="size-4" /></button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function InboxCard({ f }: { f: InboxItem }) {
+  const qc = useQueryClient();
+  const [reply, setReply] = useState(f.reply ?? "");
+  const [status, setStatus] = useState<FeedbackStatus>(f.status);
+  const [saved, setSaved] = useState(false);
+  const save = useMutation({
+    mutationFn: () => api.patch(`/admin/feedback/${f.id}`, { status, reply }),
+    onSuccess: () => {
+      setSaved(true);
+      // Leave the card in place for a moment so "Saved" is seen, then move it to its new status list.
+      setTimeout(() => void qc.invalidateQueries({ queryKey: ["admin", "feedback"] }), 1500);
+    },
+  });
+  const k = KINDS.find((x) => x.id === f.kind)!;
+  const changed = status !== f.status || reply.trim() !== (f.reply ?? "");
+  return (
+    <li className="card p-5">
+      <div className="flex items-start gap-3">
+        <k.icon className={clsx("mt-0.5 size-4 shrink-0", f.kind === "BUG" ? "text-hard" : f.kind === "IDEA" ? "text-medium" : "text-primary")} />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="font-semibold">{f.title}</p>
+            <span className={clsx("rounded-full px-2 py-0.5 text-[11px] font-medium", STATUS[f.status].className)}>{STATUS[f.status].label}</span>
+          </div>
+          <p className="mt-1 whitespace-pre-wrap text-[13px] text-ink-2">{f.body}</p>
+          <p className="mt-2 text-xs text-muted">@{f.username} · {timeAgo(f.createdAt)} · {f.platform === "android" ? `Android app ${f.appVersion ?? ""}` : f.platform}{f.page && ` · from ${f.page}`}</p>
+          <div className="mt-3 space-y-2 border-t border-line pt-3">
+            <textarea className="input min-h-16 w-full text-[13px]" placeholder="Reply (they'll see it on their Feedback page)" value={reply} maxLength={2000} onChange={(e) => { setReply(e.target.value); setSaved(false); }} />
+            <div className="flex flex-wrap items-center gap-2">
+              <select className="input h-9 w-auto pr-8 text-[13px]" value={status} onChange={(e) => { setStatus(e.target.value as FeedbackStatus); setSaved(false); }} aria-label="Status">
+                {(Object.keys(STATUS) as FeedbackStatus[]).map((s) => <option key={s} value={s}>{STATUS[s].label}</option>)}
+              </select>
+              <button className="btn-primary h-9 text-[13px]" disabled={!changed || save.isPending} onClick={() => save.mutate()}>{save.isPending && <Loader2 className="size-4 animate-spin" />} Save</button>
+              {saved && <span className="text-xs font-medium text-easy">Saved. They'll see it on their Feedback page.</span>}
+              {save.isError && <span className="text-xs text-hard">{errorMessage(save.error)}</span>}
+            </div>
+          </div>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+// ---- Announcement banner ----
+
+interface AnnouncementRow { id: string; message: string; tone: "info" | "warning"; link: string | null; startsAt: string; endsAt: string | null; createdBy: string }
+
+function BannerTab() {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["admin", "announcements"], queryFn: () => get<{ items: AnnouncementRow[] }>("/announcements") });
+  const [message, setMessage] = useState("");
+  const [tone, setTone] = useState<"info" | "warning">("info");
+  const [link, setLink] = useState("");
+  const [hours, setHours] = useState<number | "">(24);
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: ["admin", "announcements"] });
+    void qc.invalidateQueries({ queryKey: ["announcement"] });
+  };
+  const create = useMutation({
+    mutationFn: () => api.post("/admin/announcements", { message, tone, link, ...(hours ? { hours } : {}) }),
+    onSuccess: () => {
+      setMessage("");
+      setLink("");
+      refresh();
+    },
+  });
+  const end = useMutation({ mutationFn: (id: string) => api.post(`/admin/announcements/${id}/end`), onSuccess: refresh });
+  const now = Date.now();
+  const live = q.data?.items.find((a) => Date.parse(a.startsAt) <= now && (!a.endsAt || Date.parse(a.endsAt) > now));
+  return (
+    <div className="grid gap-6 lg:grid-cols-2">
+      <Card title="Show a message to everyone" icon={<Megaphone className="size-[18px] text-primary" />}>
+        <div className="space-y-3 text-[13px]">
+          <textarea className="input min-h-20 w-full" maxLength={280} placeholder="Maintenance tonight at 10pm IST: CodeAtlas may be down for 15 minutes." value={message} onChange={(e) => setMessage(e.target.value)} />
+          <div className="grid gap-3 sm:grid-cols-3">
+            <select className="input h-9" value={tone} onChange={(e) => setTone(e.target.value as "info" | "warning")} aria-label="Style"><option value="info">News (purple)</option><option value="warning">Warning (amber)</option></select>
+            <select className="input h-9" value={hours} onChange={(e) => setHours(e.target.value ? Number(e.target.value) : "")} aria-label="How long">
+              <option value={2}>2 hours</option><option value={24}>1 day</option><option value={72}>3 days</option><option value={168}>1 week</option><option value="">Until I end it</option>
+            </select>
+            <input className="input h-9" placeholder="Link (optional)" value={link} onChange={(e) => setLink(e.target.value)} />
+          </div>
+          <button className="btn-primary h-9" disabled={message.trim().length < 3 || create.isPending} onClick={() => create.mutate()}>{create.isPending && <Loader2 className="size-4 animate-spin" />} Show it</button>
+          {create.isError && <p className="text-hard">{errorMessage(create.error)}</p>}
+          <p className="text-xs text-muted">It appears at the top of the website and the Android app (from app 2.3.0). People can hide it. Showing a new one ends the current one.</p>
+        </div>
+      </Card>
+      <Card title="Showing now" icon={<Activity className="size-[18px] text-primary" />}>
+        {!q.data ? <Skeleton className="h-24" /> : live ? (
+          <div className="space-y-3 text-[13px]">
+            <p className={clsx("rounded-xl p-3", live.tone === "warning" ? "bg-medium-soft" : "bg-primary-container/70")}>{live.message}</p>
+            <p className="text-xs text-muted">Since {ago(live.startsAt)}{live.endsAt ? ` · ends ${new Date(live.endsAt).toLocaleString()}` : " · until you end it"} · by @{live.createdBy}</p>
+            <button className="btn-secondary h-9 text-[13px]" disabled={end.isPending} onClick={() => end.mutate(live.id)}>End it now</button>
+          </div>
+        ) : <p className="text-[13px] text-muted">No message is showing.</p>}
+        {q.data && q.data.items.filter((a) => a !== live).length > 0 && (
+          <div className="mt-5 border-t border-line pt-4">
+            <p className="mb-2 text-xs font-medium text-ink-2">Earlier</p>
+            <ul className="space-y-2 text-[13px]">{q.data.items.filter((a) => a !== live).slice(0, 8).map((a) => <li key={a.id} className="flex gap-2"><span className="shrink-0 text-xs text-muted">{formatDate(a.startsAt)}</span><span className="min-w-0 truncate text-ink-2">{a.message}</span></li>)}</ul>
+          </div>
+        )}
+      </Card>
+    </div>
   );
 }
