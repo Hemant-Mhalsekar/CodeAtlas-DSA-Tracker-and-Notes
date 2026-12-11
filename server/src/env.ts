@@ -29,6 +29,8 @@ const schema = z.object({
   // Comma-separated: the first model that answers is used (catalogs retire models now and then).
   AI_MODEL: z.string().trim().default("z-ai/glm-5.3-flash,nvidia/nemotron-3.5-lightning-30b-a3b,minimaxai/minimax-m3.1-flash,mistralai/mistral-large-4-1t-a52b"),
   AI_DAILY_LIMIT: z.coerce.number().int().min(1).max(500).default(20),
+  // Comma-separated usernames that can open /admin on the website.
+  ADMIN_USERNAMES: z.string().default("").transform((v) => v.split(",").map((u) => u.trim().toLowerCase()).filter(Boolean)),
 });
 
 const parsed = schema.safeParse(process.env);

@@ -67,6 +67,12 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
   }
   if (!user) throw unauthorized();
   req.user = user;
+  // "Last active" for the admin page; written at most every few minutes per user.
+  if (!user.lastSeenAt || Date.now() - user.lastSeenAt.getTime() > LAST_USED_RESOLUTION_MS) {
+    const now = new Date();
+    user.lastSeenAt = now;
+    await db.update(users).set({ lastSeenAt: now }).where(eq(users.id, user.id)).catch(() => undefined);
+  }
   next();
 }
 

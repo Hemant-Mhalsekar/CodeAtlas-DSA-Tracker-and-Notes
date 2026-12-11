@@ -1,7 +1,7 @@
 import { lazy, StrictMode, Suspense, type ComponentType, type JSX } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { createBrowserRouter, Link, RouterProvider } from "react-router";
+import { createBrowserRouter, RouterProvider } from "react-router";
 import "./index.css";
 import { AppLayout } from "./components/Layout";
 import { Spinner } from "./components/ui";
@@ -14,7 +14,9 @@ import { registerServiceWorker } from "./lib/pwa";
 // which people see first, stay in the main bundle).
 const page = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
   lazy(() => load().then((m) => ({ default: m[name] })));
+import { NotFound } from "./components/NotFound";
 const DashboardPage = page(() => import("./pages/Dashboard"), "DashboardPage");
+const AdminPage = page(() => import("./pages/Admin"), "AdminPage");
 const ProblemsPage = page(() => import("./pages/Problems"), "ProblemsPage");
 const ProblemDetailPage = page(() => import("./pages/ProblemDetail"), "ProblemDetailPage");
 const NotesPage = page(() => import("./pages/Notes"), "NotesPage");
@@ -51,17 +53,6 @@ const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
 });
 
-function NotFound() {
-  return (
-    <div className="grid min-h-[60vh] place-items-center text-center">
-      <div>
-        <p className="font-display text-5xl font-bold text-brand-soft">404</p>
-        <p className="mt-2 text-ink-2">This page doesn't exist.</p>
-        <Link to="/dashboard" className="btn-primary mt-5">Back to dashboard</Link>
-      </div>
-    </div>
-  );
-}
 
 const router = createBrowserRouter([
   { path: "/", element: <LandingPage /> },
@@ -99,6 +90,7 @@ const router = createBrowserRouter([
       { path: "/achievements", element: <AchievementsPage /> },
       { path: "/connect", element: <ConnectPage /> },
       { path: "/settings", element: <SettingsPage /> },
+      { path: "/admin", element: <AdminPage /> },
       { path: "*", element: <NotFound /> },
     ],
   },

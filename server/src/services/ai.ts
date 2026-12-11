@@ -35,6 +35,30 @@ const short = async (res: Response) => {
   return text.slice(0, 160);
 };
 
+/** Times of recent calls to the AI provider (last 24 hours), for the admin page. */
+const calls: number[] = [];
+let peak = { day: "", count: 0, at: "" };
+function noteCall(now = Date.now()) {
+  calls.push(now);
+  while (calls.length && calls[0] < now - 24 * 3600_000) calls.shift();
+  const lastMinute = calls.filter((t) => t > now - 60_000).length;
+  const day = new Date(now).toISOString().slice(0, 10);
+  if (peak.day !== day) peak = { day, count: 0, at: "" };
+  if (lastMinute > peak.count) peak = { day, count: lastMinute, at: new Date(now).toISOString() };
+}
+/** Calls in the last minute and the busiest minute today (since the server started). */
+export function aiTraffic(now = Date.now()) {
+  const today = new Date(now).toISOString().slice(0, 10);
+  return {
+    lastMinute: calls.filter((t) => t > now - 60_000).length,
+    lastHour: calls.filter((t) => t > now - 3600_000).length,
+    peakMinuteToday: peak.day === today ? peak.count : 0,
+    peakAt: peak.day === today ? peak.at || null : null,
+    rateLimit: 40,
+  };
+}
+export const aiModels = () => models();
+
 /** The key as pasted into Render, minus stray quotes or a "Bearer " prefix. */
 const apiKey = () => env.NVIDIA_API_KEY.trim().replace(/^["']|["']$/g, "").replace(/^Bearer\s+/i, "").trim();
 
@@ -64,13 +88,15 @@ export const httpClient: AiClient = {
         continue;
       }
       try {
-        const call = (extra: Record<string, unknown>) =>
-          fetch(`${env.AI_BASE_URL.replace(/\/+$/, "")}/chat/completions`, {
+        const call = (extra: Record<string, unknown>) => {
+          noteCall();
+          return fetch(`${env.AI_BASE_URL.replace(/\/+$/, "")}/chat/completions`, {
             method: "POST",
             headers: { Authorization: `Bearer ${apiKey()}`, "Content-Type": "application/json", Accept: "application/json" },
             body: JSON.stringify({ model, messages: quiet, max_tokens: maxTokens + THINKING_ROOM, temperature, top_p: 0.9, stream: false, ...extra }),
             signal: AbortSignal.timeout(Math.min(timing.perModelMs, left)),
           });
+        };
         let res = await call({ chat_template_kwargs: { enable_thinking: false, thinking: false } });
         // A model that doesn't accept those options: ask again plainly.
         if (res.status === 400 || res.status === 422) res = await call({});
