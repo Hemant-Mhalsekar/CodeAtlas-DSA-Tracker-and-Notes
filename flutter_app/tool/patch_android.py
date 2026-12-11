@@ -27,6 +27,9 @@ permissions = [
     "android.permission.RECEIVE_BOOT_COMPLETED",
     "android.permission.SCHEDULE_EXACT_ALARM",
     "android.permission.RECORD_AUDIO",
+    # Speech-to-text can use a Bluetooth headset's mic (normal permissions, no prompt).
+    "android.permission.BLUETOOTH",
+    "android.permission.BLUETOOTH_ADMIN",
 ]
 missing = [x for x in permissions if x not in s]
 if missing:
@@ -45,6 +48,16 @@ if 'android:scheme="https"' not in s:
         '<queries>\n        <intent>\n            <action android:name="android.intent.action.VIEW"/>\n            <data android:scheme="https"/>\n        </intent>',
         1,
     )
+
+# Speech-to-text needs to see the phone's speech recognition service (Android 11+ package visibility).
+if "android.speech.RecognitionService" not in s:
+    s = s.replace(
+        "<queries>",
+        '<queries>\n        <intent>\n            <action android:name="android.speech.RecognitionService"/>\n        </intent>',
+        1,
+    )
+    if "android.speech.RecognitionService" not in s:
+        fail("no <queries> to add the speech service to")
 
 receivers = """
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />

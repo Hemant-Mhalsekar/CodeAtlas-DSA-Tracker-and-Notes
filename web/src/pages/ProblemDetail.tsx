@@ -9,7 +9,7 @@ import { cleanTranscript, useVoice } from "../hooks/useVoice";
 import { api, errorMessage, type ProblemDetail, type ProblemStatus, type ShareMode, type StructuredNote } from "../lib/api";
 import { formatDate, intervalLabel, MISTAKE_PRESETS, problemLabel, relativeDay, statusLabel } from "../lib/format";
 import { Markdown } from "../lib/markdown";
-import { AiProblemCoach } from "../components/AiCoach";
+import { AiProblemCoach, mergeNoteField, useVoiceToNotes, type SpokenNote } from "../components/AiCoach";
 import { CodeEditor, guessedLabel } from "../lib/code";
 import { localDay } from "../lib/dates";
 
@@ -487,11 +487,35 @@ function Editor({ p }: { p: ProblemDetail }) {
   const draftRef = useRef(draft);
   draftRef.current = draft;
 
-  const voice = useVoice((phrase) => {
+  // Speak, then turn what you said into notes (or add it as it is).
+  const [spoken, setSpoken] = useState("");
+  const voice = useVoice((phrase) => setSpoken((s) => (s ? `${s} ${phrase}` : phrase)));
+  const toNotes = useVoiceToNotes(p.id);
+  const [filled, setFilled] = useState<string[] | null>(null);
+
+  const applySpoken = (note: SpokenNote) => {
+    const names: string[] = [];
+    for (const [key, value] of Object.entries(note) as [keyof SpokenNote, string][]) {
+      if (!value?.trim()) continue;
+      const short = key === "timeComplexity" || key === "spaceComplexity";
+      const before = draftRef.current.note[key];
+      const after = mergeNoteField(before, value, short);
+      if (after !== (before ?? "")) {
+        setField(key, after);
+        draftRef.current = { ...draftRef.current, note: { ...draftRef.current.note, [key]: after } };
+        names.push(targetNames[key]);
+      }
+    }
+    setFilled([...new Set(names)]);
+    setSpoken("");
+  };
+  const addAsIs = () => {
     const key = targetRef.current;
     const current = key === "notes" ? draftRef.current.notes : (draftRef.current.note[key] ?? "");
-    setField(key, current.trim() ? `${current.trimEnd()} ${phrase}` : phrase);
-  });
+    setField(key, mergeNoteField(current, spoken.trim()));
+    setFilled([targetNames[key]]);
+    setSpoken("");
+  };
 
   const n = draft.note;
   const field = (key: FieldKey) => ({
@@ -549,8 +573,9 @@ function Editor({ p }: { p: ProblemDetail }) {
               {voice.supported ? (
                 <button
                   className={clsx("btn h-9 px-3 text-[13px]", voice.listening ? "bg-hard text-white hover:bg-hard/90" : "bg-primary-container text-on-primary-container hover:bg-surface-2")}
-                  onClick={() => (voice.listening ? voice.stop() : voice.start())}
+                  onClick={() => (voice.listening ? voice.stop() : (setFilled(null), void voice.start()))}
                   aria-pressed={voice.listening}
+                  disabled={toNotes.isPending}
                 >
                   {voice.listening ? <MicOff className="size-4" /> : <Mic className="size-4" />}
                   {voice.listening ? "Stop" : "Voice note"}
@@ -562,11 +587,43 @@ function Editor({ p }: { p: ProblemDetail }) {
                 <Sparkles className="size-4" /> AI coach
               </button>
               <span className="text-xs text-ink-2">
-                {voice.listening ? <>Listening… adding to <b className="font-medium text-ink">{targetNames[target]}</b>. Click another section to switch.</> : <>Speaks into the section you last clicked (<b className="font-medium text-ink">{targetNames[target]}</b>).</>}
+                {voice.listening ? "Listening… explain your approach, complexity and edge cases. Press Stop when you're done." : "Explain your solution out loud and CodeAtlas writes the notes."}
               </span>
               <span className="ml-auto text-xs text-muted">Markdown supported</span>
-              {voice.interim && <p className="w-full rounded-lg bg-primary-container/60 px-3 py-2 text-[13px] italic text-on-primary-container">{cleanTranscript(voice.interim)}…</p>}
-              {voice.error && <p className="w-full text-xs text-hard">{voice.error}</p>}
+              {voice.error && <p className="w-full rounded-lg bg-hard-soft px-3 py-2 text-[13px] text-hard">{voice.error}</p>}
+              {(voice.listening || spoken) && (
+                <div className="w-full space-y-3 rounded-2xl border border-line bg-canvas p-4">
+                  {voice.listening ? (
+                    <p className="min-h-6 text-[14px] leading-relaxed">
+                      {spoken || (!voice.interim && <span className="text-muted">Start talking…</span>)}{" "}
+                      {voice.interim && <span className="italic text-ink-2">{cleanTranscript(voice.interim)}…</span>}
+                    </p>
+                  ) : (
+                    <textarea
+                      aria-label="What you said"
+                      className="input min-h-24 w-full text-[14px] leading-relaxed"
+                      value={spoken}
+                      onChange={(e) => setSpoken(e.target.value)}
+                    />
+                  )}
+                  {!voice.listening && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button className="btn-primary h-9 px-3 text-[13px]" disabled={toNotes.isPending || spoken.trim().length < 15} onClick={() => toNotes.mutate(spoken, { onSuccess: (d) => applySpoken(d.note) })}>
+                        {toNotes.isPending ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />} {toNotes.isPending ? "Writing notes…" : "Turn into notes"}
+                      </button>
+                      <button className="btn-secondary h-9 px-3 text-[13px]" disabled={toNotes.isPending || !spoken.trim()} onClick={addAsIs}>Add to {targetNames[target]} as is</button>
+                      <button className="h-9 px-2 text-[13px] text-ink-2 hover:text-ink" disabled={toNotes.isPending} onClick={() => { setSpoken(""); toNotes.reset(); }}>Discard</button>
+                    </div>
+                  )}
+                  {toNotes.isError && <p className="text-[13px] text-hard">{errorMessage(toNotes.error)} You can still add it as is.</p>}
+                </div>
+              )}
+              {filled && (
+                <p className="w-full rounded-lg bg-easy-soft px-3 py-2 text-[13px] text-easy">
+                  <Check className="mr-1 inline size-4" />
+                  {filled.length ? <>Added to {filled.join(", ")}. Check it below and edit anything that's off.</> : "Nothing new to add: your notes already say that."}
+                </p>
+              )}
             </div>
 
             <div>

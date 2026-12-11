@@ -6,7 +6,7 @@ import { problems, userProblems } from "../db/schema.js";
 import { denyDemo } from "../lib/demo.js";
 import { badRequest } from "../lib/http.js";
 import { currentUser, requireAuth } from "../middleware/requireAuth.js";
-import { ask, hashOf, hintPrompt, mistakesPrompt, patternPrompt, reviewPrompt, usage } from "../services/ai.js";
+import { ask, describeProblem, hashOf, hintPrompt, mistakesPrompt, notesFromSpeech, patternPrompt, reviewPrompt, usage } from "../services/ai.js";
 import { loadOwned } from "./problems.js";
 
 /** AI helpers: hints, note review, "why this pattern" and the mistake coach. */
@@ -49,6 +49,15 @@ aiRouter.post("/problems/:id/review", async (req, res) => {
   // A new review after the notes change; the same notes give the saved review back.
   const key = `${p.id}:${hashOf([p.note, p.notes, p.mistakes])}`;
   res.json(await ask(user.id, "review", key, reviewPrompt(p), { refresh: again, maxTokens: 600 }));
+});
+
+/** Turns what the user said about a problem (speech-to-text) into note fields to review and save. */
+aiRouter.post("/problems/:id/voice-notes", async (req, res) => {
+  const user = currentUser(req);
+  denyDemo(user, "AI helpers");
+  const { transcript } = z.object({ transcript: z.string().trim().min(15, "Say a little more first.").max(8000) }).parse(req.body ?? {});
+  const p = await loadOwned(user.id, String(req.params.id));
+  res.json(await notesFromSpeech(user.id, describeProblem(p), transcript));
 });
 
 aiRouter.post("/mistakes", async (req, res) => {

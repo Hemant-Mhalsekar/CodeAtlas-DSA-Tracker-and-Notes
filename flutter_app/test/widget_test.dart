@@ -2,10 +2,21 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:codeatlas/api.dart';
+import 'package:codeatlas/dictate_notes.dart';
 import 'package:codeatlas/util.dart';
 import 'package:codeatlas/widgets.dart';
 
 void main() {
+  group('notes from speech', () {
+    test('fills empty fields and adds below existing text', () {
+      expect(mergeNoteField(null, ' Use a HashMap '), 'Use a HashMap');
+      expect(mergeNoteField('Brute force first.', 'Use a HashMap'), 'Brute force first.\n\nUse a HashMap');
+      expect(mergeNoteField('Use a HashMap', 'Use a HashMap'), 'Use a HashMap');
+      expect(mergeNoteField('O(n log n)', 'O(n)', short: true), 'O(n log n)');
+      expect(mergeNoteField('', 'O(n)', short: true), 'O(n)');
+    });
+  });
+
   group('dates', () {
     test('addDays crosses months and years', () {
       expect(addDays('2026-01-31', 1), '2026-02-01');

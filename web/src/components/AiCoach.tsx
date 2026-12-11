@@ -112,3 +112,26 @@ export function MistakeCoach() {
     </section>
   );
 }
+
+export type SpokenNote = Partial<Record<"approach" | "timeComplexity" | "timeNote" | "spaceComplexity" | "spaceNote" | "insights" | "pitfalls", string>>;
+
+/** Sends what the user said to the server, which organises it into note fields. */
+export function useVoiceToNotes(problemId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (transcript: string) =>
+      (await api.post<AiStatus & { note: SpokenNote }>(`/ai/problems/${problemId}/voice-notes`, { transcript })).data,
+    onSuccess: (data) => qc.setQueryData<AiStatus>(["ai", "status"], { enabled: data.enabled, limit: data.limit, used: data.used, remaining: data.remaining }),
+  });
+}
+
+/**
+ * Adds generated text to a note field: fills it if empty, otherwise adds it below what's there.
+ * Short fields (like a complexity) that already have a value keep it.
+ */
+export function mergeNoteField(current: string | undefined, added: string, short = false) {
+  const now = (current ?? "").trim();
+  if (!now) return added.trim();
+  if (short || now.includes(added.trim())) return now;
+  return `${now}\n\n${added.trim()}`;
+}

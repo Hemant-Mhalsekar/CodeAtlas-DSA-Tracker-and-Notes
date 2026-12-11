@@ -38,22 +38,35 @@ export function cleanTranscript(text: string) {
   return t ? t[0].toUpperCase() + t.slice(1) : t;
 }
 
-/** Speech-to-text. `onFinal` receives each finished phrase. */
+const ERRORS: Record<string, string> = {
+  "not-allowed": "Microphone access is blocked. Click the icon at the left of the address bar, allow the microphone, and try again.",
+  "service-not-allowed": "This browser blocks speech recognition. Use Google Chrome or Microsoft Edge (Brave, Arc and some work profiles turn it off).",
+  "audio-capture": "No microphone was found. Plug one in or check your sound settings.",
+  network: "Chrome's speech service couldn't be reached. Check your connection and try again.",
+  "language-not-supported": "Speech recognition doesn't support your browser language. Set Chrome's language to English and try again.",
+};
+
+/**
+ * Speech-to-text. `onFinal` receives each finished phrase. Keeps listening through pauses
+ * (Chrome stops on its own after a few seconds of silence) until `stop()` is called.
+ */
 export function useVoice(onFinal: (text: string) => void) {
   const [listening, setListening] = useState(false);
   const [interim, setInterim] = useState("");
   const [error, setError] = useState<string | null>(null);
   const rec = useRef<Recognition | null>(null);
+  const wanted = useRef(false);
+  const heard = useRef(false);
   const cb = useRef(onFinal);
   cb.current = onFinal;
 
   const stop = useCallback(() => {
+    wanted.current = false;
     rec.current?.stop();
   }, []);
 
-  const start = useCallback(() => {
+  const begin = useCallback(() => {
     if (!Ctor) return;
-    setError(null);
     const r = new Ctor();
     r.lang = navigator.language || "en-US";
     r.continuous = true;
@@ -62,24 +75,67 @@ export function useVoice(onFinal: (text: string) => void) {
       let live = "";
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const res = e.results[i];
-        if (res.isFinal) cb.current(cleanTranscript(res[0].transcript));
-        else live += res[0].transcript;
+        if (res.isFinal) {
+          const text = cleanTranscript(res[0].transcript);
+          if (text) {
+            heard.current = true;
+            cb.current(text);
+          }
+        } else live += res[0].transcript;
       }
       setInterim(live);
     };
     r.onerror = (e) => {
-      setError(e.error === "not-allowed" ? "Microphone access was blocked. Allow it in the address bar and try again." : e.error === "no-speech" ? null : `Voice input stopped (${e.error}).`);
+      if (e.error === "no-speech" || e.error === "aborted") return; // a pause: onend restarts
+      wanted.current = false;
+      setError(ERRORS[e.error] ?? `Voice input stopped (${e.error}).`);
     };
     r.onend = () => {
-      setListening(false);
       setInterim("");
+      if (wanted.current) {
+        try {
+          r.start(); // Chrome stopped after a pause: carry on listening
+          return;
+        } catch {
+          /* fall through and stop */
+        }
+      }
+      wanted.current = false;
+      rec.current = null;
+      setListening(false);
     };
     rec.current = r;
     r.start();
-    setListening(true);
   }, []);
 
-  useEffect(() => () => rec.current?.stop(), []);
+  const start = useCallback(async () => {
+    if (!Ctor || wanted.current) return;
+    setError(null);
+    heard.current = false;
+    // Ask for the microphone first: it shows the browser's prompt and tells us clearly if it's blocked.
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((t) => t.stop());
+    } catch (e) {
+      const name = (e as { name?: string }).name;
+      setError(name === "NotFoundError" ? ERRORS["audio-capture"] : ERRORS["not-allowed"]);
+      return;
+    }
+    wanted.current = true;
+    setListening(true);
+    try {
+      begin();
+    } catch {
+      wanted.current = false;
+      setListening(false);
+      setError("Couldn't start listening. Reload the page and try again.");
+    }
+  }, [begin]);
 
-  return { supported: Boolean(Ctor), listening, interim, error, start, stop };
+  useEffect(() => () => {
+    wanted.current = false;
+    rec.current?.stop();
+  }, []);
+
+  return { supported: Boolean(Ctor), listening, interim, error, heardSomething: () => heard.current, start, stop };
 }
