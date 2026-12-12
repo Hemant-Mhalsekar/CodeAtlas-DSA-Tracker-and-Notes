@@ -223,6 +223,7 @@ export function problemSlugFromPath(path: string): string | null {
 
 /** Shown in the popup right after an update to that version. */
 export const WHATS_NEW: Record<string, string[]> = {
+  "0.3.6": ["Fixed: long problem titles no longer stretch the popup", "The daily problem shows once: in your plan if you've added it"],
   "0.3.5": ["A cleaner popup: today at a glance, import and settings behind the gear", "A simpler note box: status, note, then patterns"],
   "0.3.3": ["Your saved solution shows in the note box, with code coloured like an IDE"],
   "0.3.2": ["Import my accepted code: puts your solutions into all your notes at once", "Clearer label for problems you haven't solved yet"],
