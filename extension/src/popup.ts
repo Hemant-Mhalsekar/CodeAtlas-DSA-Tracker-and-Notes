@@ -85,11 +85,12 @@ function updateSection(s: State): string {
 
 function dailyRow(s: Summary): string {
   const d = s.daily;
-  if (!d || d.solvedToday) return "";
+  // Solved, or already in today's plan (it shows there): no separate row.
+  if (!d || d.solvedToday || d.planned) return "";
   return `<div class="daily">
     <span class="kicker">Daily</span>
     ${ext(d.url, esc(d.title), "daily-title")}
-    ${d.planned ? `<span class="muted small">In plan</span>` : `<button class="link small" id="add-daily">+ Plan</button>`}
+    <button class="link small" id="add-daily">+ Plan</button>
   </div>`;
 }
 
