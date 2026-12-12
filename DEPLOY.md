@@ -147,13 +147,15 @@ The free Render server sleeps when nobody is using it, so a GitHub Action wakes 
 
 Users choose these in **Settings → Notifications**. Without the keys below the switches are simply greyed out.
 
-**Email (Resend, free: 3,000 emails a month, 100 a day)**
+**Email (Brevo, free: 300 emails a day)**
 
-1. Sign up at [resend.com](https://resend.com) and create an API key (Sending access is enough).
-2. In Render → Environment, add `RESEND_API_KEY` = that key.
-3. Sender address:
-   - To try it, leave `EMAIL_FROM` unset. It uses Resend's test sender `onboarding@resend.dev`, which **only delivers to the email you signed up to Resend with**.
-   - For real users, add a domain you own in Resend → Domains (it gives you DNS records to add), then set `EMAIL_FROM` to something like `CodeAtlas <reminders@yourdomain.com>`.
+1. Sign up at [brevo.com](https://www.brevo.com) (no card needed).
+2. **Settings → Senders, domains & dedicated IPs → Senders → Add sender**: name `CodeAtlas`, and an address you own (a Gmail works). Confirm it with the code Brevo emails you.
+3. **Settings → SMTP & API → API keys → Generate**: choose **Restricted**, give **Transactional emails** Read/write and everything else None. Copy the key (it starts with `xkeysib-`; it's shown once).
+4. **Settings → Security → Authorized IPs**: deactivate blocking for API keys. Render has no fixed IP, so otherwise Brevo starts refusing after 30 days.
+5. In Render → Environment, add `BREVO_API_KEY` = that key and `EMAIL_FROM` = `CodeAtlas <the sender address>`.
+
+Free emails carry a small "Sent with Brevo" footer. Sent from a Gmail address, some may land in spam at first; verifying a domain you own in Brevo fixes that if you ever get one. (Resend still works instead: set `RESEND_API_KEY`. Brevo is used when both are set.)
 
 **Browser push (free, no account)**
 
@@ -166,6 +168,26 @@ Users choose these in **Settings → Notifications**. Without the keys below the
 `.github/workflows/notify.yml` calls `/api/internal/send-notifications` every hour, using the same `API_URL` and `CRON_SECRET` secrets as the sync job (Step 6). Each user gets one digest a day at their chosen hour in their timezone, and only on days with something to remind them about; weekly reports go out on Mondays. Run it by hand from GitHub → Actions → Hourly reminders → Run workflow.
 
 To check everything end to end: turn the switches on in Settings, then use **Test email** / **Test push**.
+
+---
+
+## Step 9 — AI coach (optional)
+
+1. Create a free account at [build.nvidia.com](https://build.nvidia.com) and generate an API key (it starts with `nvapi-`).
+2. In Render → Environment, add `NVIDIA_API_KEY` = that key. Don't set `AI_MODEL`: the server's built-in list tries several current models in turn.
+3. Each person gets 20 new AI answers a day (`AI_DAILY_LIMIT`); answers to the same question are shared, so most are free. The server keeps itself under NVIDIA's free limit of about 40 calls a minute (`AI_RATE_LIMIT`, default 36).
+
+NVIDIA's free tier is meant for trying things out. To use another OpenAI-compatible provider, set `AI_BASE_URL` and `AI_MODEL` too.
+
+---
+
+## Step 10 — Admin page (optional)
+
+1. Log in to your site and note your username, then in Render → Environment add `ADMIN_USERNAMES` = that username.
+2. Open `/admin`. It asks you to set up two-step verification: scan the QR code with an authenticator app, type the code, and save the backup codes somewhere other than your phone.
+3. The page then shows your **account ID**: put it in `ADMIN_USER_IDS` on Render and remove `ADMIN_USERNAMES`.
+
+Lost your phone and your backup codes? With the production `DATABASE_URL` and `JWT_SECRET` in your shell, run `npm run admin:reset-2fa -w server -- <username>`, then set it up again.
 
 ## After that
 
@@ -185,7 +207,10 @@ To check everything end to end: turn the switches on in Settings, then use **Tes
 | Website loads but login says "Can't reach the server" | `web/vercel.json` points at the wrong Render address, or Render is still waking up | fix the address, or wait a minute and retry |
 | Logged in, then logged out on refresh | the site was opened on the Render address instead of Vercel | always use the Vercel address |
 | Google: `redirect_uri_mismatch` | redirect URI in Google Cloud doesn't match exactly | must be `https://<your-vercel-address>/api/auth/google/callback` |
-| Settings says "Email isn't set up on this server yet" | `RESEND_API_KEY` missing on Render | add it and let Render redeploy |
-| Test email never arrives | using `onboarding@resend.dev` and sending to a different address than your Resend account | verify a domain in Resend and set `EMAIL_FROM` |
+| Settings says "Email isn't set up on this server yet" | `BREVO_API_KEY` missing on Render | add it and let Render redeploy |
+| Test email fails with "unrecognised IP" | Brevo's IP blocking for API keys is on | Brevo → Settings → Security → Authorized IPs → deactivate blocking for API keys |
+| Test email fails about the sender | `EMAIL_FROM` isn't a sender you added and confirmed in Brevo | add it in Brevo → Senders, or fix `EMAIL_FROM` (admin → Health shows a warning) |
+| Test email arrives in spam | sending from a Gmail address | mark it "Not spam"; a domain verified in Brevo fixes it for everyone |
+| AI coach says "The AI couldn't answer" | models retired or key wrong | admin → AI shows why; check `NVIDIA_API_KEY`, leave `AI_MODEL` unset |
 | Push switch is greyed out | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` missing, or the browser has no push support | add the keys; on iPhone, add the site to the Home Screen first |
 | Refreshing `/dashboard` shows a 404 | the SPA fallback is missing | keep the second rewrite in `web/vercel.json` |
