@@ -49,8 +49,12 @@ class _DictateNotesState extends State<DictateNotes> {
   _Stage _stage = _Stage.idle;
   bool _ready = false;
   bool _wanted = false;
+  /// Text from listening sessions that have ended (Android ends one at every pause).
   String _said = '';
+  /// The running session's words so far (partial until Android finalises them).
   String _live = '';
+  /// Which session results belong to, so a late result from an ended session can't replace the new one.
+  int _session = 0;
   String? _error;
   List<String>? _filled;
 
@@ -86,11 +90,21 @@ class _DictateNotesState extends State<DictateNotes> {
     await _listen();
   }
 
+  /// Moves the running session's words into the kept text.
+  void _commitLive() {
+    final words = _live.trim();
+    if (words.isNotEmpty) _said = _said.isEmpty ? words : '$_said $words';
+    _live = '';
+  }
+
   Future<void> _listen() async {
     if (!_wanted) return;
+    // A new session starts after each pause: keep everything said so far.
+    if (mounted) setState(_commitLive);
+    final session = ++_session;
     try {
       await _speech.listen(
-        onResult: _onResult,
+        onResult: (r) => _onResult(r, session),
         listenFor: const Duration(minutes: 5),
         pauseFor: const Duration(seconds: 8),
         listenOptions: SpeechListenOptions(listenMode: ListenMode.dictation, partialResults: true, cancelOnError: false, autoPunctuation: true),
@@ -100,17 +114,13 @@ class _DictateNotesState extends State<DictateNotes> {
     }
   }
 
-  void _onResult(SpeechRecognitionResult r) {
-    if (!mounted) return;
-    setState(() {
-      if (r.finalResult) {
-        final words = r.recognizedWords.trim();
-        if (words.isNotEmpty) _said = _said.isEmpty ? words : '$_said $words';
-        _live = '';
-      } else {
-        _live = r.recognizedWords;
-      }
-    });
+  void _onResult(SpeechRecognitionResult r, int session) {
+    // Each result holds the whole session's words so far (partial or final). Results from a
+    // session that has already ended were kept when the next one started.
+    if (!mounted || session != _session) return;
+    final words = r.recognizedWords.trim();
+    if (words.isEmpty) return;
+    setState(() => _live = words);
   }
 
   void _onStatus(String status) {
@@ -144,9 +154,9 @@ class _DictateNotesState extends State<DictateNotes> {
   void _finish({String? error}) {
     _wanted = false;
     _speech.cancel();
-    final all = [_said, _live].where((s) => s.trim().isNotEmpty).join(' ').trim();
+    _commitLive();
+    final all = _said.trim();
     setState(() {
-      _live = '';
       _error = error;
       _text.text = all;
       _stage = all.isEmpty ? _Stage.idle : _Stage.review;

@@ -2,7 +2,7 @@
 
 - copies android_overlay/ (home-screen widget, notification icon, keep rules) into android/
 - AndroidManifest.xml: app name, permissions, notification receivers, the widget receiver
-- app/build.gradle.kts: compileSdk 37 and core library desugaring (needed by flutter_local_notifications)
+- app/build.gradle.kts: compileSdk 37, core library desugaring (needed by flutter_local_notifications) and WorkManager (the widget's background refresh)
 
 Run from flutter_app/ after `flutter create`. Fails loudly if the template changed shape.
 """
@@ -101,6 +101,10 @@ if "isCoreLibraryDesugaringEnabled" not in g:
     if n != 1:
         fail("no compileOptions block in app/build.gradle.kts")
     g += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+# The widget refreshes itself in the background with WorkManager (WidgetRefreshWorker.kt).
+# Same version home_widget uses, so there's only one copy.
+if "androidx.work:work-runtime" not in g:
+    g += '\ndependencies {\n    implementation("androidx.work:work-runtime-ktx:2.11.2")\n}\n'
 open(p, "w").write(g)
 
 print("Android project patched.")

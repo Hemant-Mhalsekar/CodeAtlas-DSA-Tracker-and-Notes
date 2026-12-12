@@ -1,7 +1,7 @@
 name: codeatlas
 description: CodeAtlas for Android - plan your practice, revise your notes as flashcards and track your progress.
 publish_to: none
-version: 2.3.0+1
+version: 2.4.0+1
 
 environment:
   sdk: ">=3.10.0 <4.0.0"

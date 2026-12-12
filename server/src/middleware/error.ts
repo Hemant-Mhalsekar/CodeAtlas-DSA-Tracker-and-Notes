@@ -9,7 +9,9 @@ export function notFoundHandler(_req: Request, res: Response) {
 export function errorHandler(err: unknown, _req: Request, res: Response, _next: NextFunction) {
   if (err instanceof ZodError) {
     const fields = z.flattenError(err).fieldErrors;
-    res.status(400).json({ error: "Please check the highlighted fields.", code: "validation", fields });
+    // Pages without per-field messages still show the first problem in plain words.
+    const first = Object.values(fields).flat().find((m): m is string => typeof m === "string" && !m.startsWith("Invalid") && !m.startsWith("Too "));
+    res.status(400).json({ error: first ?? "Please check the highlighted fields.", code: "validation", fields });
     return;
   }
   if (err instanceof HttpError) {
