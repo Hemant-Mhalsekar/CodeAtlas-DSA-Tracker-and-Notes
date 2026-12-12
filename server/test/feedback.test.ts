@@ -16,6 +16,10 @@ describe("feedback", () => {
   it("lets people report, and see the admin's status and reply", async () => {
     const hemant = await signedInAgent("hemant");
     expect((await hemant.post("/api/feedback").send({ kind: "BUG", title: "x", body: "short" }).expect(400)).body.error).toBe("Add a short title (at least 3 characters).");
+    // Titles are one line of plain text.
+    const odd = (await hemant.post("/api/feedback").send({ kind: "BUG", title: "Line one\nline two\u0000", body: "details here" }).expect(201)).body;
+    expect(odd.title).toBe("Line one line two");
+    await hemant.delete(`/api/feedback/${odd.id}`).expect(204);
     // A short message is fine.
     await hemant.post("/api/feedback").send({ kind: "IDEA", title: "Dark mode", body: "pls" }).expect(201);
     const f = (await hemant.post("/api/feedback").set("X-CodeAtlas-Client", "android/2.2.0+15")

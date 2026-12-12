@@ -6,6 +6,7 @@ import { announcements, feedback, FEEDBACK_KINDS } from "../db/schema.js";
 import { denyDemo } from "../lib/demo.js";
 import { HttpError, notFound } from "../lib/http.js";
 import { clientVersion, currentUser, requireAuth } from "../middleware/requireAuth.js";
+import { cleanText } from "../services/problems.js";
 
 /** Bug reports, ideas and questions: send one, see your own with their status and replies. */
 export const feedbackRouter = Router();
@@ -25,7 +26,7 @@ feedbackRouter.post("/", requireAuth, async (req, res) => {
   denyDemo(user, "Sending feedback");
   const input = z.object({
     kind: z.enum(FEEDBACK_KINDS),
-    title: z.string().trim().min(3, "Add a short title (at least 3 characters).").max(120, "Keep the title under 120 characters."),
+    title: z.string().transform((t) => cleanText(t, 200)).pipe(z.string().min(3, "Add a short title (at least 3 characters).").max(120, "Keep the title under 120 characters.")),
     body: z.string().trim().min(3, "Add a few words about it.").max(4000, "Keep it under 4,000 characters."),
     page: z.string().trim().max(200).optional(),
   }).parse(req.body ?? {});

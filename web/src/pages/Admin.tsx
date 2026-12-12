@@ -43,7 +43,7 @@ interface Health {
   server: { startedAt: string; node: string; commit: string | null; memoryMb: number };
   database: { bytes: number; tables: { name: string; bytes: number; rows: number }[] };
   voice: { bytes: number; notes: number };
-  email: { provider: "brevo" | "resend" | null; from: string | null };
+  email: { provider: "brevo" | "resend" | null; from: string | null; warning: string | null };
   jobs: { job: string; name: string; last: JobRun | null; recent: JobRun[] }[];
   syncFailures: { username: string; leetcodeUsername: string | null; error: string | null; lastSyncedAt: string | null }[];
 }
@@ -538,8 +538,8 @@ function HealthTab() {
         <Stat label="Database size" value={bytes(d.database.bytes)} sub="Neon's free plan has a storage cap: keep an eye on it" />
         <Stat label="Voice recordings" value={bytes(d.voice.bytes)} sub={`${d.voice.notes} recordings`} />
         <Stat label="Server running for" value={timeAgo(d.server.startedAt).replace(" ago", "").replace("just now", "under a minute")} sub={`${d.server.memoryMb} MB memory · Node ${d.server.node}${d.server.commit ? ` · ${d.server.commit}` : ""}`} />
-        <Stat label="Email" value={d.email.provider ? (d.email.provider === "brevo" ? "Brevo" : "Resend") : "Off"} tone={d.email.provider ? undefined : "warn"}
-          sub={d.email.provider ? <>From {d.email.from}. Test it from <a href="/settings#notifications" className="text-primary hover:underline">Settings</a>.</> : "Add BREVO_API_KEY and EMAIL_FROM on Render."} />
+        <Stat label="Email" value={d.email.provider ? (d.email.provider === "brevo" ? "Brevo" : "Resend") : "Off"} tone={!d.email.provider || d.email.warning ? "warn" : undefined}
+          sub={d.email.warning ?? (d.email.provider ? <>From {d.email.from}. Test it from <a href="/settings#notifications" className="text-primary hover:underline">Settings</a>.</> : "Add BREVO_API_KEY and EMAIL_FROM on Render.")} />
         <Stat label="LeetCode sync problems" value={d.syncFailures.length} tone={d.syncFailures.length ? "warn" : undefined} sub="Users whose last sync failed" />
       </div>
 

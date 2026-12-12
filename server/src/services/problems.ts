@@ -19,7 +19,7 @@ export function slugify(title: string): string {
 }
 
 /** Titles and tags sent by users: plain text, no control characters, bounded length. */
-export const cleanText = (s: string, max = 150) => s.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, "").replace(/\s+/g, " ").trim().slice(0, max);
+export const cleanText = (s: string, max = 150) => s.replace(/[\r\n\t]+/g, " ").replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, "").replace(/\s+/g, " ").trim().slice(0, max);
 
 /** Finds a LeetCode problem in our catalog, fetching and storing it on first sight. */
 export async function ensureLeetCodeProblem(

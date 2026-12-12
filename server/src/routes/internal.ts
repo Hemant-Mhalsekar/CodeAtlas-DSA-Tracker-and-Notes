@@ -40,6 +40,6 @@ internalRouter.post("/send-notifications", async (req, res) => {
   const result = await recordJob("notifications", async () => {
     const removedDemos = await cleanupDemoUsers();
     return { ...(await sendDueNotifications()), removedDemos };
-  }, (r) => `${r.digests} digests, ${r.weekly} weekly emails, ${r.errors} errors; ${r.removedDemos} old demos removed`);
+  }, (r) => `${r.digests} digests, ${r.weekly} weekly emails, ${r.errors} errors; ${r.removedDemos} old demos removed${r.emailStopped ? `; email stopped: ${r.emailStopped}` : ""}`);
   res.json(result);
 });

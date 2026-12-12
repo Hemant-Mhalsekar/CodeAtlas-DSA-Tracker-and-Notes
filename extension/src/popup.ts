@@ -29,6 +29,9 @@ let summaryError = "";
 let current: CurrentProblem | null = null;
 let settings: Settings = DEFAULT_SETTINGS;
 let showUpdateHelp = false;
+/** The popup's main view is just today; import, switches and the account live behind the gear. */
+let view: "home" | "settings" = "home";
+const gear = document.getElementById("settings-toggle") as HTMLButtonElement;
 
 const ago = (t?: number) => {
   if (!t) return "";
@@ -82,15 +85,11 @@ function updateSection(s: State): string {
 
 function dailyRow(s: Summary): string {
   const d = s.daily;
-  if (!d) return "";
-  const status = d.solvedToday
-    ? `<span class="good small">✓ Solved</span>`
-    : d.planned ? `<span class="muted small">In plan</span>` : `<button class="link small" id="add-daily">+ Add to plan</button>`;
+  if (!d || d.solvedToday) return "";
   return `<div class="daily">
     <span class="kicker">Daily</span>
-    ${ext(d.url, esc(`${d.frontendId}. ${d.title}`), "daily-title")}
-    <span class="diff ${d.difficulty.toLowerCase()}">${d.difficulty[0] + d.difficulty.slice(1).toLowerCase()}</span>
-    ${status}
+    ${ext(d.url, esc(d.title), "daily-title")}
+    ${d.planned ? `<span class="muted small">In plan</span>` : `<button class="link small" id="add-daily">+ Plan</button>`}
   </div>`;
 }
 
@@ -98,14 +97,17 @@ function todaySection(): string {
   if (summaryError) return `<div class="box"><p class="bad small">${esc(summaryError)}</p></div>`;
   if (!summary) return `<div class="box"><div class="stats"><div class="stat skel"></div><div class="stat skel"></div><div class="stat skel"></div></div></div>`;
   const s = summary;
-  const plan = s.plan.length
-    ? `<ul class="plan">${s.plan.map((p) => `<li class="${p.done ? "done" : ""}">
-        <span class="check">${p.done ? "✓" : ""}</span>
-        ${p.url ? ext(p.url, esc(p.title)) : `<span>${esc(p.title)}</span>`}
-        ${p.difficulty ? `<span class="diff ${p.difficulty.toLowerCase()}">${p.difficulty[0] + p.difficulty.slice(1).toLowerCase()}</span>` : ""}
-      </li>`).join("")}</ul>
-      ${s.planTotal > s.plan.length ? `<p class="muted small">+${s.planTotal - s.plan.length} more in ${ext(site("/planner"), "your planner")}</p>` : ""}`
-    : `<p class="muted small">Nothing planned for today. ${ext(site("/planner"), "Plan your day")}</p>`;
+  // What's left to do today, at most three.
+  const open = s.plan.filter((p) => !p.done).slice(0, 3);
+  const plan = s.planTotal === 0
+    ? `<p class="muted small">Nothing planned today. ${ext(site("/planner"), "Plan your day")}</p>`
+    : open.length === 0
+      ? `<p class="good small">✓ Today's plan is done</p>`
+      : `<ul class="plan">${open.map((p) => `<li>
+          <span class="check"></span>
+          ${p.url ? ext(p.url, esc(p.title)) : `<span>${esc(p.title)}</span>`}
+          ${p.difficulty ? `<span class="diff ${p.difficulty.toLowerCase()}">${p.difficulty[0] + p.difficulty.slice(1).toLowerCase()}</span>` : ""}
+        </li>`).join("")}</ul>`;
   return `<div class="box">
     <div class="stats">
       <div class="stat"><b>${s.solvedToday}</b><span>solved today</span></div>
@@ -113,7 +115,7 @@ function todaySection(): string {
       ${ext(site("/revision"), `<b>${s.revisionsDue}</b><span>${s.revisionsDue === 1 ? "revision due" : "revisions due"}</span>`, `stat${s.revisionsDue ? " warn" : ""}`)}
     </div>
     ${dailyRow(s)}
-    <div class="row-head"><p class="strong">Today's plan</p>${s.planTotal ? `<span class="muted small">${s.planDone}/${s.planTotal} done</span>` : ""}</div>
+    <div class="row-head"><p class="strong">Today</p>${s.planTotal ? ext(site("/planner"), `${s.planDone}/${s.planTotal} done`, "muted small") : ""}</div>
     ${plan}
   </div>`;
 }
@@ -123,26 +125,20 @@ function problemSection(): string {
   const e = current.entry;
   let body: string;
   if (e === undefined) body = `<p class="muted small">Loading…</p>`;
-  else if (e === null) body = `<p class="muted small">Not in CodeAtlas yet. It's added when you get Accepted.</p>`;
+  else if (e === null) body = `<p class="muted small">Not in CodeAtlas yet. It's saved when you get Accepted.</p>`;
   else {
     const due = e.nextReviewAt && new Date(e.nextReviewAt) <= new Date();
-    body = `<p class="small"><span class="tag">${esc(STATUS_LABEL[e.status])}</span>
-        ${e.solvedAt ? ` · last solved ${esc(shortDate(e.solvedAt))}` : ""}${e.nextReviewAt ? ` · ${due ? `<span class="bad">revision due</span>` : `revise ${esc(shortDate(e.nextReviewAt))}`}` : ""}</p>
-      ${e.notes ? `<p class="note">${esc(snippet(e.notes))}</p>` : `<p class="muted small">No note yet.</p>`}
-      ${e.patterns.length ? `<p class="small">${e.patterns.slice(0, 5).map((p) => `<span class="tag">${esc(p)}</span>`).join(" ")}</p>` : ""}`;
+    body = `<p class="small"><span class="tag">${esc(STATUS_LABEL[e.status])}</span>${due ? ` <span class="bad">· revision due</span>` : e.nextReviewAt ? ` <span class="muted">· revise ${esc(shortDate(e.nextReviewAt))}</span>` : ""}</p>
+      ${e.notes ? `<p class="note">${esc(snippet(e.notes, 120))}</p>` : ""}`;
   }
   return `<div class="box">
-    <p class="kicker">On this page</p>
-    <p class="strong">${esc(current.title)}</p>
+    <div class="problem-head"><p class="strong">${esc(current.title)}</p>${e ? ext(site(`/problems/${encodeURIComponent(e.id)}`), "Open ↗", "small") : ""}</div>
     ${body}
-    <div class="btns">
-      <button class="primary" id="open-panel">${e ? "Edit note" : "Open note box"}</button>
-      ${e ? ext(site(`/problems/${encodeURIComponent(e.id)}`), "Open in CodeAtlas", "ghost") : ""}
-    </div>
+    <button class="primary" id="open-panel">${e ? (e.notes ? "Edit note" : "Add a note") : "Open note box"}</button>
   </div>`;
 }
 
-function importSection(s: State): string {
+function importSection(s: State, full: boolean): string {
   const st = s.importState;
   const running = st && !["idle", "done", "error"].includes(st.phase);
   const isCode = st?.kind === "code";
@@ -164,17 +160,23 @@ function importSection(s: State): string {
     return "";
   };
   const historyDone = st?.phase === "done" && !isCode;
-  return `<details class="box" ${historyDone || isCode ? "" : "open"}>
-    <summary class="strong">Import from LeetCode</summary>
-    <p class="muted small">Adds every problem you've solved, with dates. Make sure you're logged in to leetcode.com in this browser. New Accepted solves are saved automatically.</p>
+  if (!full) {
+    return `<div class="box">
+      <p class="strong">Import your LeetCode history</p>
+      <p class="muted small">Adds every problem you've solved, with dates. Log in to leetcode.com in this browser first.</p>
+      ${result(false)}
+      <button class="primary" id="import">Import history</button>
+    </div>`;
+  }
+  return `<div class="box">
+    <p class="strong">Import from LeetCode</p>
+    <p class="muted small">New Accepted solves are saved automatically. Import adds your older ones, with dates.</p>
     ${result(false)}
     <button class="${historyDone ? "ghost wide" : "primary"}" id="import">${historyDone ? "Import history again" : "Import history"}</button>
-    <div class="divider"></div>
-    <p class="strong small">Your accepted code</p>
-    <p class="muted small">Copies your latest Accepted solution into every note that has no code yet. Code you already saved is never replaced.</p>
+    <p class="muted small" style="margin-top:10px">Copy your latest Accepted code into notes that have none (never replaces code you saved).</p>
     ${result(true)}
     <button class="ghost wide" id="import-code">Import my accepted code</button>
-  </details>`;
+  </div>`;
 }
 
 function render() {
@@ -184,6 +186,8 @@ function render() {
   }
   const s = state;
   if (!s.connected || !s.user) {
+    gear.hidden = true;
+    view = "home";
     root.innerHTML = `${updateSection(s)}
       <div class="box">
         <p class="strong">Connect to CodeAtlas</p>
@@ -194,27 +198,38 @@ function render() {
     return;
   }
   const u = s.user;
+  gear.hidden = false;
+  gear.setAttribute("aria-pressed", String(view === "settings"));
+  if (view === "settings") {
+    root.innerHTML = `
+      <button class="back" id="back">← Back</button>
+      <div class="box who">
+        <div class="avatar">${esc((u.displayName || u.username).slice(0, 1).toUpperCase())}</div>
+        <div class="who-text">
+          <p class="strong">${esc(u.displayName || u.username)}</p>
+          <p class="muted small">@${esc(u.username)}${u.leetcodeUsername ? ` · LeetCode: ${esc(u.leetcodeUsername)}${u.leetcodeVerified ? "" : ` (${ext(site("/connect"), "verify")})`}` : ""}</p>
+        </div>
+      </div>
+      ${importSection(s, true)}
+      <div class="box settings">
+        <label class="setting"><input type="checkbox" id="show-button" ${settings.showButton ? "checked" : ""}/> Show the CodeAtlas button on LeetCode problems</label>
+        <label class="setting"><input type="checkbox" id="save-code" ${settings.saveCode ? "checked" : ""}/> Save my accepted code to the note</label>
+      </div>
+      <div class="footer">
+        <span class="muted small">v${esc(s.version)}</span>
+        <button class="link quiet" id="disconnect">Disconnect</button>
+      </div>`;
+    return;
+  }
+  // Until the first import (or while one runs), offer it on the main view too.
+  const st = s.importState;
+  const showImport = !st || st.kind !== "code" && st.phase !== "done";
   root.innerHTML = `
     ${updateSection(s)}
-    <div class="who">
-      <div class="avatar">${esc((u.displayName || u.username).slice(0, 1).toUpperCase())}</div>
-      <div class="who-text">
-        <p class="strong">${esc(u.displayName || u.username)}</p>
-        <p class="muted small">@${esc(u.username)}${u.leetcodeUsername ? ` · LeetCode: ${esc(u.leetcodeUsername)}${u.leetcodeVerified ? "" : ` (${ext(site("/connect"), "verify")})`}` : ""}</p>
-      </div>
-    </div>
     ${problemSection()}
     ${todaySection()}
-    ${importSection(s)}
-    <div class="settings">
-      <label class="setting"><input type="checkbox" id="show-button" ${settings.showButton ? "checked" : ""}/> Show the CodeAtlas button on LeetCode problems</label>
-      <label class="setting"><input type="checkbox" id="save-code" ${settings.saveCode ? "checked" : ""}/> Save my accepted code to the note</label>
-    </div>
-    <div class="footer">
-      ${ext(site("/dashboard"), "Open CodeAtlas")}
-      <span class="muted small">v${esc(s.version)}</span>
-      <button class="link quiet" id="disconnect">Disconnect</button>
-    </div>`;
+    ${showImport ? importSection(s, false) : ""}
+    <div class="footer">${ext(site("/dashboard"), "Open CodeAtlas ↗")}</div>`;
 }
 
 async function loadSummary() {
@@ -272,6 +287,9 @@ root.addEventListener("click", async (e) => {
       summary.daily = r.data;
       await loadSummary();
     }
+  } else if (id === "back") {
+    view = "home";
+    render();
   } else if (id === "update-help") {
     showUpdateHelp = !showUpdateHelp;
     render();
@@ -285,6 +303,11 @@ root.addEventListener("click", async (e) => {
     if (state) state.justUpdated = null;
     render();
   }
+});
+
+gear.addEventListener("click", () => {
+  view = view === "home" ? "settings" : "home";
+  render();
 });
 
 root.addEventListener("change", async (e) => {

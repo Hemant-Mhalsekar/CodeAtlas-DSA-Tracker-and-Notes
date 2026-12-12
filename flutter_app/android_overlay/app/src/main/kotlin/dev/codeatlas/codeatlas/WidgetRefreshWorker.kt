@@ -28,11 +28,17 @@ class WidgetRefreshWorker(context: Context, params: WorkerParameters) : Worker(c
         val data = applicationContext.getSharedPreferences(CodeAtlasWidgetProvider.DATA, Context.MODE_PRIVATE)
         // shared_preferences stores the app's values in this file with a "flutter." prefix.
         val flutter = applicationContext.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-        val token = flutter.getString("flutter.token", null) ?: return Result.success()
+        val token = flutter.getString("flutter.token", null)
+        if (token.isNullOrBlank()) {
+            // Signed out: don't keep showing the last account's numbers.
+            showSignedOut(data)
+            return Result.success()
+        }
         val base = data.getString("apiBase", null) ?: return Result.success()
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        var conn: HttpURLConnection? = null
         return try {
-            val conn = URL("$base/stats/widget?today=${URLEncoder.encode(today, "UTF-8")}").openConnection() as HttpURLConnection
+            conn = URL("$base/stats/widget?today=${URLEncoder.encode(today, "UTF-8")}").openConnection() as HttpURLConnection
             // The free server can take up to a minute to wake up.
             conn.connectTimeout = 60_000
             conn.readTimeout = 60_000
@@ -41,10 +47,11 @@ class WidgetRefreshWorker(context: Context, params: WorkerParameters) : Worker(c
             data.getString("client", null)?.let { conn.setRequestProperty("X-CodeAtlas-Client", it) }
             when (conn.responseCode) {
                 200 -> {
+                    // While the server wakes up it can answer with a web page instead of JSON: try again later.
                     val j = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
                     val total = j.optInt("planTotal", 0)
                     val done = j.optInt("planDone", 0)
-                    val next = if (j.isNull("next")) null else j.optString("next")
+                    val next = if (j.isNull("next")) null else j.optString("next").take(80)
                     data.edit()
                         .putString("due", j.optInt("due", 0).toString())
                         .putString("streak", j.optInt("streak", 0).toString())
@@ -55,12 +62,28 @@ class WidgetRefreshWorker(context: Context, params: WorkerParameters) : Worker(c
                     CodeAtlasWidgetProvider.redraw(applicationContext)
                     Result.success()
                 }
-                401, 403 -> Result.success() // signed out elsewhere: leave the widget as it is
-                else -> Result.retry()
+                401 -> {
+                    // The session ended (logged out everywhere): say so instead of showing old numbers.
+                    showSignedOut(data)
+                    Result.success()
+                }
+                in 500..599 -> if (runAttemptCount < 3) Result.retry() else Result.success()
+                else -> Result.success()
             }
         } catch (e: Exception) {
-            Result.retry()
+            // Offline, timeout or a waking server: retry a few times, then wait for the next run.
+            if (runAttemptCount < 3) Result.retry() else Result.success()
+        } finally {
+            conn?.disconnect()
         }
+    }
+
+    private fun showSignedOut(data: android.content.SharedPreferences) {
+        data.edit()
+            .putString("due", "–").putString("streak", "–").putString("plan", "–")
+            .putString("next", "Open CodeAtlas to sign in").putString("updated", "")
+            .apply()
+        CodeAtlasWidgetProvider.redraw(applicationContext)
     }
 
     companion object {

@@ -8,7 +8,7 @@ import { adminByUsernameOnly, adminUnlock, audit, clearAdminCookie, requireAdmin
 import { decryptSecret, encryptSecret, hashBackupCode, newBackupCodes, newSecret, otpauthUrl, verifyCode } from "../lib/totp.js";
 import { HttpError, notFound } from "../lib/http.js";
 import { currentUser, requireAuth } from "../middleware/requireAuth.js";
-import { aiEnabled, emailProvider, env } from "../env.js";
+import { aiEnabled, emailProvider, emailWarning, env } from "../env.js";
 import { aiAvailable, aiModels, aiTraffic, lastFailure, lastSuccess } from "../services/ai.js";
 import { MAX_LIVE_DEMOS } from "../services/demo.js";
 import { JOBS } from "../services/jobs.js";
@@ -308,7 +308,7 @@ adminRouter.get("/health", async (_req, res) => {
     },
     database: { bytes: num(dbSize?.bytes), tables: tables.map((t) => ({ name: t.name, bytes: num(t.bytes), rows: num(t.rows) })) },
     voice: { bytes: num(voice.bytes), notes: num(voice.notes) },
-    email: { provider: emailProvider, from: emailProvider ? env.EMAIL_FROM : null },
+    email: { provider: emailProvider, from: emailProvider ? env.EMAIL_FROM : null, warning: emailWarning },
     jobs,
     syncFailures: failing,
   });

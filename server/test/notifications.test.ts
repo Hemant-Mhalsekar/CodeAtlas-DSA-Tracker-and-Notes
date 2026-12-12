@@ -110,6 +110,31 @@ describe("scheduled sending", () => {
     expect(mail.map((m) => m.subject).slice(2)).toEqual(["1 problem due for revision"]);
   });
 
+  it("a failing email service doesn't repeat push reminders, stops emailing for the run, and skips demo accounts", async () => {
+    let attempts = 0;
+    setNotifiers(
+      { send: async () => { attempts++; throw new MailError("Key not found", 401); } },
+      { send: async (t: PushTarget, m) => (pushes.push({ to: t.endpoint, m }), "ok") },
+    );
+    for (const name of ["alice", "bob"]) {
+      const a = await signedInAgent(name);
+      await a.put("/api/notifications").send({ reminderEmail: true, reminderHour: 9, timezone: "UTC" }).expect(200);
+      await a.post("/api/notifications/push/subscribe").send({ endpoint: `https://fcm.googleapis.com/fcm/send/${name}`, keys: { p256dh: "k", auth: "a" } }).expect(201);
+      await dueRevision(name);
+    }
+    // A demo account with email somehow on is never emailed.
+    await db.update(users).set({ isDemo: true }).where(eq(users.username, "bob"));
+
+    const r = await sendDueNotifications(new Date("2026-12-07T09:30:00Z"));
+    expect(r).toMatchObject({ checked: 1, digests: 1, emailStopped: "Key not found" });
+    expect(attempts).toBe(1);
+    expect(pushes.map((p) => p.to)).toEqual(["https://fcm.googleapis.com/fcm/send/alice"]);
+
+    // An hour later: no second push just because the email failed.
+    await sendDueNotifications(new Date("2026-12-07T10:30:00Z"));
+    expect(pushes).toHaveLength(1);
+  });
+
   it("skips the digest when there's nothing to remind about", async () => {
     const a = await signedInAgent("alice");
     await a.put("/api/notifications").send({ reminderEmail: true, reminderHour: 0 }).expect(200);

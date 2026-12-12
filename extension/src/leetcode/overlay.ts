@@ -81,18 +81,25 @@ textarea:focus { border-color: #6440d6; box-shadow: 0 0 0 3px rgba(100,64,214,.1
 .md-box .empty { color: #85858f; }
 .code-note { font-size: 12px; color: #008a3b; background: #f0faf4; border: 1px solid #cdeed9; border-radius: 10px; padding: 7px 10px; margin-bottom: 10px; }
 .code-note.info { color: #33343b; background: #f7f7fa; border-color: #ececf1; }
-:host(.dark) .code-note.info { color: #aeaebb; background: #1f1f27; border-color: #2a2a34; }
 .linkbtn { border: 0; background: none; padding: 0; color: #6440d6; font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; }
 :host(.dark) .code-note { color: #3ecf7a; background: #10291b; border-color: #1f4a32; }
-:host(.dark) .code-note.info { color: #33343b; background: #f7f7fa; border-color: #ececf1; }
 :host(.dark) .code-note.info { color: #aeaebb; background: #1f1f27; border-color: #2a2a34; }
-.linkbtn { color: #b9a3ff; }
-.solution { margin-bottom: 12px; }
-.solution summary { cursor: pointer; list-style: none; user-select: none; }
-.solution summary::-webkit-details-marker { display: none; }
-.solution summary::before { content: "▸ "; }
-.solution[open] summary::before { content: "▾ "; }
-.solution .hl { max-height: 260px; margin-top: 4px; }
+:host(.dark) .linkbtn { color: #b9a3ff; }
+.label-row { display: flex; align-items: baseline; justify-content: space-between; }
+.textbtn { border: 0; background: none; padding: 0; font: inherit; font-size: 11.5px; color: #6440d6; cursor: pointer; }
+:host(.dark) .textbtn { color: #b9a3ff; }
+.saved { margin-bottom: 12px; }
+.saved summary { cursor: pointer; list-style: none; user-select: none; font-size: 12px; color: #5d5e67; }
+.saved summary::-webkit-details-marker { display: none; }
+.saved summary::before { content: "▸ "; }
+.saved[open] summary::before { content: "▾ "; }
+.saved .md-box, .saved .hl { margin-top: 6px; }
+.ok { color: #008a3b; }
+:host(.dark) .saved summary { color: #aeaebb; }
+:host(.dark) .ok { color: #3ecf7a; }
+textarea { margin-bottom: 12px; }
+.note-preview { margin-bottom: 12px; }
+.saved .hl { max-height: 260px; }
 .row { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; gap: 8px; }
 .hint { color: #85858f; font-size: 11.5px; margin-top: 6px; }
 a.link { color: #6440d6; font-weight: 600; text-decoration: none; font-size: 12px; }
@@ -231,34 +238,31 @@ export class Overlay {
       entry.nextReviewAt ? `Next revision <b>${new Date(entry.nextReviewAt) <= new Date() ? "due now" : esc(shortDate(entry.nextReviewAt))}</b>` : "",
     ].filter(Boolean);
 
+    const codeSaved = Boolean(opts.code) && opts.code?.status !== "kept";
+    if (codeSaved) meta.push(`<span class="ok">✓ Code saved</span>`);
+    const hasSaved = Boolean(entry.approach || entry.code?.trim());
+
     this.renderCard(
       `<div class="body">
         ${meta.length ? `<div class="meta">${meta.map((m) => `<span>${m}</span>`).join("")}</div>` : ""}
-        ${opts.code ? `<div class="code-note${opts.code.status === "kept" ? " info" : ""}">${
-          opts.code.status === "kept"
-            ? `Your note already has different code. <button class="linkbtn" data-replace-code>Replace it with this solution</button>`
-            : `✓ Your ${opts.code.code.language ? esc(opts.code.code.language) + " " : ""}solution is saved in the note.`
-        }</div>` : ""}
-        ${entry.code?.trim() ? `<details class="solution"><summary class="label">Your solution${entry.codeLanguage ? ` · ${esc(entry.codeLanguage)}` : ""}</summary><pre class="hl"><code>${highlight(entry.code, entry.codeLanguage)}</code></pre></details>` : ""}
-        ${entry.approach ? `<p class="label">Your approach</p><div class="md-box approach">${renderMarkdown(entry.approach)}</div>` : ""}
-        <p class="label">How did it go?</p>
-        <div class="seg" role="radiogroup" aria-label="Status">
+        ${opts.code && !codeSaved ? `<div class="code-note info">Your note already has different code. <button class="linkbtn" data-replace-code>Replace it with this solution</button></div>` : ""}
+        ${hasSaved ? `<details class="saved"><summary>Your approach and code</summary>
+          ${entry.approach ? `<div class="md-box approach">${renderMarkdown(entry.approach)}</div>` : ""}
+          ${entry.code?.trim() ? `<pre class="hl"><code>${highlight(entry.code, entry.codeLanguage)}</code></pre>` : ""}
+        </details>` : ""}
+        <div class="seg" role="radiogroup" aria-label="How did it go?">
           ${STATUSES.map((s) => `<button data-status="${s}" role="radio" aria-pressed="${s === status}" title="${s === "SOLVED" ? "Got it" : "Adds it to your revision queue"}">${STATUS_LABEL[s]}</button>`).join("")}
         </div>
+        <div class="label-row"><p class="label">Note</p><button class="textbtn" data-preview>Preview</button></div>
+        <textarea placeholder="The approach, the trick, or what tripped you up… (Markdown works)">${esc(entry.notes ?? "")}</textarea>
+        <div class="md-box note-preview" hidden></div>
         <p class="label">Patterns</p>
         <div class="chips"></div>
-        <div class="tabs" role="tablist">
-          <button role="tab" data-tab="write" aria-selected="true">Write</button>
-          <button role="tab" data-tab="preview" aria-selected="false">Preview</button>
-          <span class="md">Markdown supported</span>
-        </div>
-        <textarea placeholder="Quick note: the approach, the trick, or what tripped you up…">${esc(entry.notes ?? "")}</textarea>
-        <div class="md-box note-preview" hidden></div>
         <div class="row">
           <a class="link" href="${esc(`${SITE_URL}/problems/${encodeURIComponent(entry.id)}`)}" target="_blank" rel="noreferrer">Open in CodeAtlas ↗</a>
-          <button class="primary">Save</button>
+          <button class="primary" title="Save (⌘/Ctrl + Enter) · Esc closes">Save</button>
         </div>
-        <div class="hint">⌘/Ctrl + Enter to save · Esc to close</div>
+        <div class="hint" hidden></div>
       </div>`,
       opts.kicker,
     );
@@ -272,15 +276,24 @@ export class Overlay {
     }
 
     const chips = this.wrap.querySelector<HTMLElement>(".chips")!;
+    // Chosen patterns and a few likely ones; the rest wait behind "+ More".
+    let showAll = false;
     const renderChips = () => {
+      const few = [...new Set([...suggestions.filter((p) => patterns.has(p)), ...suggestions])].slice(0, Math.max(4, patterns.size));
+      const shown = showAll ? suggestions : few;
       chips.innerHTML =
-        suggestions.map((p) => `<button class="chip" data-p="${esc(p)}" aria-pressed="${patterns.has(p)}">${esc(p)}</button>`).join("") +
-        `<button class="chip add" data-add="1">+ Add</button>`;
+        shown.map((p) => `<button class="chip" data-p="${esc(p)}" aria-pressed="${patterns.has(p)}">${esc(p)}</button>`).join("") +
+        (showAll ? `<button class="chip add" data-add="1">+ Add your own</button>` : `<button class="chip add" data-more="1">+ More</button>`);
     };
     renderChips();
     chips.addEventListener("click", (e) => {
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button");
       if (!b) return;
+      if (b.dataset.more) {
+        showAll = true;
+        renderChips();
+        return;
+      }
       if (b.dataset.add) {
         const input = document.createElement("input");
         input.className = "chip-input";
@@ -318,17 +331,15 @@ export class Overlay {
 
     const textarea = this.wrap.querySelector("textarea")!;
     const preview = this.wrap.querySelector<HTMLElement>(".note-preview")!;
-    const tabs = [...this.wrap.querySelectorAll<HTMLButtonElement>(".tabs button")];
-    for (const t of tabs) {
-      t.addEventListener("click", () => {
-        const showPreview = t.dataset.tab === "preview";
-        for (const o of tabs) o.setAttribute("aria-selected", String(o === t));
-        textarea.hidden = showPreview;
-        preview.hidden = !showPreview;
-        if (showPreview) preview.innerHTML = textarea.value.trim() ? renderMarkdown(textarea.value) : `<p class="empty">Nothing to preview yet.</p>`;
-        else textarea.focus();
-      });
-    }
+    const previewBtn = this.wrap.querySelector<HTMLButtonElement>("[data-preview]")!;
+    previewBtn.addEventListener("click", () => {
+      const showPreview = preview.hidden;
+      textarea.hidden = showPreview;
+      preview.hidden = !showPreview;
+      previewBtn.textContent = showPreview ? "Edit" : "Preview";
+      if (showPreview) preview.innerHTML = textarea.value.trim() ? renderMarkdown(textarea.value) : `<p class="empty">Nothing to preview yet.</p>`;
+      else textarea.focus();
+    });
 
     const save = this.wrap.querySelector<HTMLButtonElement>(".primary")!;
     const hint = this.wrap.querySelector<HTMLElement>(".hint")!;
@@ -350,11 +361,13 @@ export class Overlay {
       try {
         await opts.onSave({ notes: textarea.value.trim(), status, patterns: [...patterns], ...(replaceCode && opts.code ? { code: opts.code.code } : {}) });
         save.textContent = "Saved ✓";
+        hint.hidden = false;
         hint.textContent = status === "SOLVED" ? "Saved to CodeAtlas." : "Saved. It's in your revision queue.";
         setTimeout(() => this.closeCard(), 1400);
       } catch (e) {
         save.disabled = false;
         save.textContent = "Save";
+        hint.hidden = false;
         hint.innerHTML = `<span class="err">${esc((e as Error).message)}</span>`;
       }
     });

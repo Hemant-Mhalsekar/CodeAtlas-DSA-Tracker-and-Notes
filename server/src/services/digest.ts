@@ -2,13 +2,13 @@
  * The scheduled sender: every hour, for each user whose local time has reached their reminder hour,
  * send today's reminders once (email and/or push), and on Mondays last week's report by email.
  */
-import { eq, or } from "drizzle-orm";
+import { and, eq, or } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { pushSubscriptions, users, type User } from "../db/schema.js";
 import { env } from "../env.js";
 import { localParts, zonedMidnight } from "../lib/tz.js";
 import { friendIds } from "../routes/social.js";
-import { getMailer, getPusher, unsubscribeUrl, type PushMessage } from "./notify.js";
+import { getMailer, getPusher, MailError, unsubscribeUrl, type PushMessage } from "./notify.js";
 import { addDay } from "./planning.js";
 import { buildReminders, type Reminder } from "./reminders.js";
 import { getWeeklyReport } from "./report.js";
@@ -76,8 +76,30 @@ export async function pushToUser(userId: string, m: PushMessage) {
 
 export async function sendDueNotifications(now = new Date()) {
   const mailer = getMailer();
-  const candidates = await db.select().from(users).where(or(eq(users.reminderEmail, true), eq(users.reminderPush, true), eq(users.weeklyEmail, true)));
-  const result = { checked: candidates.length, digests: 0, weekly: 0, errors: 0 };
+  // Demo sandboxes never get email (their addresses aren't real; sending would waste the daily quota).
+  const candidates = await db.select().from(users).where(and(
+    eq(users.isDemo, false),
+    or(eq(users.reminderEmail, true), eq(users.reminderPush, true), eq(users.weeklyEmail, true)),
+  ));
+  const result = { checked: candidates.length, digests: 0, weekly: 0, errors: 0, emailStopped: null as string | null };
+  // If the email service refuses us outright (bad key, unverified sender, daily limit), stop
+  // emailing for this run instead of failing the same way for everyone; push still goes out.
+  let emailOk = Boolean(mailer);
+  const sendEmail = async (email: Parameters<NonNullable<typeof mailer>["send"]>[0]) => {
+    if (!emailOk || !mailer) return false;
+    try {
+      await mailer.send(email);
+      return true;
+    } catch (err) {
+      result.errors++;
+      if (err instanceof MailError && [400, 401, 402, 403, 429].includes(err.status)) {
+        emailOk = false;
+        result.emailStopped = err.message;
+      }
+      console.error("[notify] email failed", err instanceof Error ? err.message : err);
+      return false;
+    }
+  };
   for (const u of candidates) {
     try {
       const { day, hour, weekday } = localParts(now, u.timezone);
@@ -86,19 +108,25 @@ export async function sendDueNotifications(now = new Date()) {
       if ((u.reminderEmail || u.reminderPush) && u.lastDigestDate !== day) {
         const list = await buildReminders(u, day, hour, zonedMidnight(day, u.timezone), now);
         if (list.length) {
-          if (u.reminderEmail && mailer) await mailer.send(digestEmail(u, list));
-          if (u.reminderPush) await pushToUser(u.id, digestPush(list));
+          // Push and email are independent: one failing doesn't stop (or repeat) the other.
+          if (u.reminderPush) await pushToUser(u.id, digestPush(list)).catch((err) => {
+            result.errors++;
+            console.error("[notify] push failed", err instanceof Error ? err.message : err);
+          });
+          if (u.reminderEmail) await sendEmail(digestEmail(u, list));
           result.digests++;
         }
+        // Once a day, even if a channel failed: a failure must not mean a reminder every hour.
         await db.update(users).set({ lastDigestDate: day }).where(eq(users.id, u.id));
       }
 
-      if (u.weeklyEmail && mailer && weekday === 1 && u.lastWeeklyDate !== day) {
+      if (u.weeklyEmail && emailOk && weekday === 1 && u.lastWeeklyDate !== day) {
         const start = addDay(day, -7);
         const report = await getWeeklyReport(u.id, start, zonedMidnight(start, u.timezone), day, await friendIds(u.id));
-        await mailer.send(weeklyEmail(u, report));
-        await db.update(users).set({ lastWeeklyDate: day }).where(eq(users.id, u.id));
-        result.weekly++;
+        if (await sendEmail(weeklyEmail(u, report))) {
+          await db.update(users).set({ lastWeeklyDate: day }).where(eq(users.id, u.id));
+          result.weekly++;
+        }
       }
     } catch (err) {
       result.errors++;
