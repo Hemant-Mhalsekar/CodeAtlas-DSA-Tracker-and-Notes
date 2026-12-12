@@ -1,6 +1,11 @@
 * { box-sizing: border-box; }
 body { margin: 0; width: 360px; font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #17171d; background: #f7f7fa; }
 header { display: flex; align-items: center; gap: 8px; padding: 12px 14px; background: #fff; border-bottom: 1px solid #ececf1; font-weight: 700; font-size: 15px; }
+header .icon { margin-left: auto; display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 8px; background: none; color: #5d5e67; cursor: pointer; }
+header .icon:hover, header .icon[aria-pressed="true"] { background: #f1edff; color: #6440d6; }
+.back { border: 0; background: none; padding: 0 2px; color: #5d5e67; font: inherit; font-weight: 600; cursor: pointer; justify-self: start; }
+.problem-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.problem-head .strong { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 main { padding: 12px; display: grid; gap: 10px; }
 p { margin: 0 0 6px; }
 a { color: #6440d6; }
@@ -71,6 +76,9 @@ a.stat:hover { background: #f1edff; }
   :root { color-scheme: dark; }
   body { color: #ececf1; background: #0f0f14; }
   header { background: #18181e; border-color: #2a2a34; }
+  header .icon { color: #aeaebb; }
+  header .icon:hover, header .icon[aria-pressed="true"] { background: #262044; color: #ddd2ff; }
+  .back { color: #aeaebb; }
   a, .link, .footer a, .kicker { color: #a78bfa; }
   .muted, .stat span, .footer .link.quiet, .setting { color: #aeaebb; }
   .good { color: #3ecf7a; } .bad { color: #ff6b6b; }
@@ -104,3 +112,4 @@ a.stat:hover { background: #f1edff; }
 .settings { display: grid; gap: 6px; }
 .divider { height: 1px; background: #ececf1; margin: 12px 0 10px; }
 @media (prefers-color-scheme: dark) { .divider { background: #2a2a34; } }
+.box.who { padding: 12px; }

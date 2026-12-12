@@ -3,10 +3,57 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:codeatlas/api.dart';
 import 'package:codeatlas/dictate_notes.dart';
+import 'package:codeatlas/transcript.dart';
 import 'package:codeatlas/util.dart';
 import 'package:codeatlas/widgets.dart';
 
 void main() {
+  group('voice transcript', () {
+    test('keeps earlier words when Android starts a new phrase after a pause', () {
+      final t = TranscriptBuilder();
+      for (final p in ['so I', 'so I walk the', 'so I walk the array']) {
+        t.add(p, isFinal: false);
+      }
+      // After a pause the next result has only the new words.
+      for (final p in ['and check', 'and check the map']) {
+        t.add(p, isFinal: false);
+      }
+      expect(t.text, 'so I walk the array and check the map');
+      t.add('and check the map', isFinal: true);
+      t.endSession();
+      expect(t.text, 'so I walk the array and check the map');
+    });
+
+    test('a final result that repeats the whole session replaces it, not doubles it', () {
+      final t = TranscriptBuilder();
+      t.add('use two', isFinal: false);
+      t.add('use two pointers', isFinal: false);
+      t.add('from both ends', isFinal: false);
+      t.add('use two pointers from both ends', isFinal: true);
+      t.endSession();
+      expect(t.text, 'use two pointers from both ends');
+    });
+
+    test('a new listening session keeps what was said and skips late repeats', () {
+      final t = TranscriptBuilder();
+      t.add('hash map', isFinal: false);
+      t.add('hash map lookup', isFinal: true);
+      t.endSession();
+      t.add('hash map lookup', isFinal: true);
+      t.add('o of n time', isFinal: false);
+      t.endSession();
+      expect(t.text, 'hash map lookup o of n time');
+    });
+
+    test('corrections to later words stay in the same phrase', () {
+      final t = TranscriptBuilder();
+      t.add('I want', isFinal: false);
+      t.add("I won't to", isFinal: false);
+      t.add('I want to sort', isFinal: false);
+      expect(t.text, 'I want to sort');
+    });
+  });
+
   group('notes from speech', () {
     test('fills empty fields and adds below existing text', () {
       expect(mergeNoteField(null, ' Use a HashMap '), 'Use a HashMap');

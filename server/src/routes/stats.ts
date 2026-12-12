@@ -21,6 +21,7 @@ statsRouter.get("/widget", async (req, res) => {
   const [dash, plan] = await Promise.all([getDashboard(user.id), getPlan(user.id, today, today)]);
   const todays = plan.filter((p) => p.date === today);
   const next = todays.find((p) => !p.done);
+  res.setHeader("Cache-Control", "no-store");
   res.json({
     due: dash.revision.dueCount,
     streak: dash.streaks.current,

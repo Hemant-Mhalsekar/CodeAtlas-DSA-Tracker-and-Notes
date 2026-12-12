@@ -35,3 +35,17 @@ Future<bool> pinHomeWidget() async {
     return false;
   }
 }
+
+/// After signing out: the widget stops showing the old account's numbers.
+Future<void> clearHomeWidget() async {
+  try {
+    for (final key in ['due', 'streak', 'plan']) {
+      await HomeWidget.saveWidgetData<String>(key, '–');
+    }
+    await HomeWidget.saveWidgetData<String>('next', 'Open CodeAtlas to sign in');
+    await HomeWidget.saveWidgetData<String>('updated', '');
+    await HomeWidget.updateWidget(qualifiedAndroidName: _provider);
+  } catch (_) {
+    // Widgets are a nice-to-have; never let them break the app.
+  }
+}

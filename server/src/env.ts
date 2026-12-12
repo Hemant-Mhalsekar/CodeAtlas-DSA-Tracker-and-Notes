@@ -48,6 +48,14 @@ export const env = parsed.data;
 export const googleEnabled = Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
 export const emailProvider: "brevo" | "resend" | null = env.BREVO_API_KEY ? "brevo" : env.RESEND_API_KEY ? "resend" : null;
 export const emailEnabled = Boolean(emailProvider);
+/** A setup mistake that stops email working, shown on the admin page and logged at start-up. */
+export const emailWarning =
+  emailProvider === "brevo" && /resend\.dev/i.test(env.EMAIL_FROM)
+    ? "EMAIL_FROM still points at Resend's test sender. Set it to your Brevo sender, e.g. CodeAtlas <you@gmail.com>."
+    : emailProvider && !/@/.test(env.EMAIL_FROM)
+      ? "EMAIL_FROM has no email address in it."
+      : null;
+if (emailWarning) console.warn(`[email] ${emailWarning}`);
 export const aiEnabled = Boolean(env.NVIDIA_API_KEY);
 export const pushEnabled = Boolean(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY);
 export const isProd = env.NODE_ENV === "production";

@@ -7,6 +7,7 @@ import 'package:speech_to_text/speech_to_text.dart';
 
 import 'api.dart';
 import 'state.dart';
+import 'transcript.dart';
 import 'ui.dart';
 
 /// Note fields the server can fill from what the user said, with their names on screen.
@@ -49,12 +50,8 @@ class _DictateNotesState extends State<DictateNotes> {
   _Stage _stage = _Stage.idle;
   bool _ready = false;
   bool _wanted = false;
-  /// Text from listening sessions that have ended (Android ends one at every pause).
-  String _said = '';
-  /// The running session's words so far (partial until Android finalises them).
-  String _live = '';
-  /// Which session results belong to, so a late result from an ended session can't replace the new one.
-  int _session = 0;
+  /// What was said so far; keeps earlier phrases when Android starts a new one after a pause.
+  final _transcript = TranscriptBuilder();
   String? _error;
   List<String>? _filled;
 
@@ -76,8 +73,7 @@ class _DictateNotesState extends State<DictateNotes> {
     setState(() {
       _error = null;
       _filled = null;
-      _said = '';
-      _live = '';
+      _transcript.clear();
     });
     final ok = await _init();
     if (!mounted) return;
@@ -90,21 +86,13 @@ class _DictateNotesState extends State<DictateNotes> {
     await _listen();
   }
 
-  /// Moves the running session's words into the kept text.
-  void _commitLive() {
-    final words = _live.trim();
-    if (words.isNotEmpty) _said = _said.isEmpty ? words : '$_said $words';
-    _live = '';
-  }
-
   Future<void> _listen() async {
     if (!_wanted) return;
-    // A new session starts after each pause: keep everything said so far.
-    if (mounted) setState(_commitLive);
-    final session = ++_session;
+    // A new session starts after a long pause: keep everything said so far.
+    if (mounted) setState(_transcript.endSession);
     try {
       await _speech.listen(
-        onResult: (r) => _onResult(r, session),
+        onResult: _onResult,
         listenFor: const Duration(minutes: 5),
         pauseFor: const Duration(seconds: 8),
         listenOptions: SpeechListenOptions(listenMode: ListenMode.dictation, partialResults: true, cancelOnError: false, autoPunctuation: true),
@@ -114,13 +102,9 @@ class _DictateNotesState extends State<DictateNotes> {
     }
   }
 
-  void _onResult(SpeechRecognitionResult r, int session) {
-    // Each result holds the whole session's words so far (partial or final). Results from a
-    // session that has already ended were kept when the next one started.
-    if (!mounted || session != _session) return;
-    final words = r.recognizedWords.trim();
-    if (words.isEmpty) return;
-    setState(() => _live = words);
+  void _onResult(SpeechRecognitionResult r) {
+    if (!mounted) return;
+    setState(() => _transcript.add(r.recognizedWords, isFinal: r.finalResult));
   }
 
   void _onStatus(String status) {
@@ -154,8 +138,8 @@ class _DictateNotesState extends State<DictateNotes> {
   void _finish({String? error}) {
     _wanted = false;
     _speech.cancel();
-    _commitLive();
-    final all = _said.trim();
+    _transcript.endSession();
+    final all = _transcript.text.trim();
     setState(() {
       _error = error;
       _text.text = all;
@@ -263,8 +247,8 @@ class _DictateNotesState extends State<DictateNotes> {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(color: c.sunken, borderRadius: BorderRadius.circular(12)),
             child: Text.rich(TextSpan(children: [
-              TextSpan(text: _said.isEmpty && _live.isEmpty ? 'Start talking…' : _said, style: TextStyle(color: _said.isEmpty && _live.isEmpty ? c.muted : c.ink)),
-              if (_live.isNotEmpty) TextSpan(text: '${_said.isEmpty ? '' : ' '}$_live…', style: TextStyle(color: c.ink2, fontStyle: FontStyle.italic)),
+              TextSpan(text: _transcript.isEmpty ? 'Start talking…' : _transcript.finished, style: TextStyle(color: _transcript.isEmpty ? c.muted : c.ink)),
+              if (_transcript.live.isNotEmpty) TextSpan(text: '${_transcript.finished.isEmpty ? '' : ' '}${_transcript.live}…', style: TextStyle(color: c.ink2, fontStyle: FontStyle.italic)),
             ]), style: const TextStyle(fontSize: 14.5, height: 1.4)),
           ),
           const SizedBox(height: 12),

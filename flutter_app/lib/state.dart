@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
+import 'home_widget_sync.dart';
 
 /// App-wide state: the signed-in user, their token and the theme.
 class AppState extends ChangeNotifier {
@@ -60,6 +61,7 @@ class AppState extends ChangeNotifier {
     await prefs.remove(_tokenKey);
     await prefs.remove(_userKey);
     await api.clearCache();
+    await clearHomeWidget();
     notifyListeners();
   }
 
