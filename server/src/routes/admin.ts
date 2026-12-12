@@ -8,10 +8,12 @@ import { adminByUsernameOnly, adminUnlock, audit, clearAdminCookie, requireAdmin
 import { decryptSecret, encryptSecret, hashBackupCode, newBackupCodes, newSecret, otpauthUrl, verifyCode } from "../lib/totp.js";
 import { HttpError, notFound } from "../lib/http.js";
 import { currentUser, requireAuth } from "../middleware/requireAuth.js";
-import { aiEnabled, env } from "../env.js";
+import { aiEnabled, emailProvider, env } from "../env.js";
 import { aiAvailable, aiModels, aiTraffic, lastFailure, lastSuccess } from "../services/ai.js";
 import { MAX_LIVE_DEMOS } from "../services/demo.js";
 import { JOBS } from "../services/jobs.js";
+import { feedbackReplyEmail } from "../services/digest.js";
+import { getMailer } from "../services/notify.js";
 import { prewarmCoverage, prewarmState, startPrewarm, stopPrewarm } from "../services/prewarm.js";
 
 /**
@@ -306,6 +308,7 @@ adminRouter.get("/health", async (_req, res) => {
     },
     database: { bytes: num(dbSize?.bytes), tables: tables.map((t) => ({ name: t.name, bytes: num(t.bytes), rows: num(t.rows) })) },
     voice: { bytes: num(voice.bytes), notes: num(voice.notes) },
+    email: { provider: emailProvider, from: emailProvider ? env.EMAIL_FROM : null },
     jobs,
     syncFailures: failing,
   });
@@ -421,17 +424,33 @@ adminRouter.patch("/feedback/:id", async (req, res) => {
   const input = z.object({
     status: z.enum(FEEDBACK_STATUSES).optional(),
     reply: z.string().trim().max(2000).optional(),
+    notify: z.boolean().default(true),
   }).parse(req.body ?? {});
   const row = await db.query.feedback.findFirst({ where: eq(feedback.id, String(req.params.id)) });
   if (!row) throw notFound("That report is gone.");
   const set: Partial<typeof feedback.$inferInsert> = {};
   if (input.status && input.status !== row.status) set.status = input.status;
   if (input.reply !== undefined && input.reply !== (row.reply ?? "")) Object.assign(set, { reply: input.reply || null, repliedAt: input.reply ? new Date() : null });
-  if (!Object.keys(set).length) return void res.status(204).end();
+  if (!Object.keys(set).length) return void res.json({ emailed: false });
   set.seenByUser = false;
   await db.update(feedback).set(set).where(eq(feedback.id, row.id));
-  await audit(req, "feedback_update", { id: row.id, label: row.title }, [set.status && `status ${set.status}`, set.reply !== undefined && (set.reply ? "replied" : "removed reply")].filter(Boolean).join(", "));
-  res.status(204).end();
+  // A new reply is also emailed, so people hear back without checking the page. Never fails the save.
+  let emailed = false;
+  let emailError: string | null = null;
+  const mailer = getMailer();
+  if (input.notify && set.reply && mailer) {
+    const owner = await db.query.users.findFirst({ where: eq(users.id, row.userId) });
+    if (owner && !owner.isDemo) {
+      try {
+        await mailer.send(feedbackReplyEmail(owner, { title: row.title, reply: set.reply, status: set.status ?? row.status }));
+        emailed = true;
+      } catch (e) {
+        emailError = e instanceof Error ? e.message : String(e);
+      }
+    }
+  }
+  await audit(req, "feedback_update", { id: row.id, label: row.title }, [set.status && `status ${set.status}`, set.reply !== undefined && (set.reply ? "replied" : "removed reply"), emailed && "emailed"].filter(Boolean).join(", "));
+  res.json({ emailed, emailError });
 });
 
 // ---- Announcement banner ----

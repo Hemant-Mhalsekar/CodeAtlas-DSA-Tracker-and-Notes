@@ -43,6 +43,7 @@ interface Health {
   server: { startedAt: string; node: string; commit: string | null; memoryMb: number };
   database: { bytes: number; tables: { name: string; bytes: number; rows: number }[] };
   voice: { bytes: number; notes: number };
+  email: { provider: "brevo" | "resend" | null; from: string | null };
   jobs: { job: string; name: string; last: JobRun | null; recent: JobRun[] }[];
   syncFailures: { username: string; leetcodeUsername: string | null; error: string | null; lastSyncedAt: string | null }[];
 }
@@ -533,10 +534,12 @@ function HealthTab() {
   const biggest = d.database.tables[0]?.bytes || 1;
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <Stat label="Database size" value={bytes(d.database.bytes)} sub="Neon's free plan has a storage cap: keep an eye on it" />
         <Stat label="Voice recordings" value={bytes(d.voice.bytes)} sub={`${d.voice.notes} recordings`} />
         <Stat label="Server running for" value={timeAgo(d.server.startedAt).replace(" ago", "").replace("just now", "under a minute")} sub={`${d.server.memoryMb} MB memory · Node ${d.server.node}${d.server.commit ? ` · ${d.server.commit}` : ""}`} />
+        <Stat label="Email" value={d.email.provider ? (d.email.provider === "brevo" ? "Brevo" : "Resend") : "Off"} tone={d.email.provider ? undefined : "warn"}
+          sub={d.email.provider ? <>From {d.email.from}. Test it from <a href="/settings#notifications" className="text-primary hover:underline">Settings</a>.</> : "Add BREVO_API_KEY and EMAIL_FROM on Render."} />
         <Stat label="LeetCode sync problems" value={d.syncFailures.length} tone={d.syncFailures.length ? "warn" : undefined} sub="Users whose last sync failed" />
       </div>
 
@@ -877,11 +880,11 @@ function InboxCard({ f }: { f: InboxItem }) {
   const qc = useQueryClient();
   const [reply, setReply] = useState(f.reply ?? "");
   const [status, setStatus] = useState<FeedbackStatus>(f.status);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<null | { emailed: boolean; emailError: string | null }>(null);
   const save = useMutation({
-    mutationFn: () => api.patch(`/admin/feedback/${f.id}`, { status, reply }),
-    onSuccess: () => {
-      setSaved(true);
+    mutationFn: async () => (await api.patch<{ emailed: boolean; emailError: string | null }>(`/admin/feedback/${f.id}`, { status, reply })).data,
+    onSuccess: (d) => {
+      setSaved(d);
       // Leave the card in place for a moment so "Saved" is seen, then move it to its new status list.
       setTimeout(() => void qc.invalidateQueries({ queryKey: ["admin", "feedback"] }), 1500);
     },
@@ -900,13 +903,17 @@ function InboxCard({ f }: { f: InboxItem }) {
           <p className="mt-1 whitespace-pre-wrap text-[13px] text-ink-2">{f.body}</p>
           <p className="mt-2 text-xs text-muted">@{f.username} · {timeAgo(f.createdAt)} · {f.platform === "android" ? `Android app ${f.appVersion ?? ""}` : f.platform}{f.page && ` · from ${f.page}`}</p>
           <div className="mt-3 space-y-2 border-t border-line pt-3">
-            <textarea className="input min-h-16 w-full text-[13px]" placeholder="Reply (they'll see it on their Feedback page)" value={reply} maxLength={2000} onChange={(e) => { setReply(e.target.value); setSaved(false); }} />
+            <textarea className="input min-h-16 w-full text-[13px]" placeholder="Reply (they'll see it on their Feedback page and get it by email)" value={reply} maxLength={2000} onChange={(e) => { setReply(e.target.value); setSaved(null); }} />
             <div className="flex flex-wrap items-center gap-2">
-              <select className="input h-9 w-auto pr-8 text-[13px]" value={status} onChange={(e) => { setStatus(e.target.value as FeedbackStatus); setSaved(false); }} aria-label="Status">
+              <select className="input h-9 w-auto pr-8 text-[13px]" value={status} onChange={(e) => { setStatus(e.target.value as FeedbackStatus); setSaved(null); }} aria-label="Status">
                 {(Object.keys(STATUS) as FeedbackStatus[]).map((s) => <option key={s} value={s}>{STATUS[s].label}</option>)}
               </select>
               <button className="btn-primary h-9 text-[13px]" disabled={!changed || save.isPending} onClick={() => save.mutate()}>{save.isPending && <Loader2 className="size-4 animate-spin" />} Save</button>
-              {saved && <span className="text-xs font-medium text-easy">Saved. They'll see it on their Feedback page.</span>}
+              {saved && (saved.emailed
+                ? <span className="text-xs font-medium text-easy">Saved and emailed to them.</span>
+                : saved.emailError
+                  ? <span className="text-xs text-hard">Saved, but the email failed: {saved.emailError}</span>
+                  : <span className="text-xs font-medium text-easy">Saved. They'll see it on their Feedback page.</span>)}
               {save.isError && <span className="text-xs text-hard">{errorMessage(save.error)}</span>}
             </div>
           </div>

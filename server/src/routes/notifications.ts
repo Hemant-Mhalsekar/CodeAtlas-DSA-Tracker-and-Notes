@@ -113,7 +113,7 @@ notificationsRouter.post("/test", async (req, res) => {
     try {
       await mailer.send(digestEmail(user, list));
     } catch (err) {
-      // Show Resend's reason (wrong key, unverified sender, test-only recipient…) instead of a bare 500.
+      // Show the email service's reason (wrong key, unverified sender, blocked IP…) instead of a bare 500.
       if (err instanceof MailError) throw new HttpError(502, `The email service refused it: ${err.message}`, "email_failed");
       throw err;
     }
