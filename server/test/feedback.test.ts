@@ -1,11 +1,16 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { setNotifiers, type Email } from "../src/services/notify.js";
 import request from "supertest";
 import { app, installFakeLeetCode, ORIGIN, resetDb, signedInAgent, unlockedAdmin } from "./helpers.js";
 
+let sent: Email[] = [];
 beforeEach(async () => {
   await resetDb();
   installFakeLeetCode();
+  sent = [];
+  setNotifiers({ async send(e) { sent.push(e); } }, null);
 });
+afterEach(() => setNotifiers(null, null));
 
 describe("feedback", () => {
   it("lets people report, and see the admin's status and reply", async () => {
@@ -21,7 +26,14 @@ describe("feedback", () => {
     const inbox = (await boss.get("/api/admin/feedback").expect(200)).body;
     expect(inbox.items.find((i: { id: string }) => i.id === f.id)).toMatchObject({ title: "Voice note stops", username: "hemant", appVersion: "2.2.0+15" });
     expect(inbox.counts).toEqual({ OPEN: 2 });
-    await boss.patch(`/api/admin/feedback/${f.id}`).set("Origin", ORIGIN).send({ status: "IN_PROGRESS", reply: "Thanks, fixing it in 2.2.1." }).expect(204);
+    expect((await boss.patch(`/api/admin/feedback/${f.id}`).set("Origin", ORIGIN).send({ status: "IN_PROGRESS", reply: "Thanks, fixing it in 2.2.1." }).expect(200)).body).toMatchObject({ emailed: true });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ to: "hemant@example.com", subject: "Re: Voice note stops" });
+    expect(sent[0].text).toContain("Thanks, fixing it in 2.2.1.");
+    expect(sent[0].text).toContain("being worked on");
+    // Only a status change: no email.
+    expect((await boss.patch(`/api/admin/feedback/${f.id}`).set("Origin", ORIGIN).send({ status: "IN_PROGRESS", reply: "Thanks, fixing it in 2.2.1." }).expect(200)).body).toMatchObject({ emailed: false });
+    expect(sent).toHaveLength(1);
 
     const mine = (await hemant.get("/api/feedback").expect(200)).body;
     expect(mine.unread).toBe(1);
@@ -37,7 +49,7 @@ describe("feedback", () => {
     await hemant.delete(`/api/feedback/${f.id}`).expect(204);
 
     const log = (await boss.get("/api/admin/audit").expect(200)).body;
-    expect(log.items[0]).toMatchObject({ action: "feedback_update", detail: "status IN_PROGRESS, replied" });
+    expect(log.items[0]).toMatchObject({ action: "feedback_update", detail: "status IN_PROGRESS, replied, emailed" });
   });
 
   it("lets an admin send feedback too", async () => {
@@ -72,5 +84,14 @@ describe("announcement banner and versions", () => {
     const o = (await boss.get("/api/admin/overview").expect(200)).body;
     expect(o.versions.app).toEqual([{ version: "2.2.0+15", users: 1 }]);
     expect(o.versions.extension).toEqual([]);
+  });
+});
+
+describe("sending email through Brevo", () => {
+  it("reads the sender from EMAIL_FROM and sends Brevo's request format", async () => {
+    const { parseFrom } = await import("../src/services/notify.js");
+    expect(parseFrom("CodeAtlas <hemant@gmail.com>")).toEqual({ name: "CodeAtlas", email: "hemant@gmail.com" });
+    expect(parseFrom('"Code Atlas" <a@b.co>')).toEqual({ name: "Code Atlas", email: "a@b.co" });
+    expect(parseFrom("a@b.co")).toEqual({ name: "CodeAtlas", email: "a@b.co" });
   });
 });

@@ -107,3 +107,16 @@ export async function sendDueNotifications(now = new Date()) {
   }
   return result;
 }
+
+const STATUS_WORDS: Record<string, string> = { OPEN: "received", PLANNED: "planned", IN_PROGRESS: "being worked on", DONE: "done", WONT_DO: "not planned" };
+
+/** Tells someone the admin replied to their bug report, idea or question. */
+export function feedbackReplyEmail(u: User, f: { title: string; reply: string; status: string }) {
+  const status = STATUS_WORDS[f.status] ?? f.status.toLowerCase();
+  const html = layout(u, "We replied to your feedback", `<p style="margin:0 0 12px;font-size:14px;color:#5c5c6b">About <b style="color:#17171d">${esc(f.title)}</b> (now ${esc(status)}):</p>
+<div style="background:#f6f6f9;border-radius:12px;padding:14px 16px;font-size:14px;line-height:1.5;white-space:pre-wrap">${esc(f.reply)}</div>
+<p style="margin:20px 0 0"><a href="${app("/feedback")}" style="display:inline-block;background:#5b3fd6;color:#fff;padding:10px 18px;border-radius:10px;text-decoration:none;font-weight:600;font-size:14px">See it on CodeAtlas</a></p>`,
+  "You get this because you sent feedback.");
+  const text = `We replied to your feedback about "${f.title}" (now ${status}):\n\n${f.reply}\n\nSee it on CodeAtlas: ${app("/feedback")}`;
+  return { to: u.email, subject: `Re: ${f.title}`, html, text, headers: { "List-Unsubscribe": `<${unsubscribeUrl(u.id)}>` } };
+}

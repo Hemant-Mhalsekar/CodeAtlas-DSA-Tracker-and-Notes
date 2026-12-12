@@ -16,7 +16,8 @@ const schema = z.object({
   SYNC_CRON: z.string().default("0 */6 * * *"),
   // Shared secret for the scheduled GitHub Action that wakes the server and runs the sync.
   CRON_SECRET: z.string().optional().default(""),
-  // Email via Resend (https://resend.com). Without a key, email reminders are switched off.
+  // Email via Brevo (https://brevo.com, preferred) or Resend. Without a key, email is switched off.
+  BREVO_API_KEY: z.string().trim().optional().default(""),
   RESEND_API_KEY: z.string().trim().optional().default(""),
   EMAIL_FROM: z.string().trim().default("CodeAtlas <onboarding@resend.dev>"),
   // Browser push (Web Push / VAPID). Generate with: npx web-push generate-vapid-keys
@@ -45,7 +46,8 @@ if (!parsed.success) {
 
 export const env = parsed.data;
 export const googleEnabled = Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
-export const emailEnabled = Boolean(env.RESEND_API_KEY);
+export const emailProvider: "brevo" | "resend" | null = env.BREVO_API_KEY ? "brevo" : env.RESEND_API_KEY ? "resend" : null;
+export const emailEnabled = Boolean(emailProvider);
 export const aiEnabled = Boolean(env.NVIDIA_API_KEY);
 export const pushEnabled = Boolean(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY);
 export const isProd = env.NODE_ENV === "production";

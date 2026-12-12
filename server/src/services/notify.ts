@@ -1,12 +1,12 @@
 /**
- * Outgoing notifications: email (Resend's HTTP API) and browser push (Web Push).
+ * Outgoing notifications: email (Brevo's or Resend's HTTP API) and browser push (Web Push).
  * Both are swappable so tests can capture what would be sent.
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
 import * as webpush from "web-push";
-import { env, emailEnabled, pushEnabled } from "../env.js";
+import { env, emailProvider, pushEnabled } from "../env.js";
 
-/** Resend rejected the email; `message` is Resend's own explanation. */
+/** The email service rejected the email; `message` is its own explanation. */
 export class MailError extends Error {
   constructor(message: string, public status: number) {
     super(message);
@@ -35,6 +35,35 @@ const resendMailer: Mailer = {
   },
 };
 
+/** "CodeAtlas <me@gmail.com>" → { name: "CodeAtlas", email: "me@gmail.com" } (a bare address works too). */
+export function parseFrom(from: string) {
+  const m = from.trim().match(/^\s*"?([^"<]*?)"?\s*<\s*([^>\s]+@[^>\s]+)\s*>\s*$/);
+  if (m) return { name: m[1].trim() || "CodeAtlas", email: m[2] };
+  return { name: "CodeAtlas", email: from.trim() };
+}
+
+const brevoMailer: Mailer = {
+  async send(e) {
+    const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: { "api-key": env.BREVO_API_KEY, "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        sender: parseFrom(env.EMAIL_FROM),
+        to: [{ email: e.to }],
+        subject: e.subject,
+        htmlContent: e.html,
+        textContent: e.text,
+        ...(e.headers ? { headers: e.headers } : {}),
+      }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as { message?: string; code?: string } | null;
+      throw new MailError(body?.message ?? `Brevo responded with ${res.status}.`, res.status);
+    }
+  },
+};
+
 if (pushEnabled) webpush.setVapidDetails(env.VAPID_SUBJECT, env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY);
 const webPusher: Pusher = {
   async send(t, m) {
@@ -49,7 +78,7 @@ const webPusher: Pusher = {
   },
 };
 
-let mailer: Mailer | null = emailEnabled ? resendMailer : null;
+let mailer: Mailer | null = emailProvider === "brevo" ? brevoMailer : emailProvider === "resend" ? resendMailer : null;
 let pusher: Pusher | null = pushEnabled ? webPusher : null;
 export const getMailer = () => mailer;
 export const getPusher = () => pusher;
