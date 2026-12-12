@@ -97,7 +97,10 @@ export function FeedbackPage() {
             <span className="mb-1.5 block text-xs text-ink-2">{current.hint}</span>
             <textarea className="input min-h-40 w-full" maxLength={4000} value={body} onChange={(e) => { setBody(e.target.value); setSent(false); }} placeholder={current.placeholder} />
           </label>
-          <button className="btn-primary h-11 w-full" disabled={send.isPending || title.trim().length < 3 || body.trim().length < 10} onClick={() => send.mutate()}>
+          {(title.trim().length < 3 || body.trim().length < 3) && (title || body) && (
+            <p className="text-xs text-ink-2">{title.trim().length < 3 ? "Add a title of at least 3 characters." : "Add a few words in Details."}</p>
+          )}
+          <button className="btn-primary h-11 w-full" disabled={send.isPending || title.trim().length < 3 || body.trim().length < 3} onClick={() => send.mutate()}>
             {send.isPending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />} Send
           </button>
           {send.isError && <p className="text-[13px] text-hard">{errorMessage(send.error)}</p>}

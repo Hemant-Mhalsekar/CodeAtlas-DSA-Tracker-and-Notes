@@ -58,8 +58,12 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   Future<void> _send() async {
     final title = _title.text.trim();
     final body = _body.text.trim();
-    if (title.length < 3 || body.length < 10) {
-      setState(() => _error = 'Add a short title and a few words about it (at least 10 characters).');
+    if (title.length < 3) {
+      setState(() => _error = 'Add a title of at least 3 characters.');
+      return;
+    }
+    if (body.length < 3) {
+      setState(() => _error = 'Add a few words in Details.');
       return;
     }
     setState(() {

@@ -8,6 +8,7 @@ import '../widgets.dart';
 import 'companies_screen.dart';
 import 'quiz_screen.dart';
 import 'session_screen.dart';
+import 'tracks_screen.dart';
 import 'shell.dart';
 
 /// Revise: the due queue, decks, quizzes, patterns and interview prep.
@@ -99,6 +100,8 @@ class _ReviseScreenState extends State<ReviseScreen> {
       var i = 0;
       children.addAll([
         Appear(index: i++, child: _hero(context, due)),
+        const SizedBox(height: 12),
+        Appear(index: i++, child: const WeeklyChallengeCard()),
         const SizedBox(height: 22),
         Appear(
           index: i++,
@@ -156,6 +159,31 @@ class _ReviseScreenState extends State<ReviseScreen> {
                   const Text('Interview prep', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 2),
                   Text('Problems asked at each company', style: TextStyle(fontSize: 12, color: c.muted)),
+                ]),
+              ),
+              Icon(Icons.chevron_right_rounded, color: c.faint),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Appear(
+          index: i++,
+          child: Surface(
+            onTap: () => push(context, const TracksScreen()),
+            padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+            child: Row(children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(color: c.sunken, borderRadius: BorderRadius.circular(11)),
+                child: Icon(Icons.route_rounded, size: 20, color: c.ink),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('Topic tracks', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 2),
+                  Text('Master one pattern at a time, Easy to Hard', style: TextStyle(fontSize: 12, color: c.muted)),
                 ]),
               ),
               Icon(Icons.chevron_right_rounded, color: c.faint),

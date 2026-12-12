@@ -10,22 +10,25 @@ beforeEach(async () => {
 describe("feedback", () => {
   it("lets people report, and see the admin's status and reply", async () => {
     const hemant = await signedInAgent("hemant");
-    await hemant.post("/api/feedback").send({ kind: "BUG", title: "x", body: "short" }).expect(400);
+    expect((await hemant.post("/api/feedback").send({ kind: "BUG", title: "x", body: "short" }).expect(400)).body.error).toBe("Add a short title (at least 3 characters).");
+    // A short message is fine.
+    await hemant.post("/api/feedback").send({ kind: "IDEA", title: "Dark mode", body: "pls" }).expect(201);
     const f = (await hemant.post("/api/feedback").set("X-CodeAtlas-Client", "android/2.2.0+15")
       .send({ kind: "BUG", title: "Voice note stops", body: "It stops after a few seconds on my phone.", page: "Note screen" }).expect(201)).body;
     expect(f).toMatchObject({ status: "OPEN", platform: "android", seenByUser: true });
 
     const boss = await unlockedAdmin();
     const inbox = (await boss.get("/api/admin/feedback").expect(200)).body;
-    expect(inbox.items[0]).toMatchObject({ title: "Voice note stops", username: "hemant", appVersion: "2.2.0+15" });
-    expect(inbox.counts).toEqual({ OPEN: 1 });
+    expect(inbox.items.find((i: { id: string }) => i.id === f.id)).toMatchObject({ title: "Voice note stops", username: "hemant", appVersion: "2.2.0+15" });
+    expect(inbox.counts).toEqual({ OPEN: 2 });
     await boss.patch(`/api/admin/feedback/${f.id}`).set("Origin", ORIGIN).send({ status: "IN_PROGRESS", reply: "Thanks, fixing it in 2.2.1." }).expect(204);
 
     const mine = (await hemant.get("/api/feedback").expect(200)).body;
     expect(mine.unread).toBe(1);
-    expect(mine.items[0]).toMatchObject({ status: "IN_PROGRESS", reply: "Thanks, fixing it in 2.2.1.", seenByUser: false });
+    expect(mine.items.find((i: { id: string }) => i.id === f.id)).toMatchObject({ status: "IN_PROGRESS", reply: "Thanks, fixing it in 2.2.1.", seenByUser: false });
     await hemant.post("/api/feedback/seen").expect(204);
     expect((await hemant.get("/api/feedback").expect(200)).body.unread).toBe(0);
+    expect(inbox.items).toHaveLength(2);
 
     // Someone else can't see or delete it.
     const asha = await signedInAgent("asha");
@@ -35,6 +38,11 @@ describe("feedback", () => {
 
     const log = (await boss.get("/api/admin/audit").expect(200)).body;
     expect(log.items[0]).toMatchObject({ action: "feedback_update", detail: "status IN_PROGRESS, replied" });
+  });
+
+  it("lets an admin send feedback too", async () => {
+    const boss = await unlockedAdmin();
+    await boss.post("/api/feedback").send({ kind: "QUESTION", title: "Test from admin", body: "Does this work?" }).expect(201);
   });
 
   it("limits reports per day", async () => {

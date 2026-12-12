@@ -1,5 +1,7 @@
 import 'package:home_widget/home_widget.dart';
 
+import 'api.dart';
+
 /// The native provider in android_overlay/…/CodeAtlasWidgetProvider.kt.
 const _provider = 'dev.codeatlas.codeatlas.CodeAtlasWidgetProvider';
 
@@ -14,6 +16,9 @@ Future<void> updateHomeWidget({required int due, required int streak, required i
     await HomeWidget.saveWidgetData<String>('plan', planTotal == 0 ? '–' : '$planDone/$planTotal');
     await HomeWidget.saveWidgetData<String>('next', next == null ? (planTotal > 0 && planDone == planTotal ? "Today's plan is done" : 'Nothing planned today') : 'Next: $next');
     await HomeWidget.saveWidgetData<String>('updated', '$hh:$mm');
+    // For the widget's own background refresh (WidgetRefreshWorker.kt).
+    await HomeWidget.saveWidgetData<String>('apiBase', apiBase);
+    await HomeWidget.saveWidgetData<String>('client', 'android/$appVersion${appBuild > 0 ? '+$appBuild' : ''}');
     await HomeWidget.updateWidget(qualifiedAndroidName: _provider);
   } catch (_) {
     // Widgets are a nice-to-have; never let them break the app.

@@ -25,8 +25,8 @@ feedbackRouter.post("/", requireAuth, async (req, res) => {
   denyDemo(user, "Sending feedback");
   const input = z.object({
     kind: z.enum(FEEDBACK_KINDS),
-    title: z.string().trim().min(3, "Add a short title.").max(120),
-    body: z.string().trim().min(10, "Tell us a bit more (at least 10 characters).").max(4000),
+    title: z.string().trim().min(3, "Add a short title (at least 3 characters).").max(120, "Keep the title under 120 characters."),
+    body: z.string().trim().min(3, "Add a few words about it.").max(4000, "Keep it under 4,000 characters."),
     page: z.string().trim().max(200).optional(),
   }).parse(req.body ?? {});
   const since = new Date(Date.now() - 24 * 3600_000);

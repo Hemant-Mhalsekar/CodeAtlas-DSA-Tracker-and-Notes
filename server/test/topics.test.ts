@@ -81,3 +81,14 @@ describe("weekly topic challenge", () => {
     expect((await me.get("/api/weekly-challenge").expect(200)).body.participants).toBe(1);
   });
 });
+
+describe("home-screen widget", () => {
+  it("returns cards due, streak and today's plan", async () => {
+    const me = await signedInAgent("hemant");
+    const today = new Date().toISOString().slice(0, 10);
+    await me.post("/api/plan").send({ date: today, kind: "PROBLEM", title: "Two Sum", problemSlug: "two-sum" }).expect(201);
+    const w = (await me.get(`/api/stats/widget?today=${today}`).expect(200)).body;
+    expect(w).toMatchObject({ due: 0, planDone: 0, planTotal: 1, next: "Two Sum" });
+    expect(typeof w.streak).toBe("number");
+  });
+});
